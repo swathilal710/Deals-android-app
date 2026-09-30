@@ -52,6 +52,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation("at.favre.lib:bcrypt:0.10.2")
     val roomVersion = "2.6.1" // Use the latest stable version
 
     implementation("androidx.room:room-runtime:$roomVersion")
