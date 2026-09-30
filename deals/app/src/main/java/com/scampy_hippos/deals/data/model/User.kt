@@ -8,5 +8,6 @@ import androidx.room.PrimaryKey
 data class User(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val email: String,
-    val password: String // Note: Production apps should always hash passwords (e.g., via BCrypt)
+    val password: String, // Note: Production apps should always hash passwords (e.g., via BCrypt)
+    val phoneNumber: String? = null
 )

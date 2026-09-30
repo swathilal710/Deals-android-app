@@ -4,7 +4,7 @@ import com.scampy_hippos.deals.data.database.UserDao
 import com.scampy_hippos.deals.data.model.User
 import com.scampy_hippos.deals.util.PasswordHasher
 
-class UserRepository(private val userDao: UserDao) {
+class LocalUserRepository(private val userDao: UserDao) {
 
     /**
      * Hashes the password first, then attempts to register the user.

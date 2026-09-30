@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")  //plug-in for Room database
+    id("com.google.gms.google-services") //plug-in for Firebase
 }
 
 android {
@@ -53,9 +54,14 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("at.favre.lib:bcrypt:0.10.2")
-    val roomVersion = "2.6.1" // Use the latest stable version
+    val roomVersion = "2.8.5" // Use the latest stable version
 
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion") // For Coroutines support
     ksp("androidx.room:room-compiler:$roomVersion")       // KSP replaces kapt
+    // Import the Firebase BoM to manage SDK versions
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
 }
