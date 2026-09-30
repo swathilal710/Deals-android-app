@@ -8,11 +8,18 @@ import com.scampy_hippos.deals.data.model.User
 
 @Dao
 interface UserDao {
-    // Returns row ID if successful, or -1/error if email conflict occurs
+
+    /**
+     * Attempts to insert a new user profile.
+     * Returns the unique row ID if successful, or -1 if the email already exists.
+     */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun registerUser(user: User): Long
 
-    // Returns the User object if credentials match, or null if invalid
-    @Query("SELECT * FROM users WHERE email = :email AND password = :password LIMIT 1")
-    suspend fun login(email: String, password: String): User?
+    /**
+     * Looks up a user purely by their unique email address.
+     * Returns the User object if found, or null if no such email exists.
+     */
+    @Query("SELECT * FROM users WHERE email = :email LIMIT 1")
+    suspend fun getUserByEmail(email: String): User?
 }
