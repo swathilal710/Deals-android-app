@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.scampy_hippos.deals.data.model.User
 
 @Dao
+@JvmSuppressWildcards
 interface UserDao {
 
     /**
