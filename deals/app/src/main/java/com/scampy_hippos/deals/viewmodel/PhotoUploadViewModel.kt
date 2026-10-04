@@ -1,11 +1,15 @@
 package com.scampy_hippos.deals.viewmodel
 
+import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.PhotoItem
 import com.scampy_hippos.deals.data.model.UploadStatus
+import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.repository.PhotoStorageRepository
+import com.scampy_hippos.deals.data.repository.UploadedFileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,9 +22,11 @@ data class PhotoUploadUiState(
     val isError: Boolean = false
 )
 
-class PhotoUploadViewModel(
-    private val repository: PhotoStorageRepository = PhotoStorageRepository()
-) : ViewModel() {
+class PhotoUploadViewModel @JvmOverloads constructor(
+    application: Application = Application(),
+    private val repository: PhotoStorageRepository = PhotoStorageRepository(application),
+    private val fileRepository: UploadedFileRepository = UploadedFileRepository(application)
+) : AndroidViewModel(application) {
 
     private val _photos = MutableStateFlow<List<PhotoItem>>(emptyList())
     val photos: StateFlow<List<PhotoItem>> = _photos.asStateFlow()
@@ -86,10 +92,21 @@ class PhotoUploadViewModel(
 
                 if (result.isSuccess) {
                     completedCount++
+                    val downloadUrl = result.getOrNull() ?: ""
                     updatedList[index] = updatedList[index].copy(
                         status = UploadStatus.SUCCESS,
                         progress = 1f,
-                        uploadUrl = result.getOrNull()
+                        uploadUrl = downloadUrl
+                    )
+
+                    // Persist uploaded file record
+                    fileRepository.saveUploadedFile(
+                        UploadedFile(
+                            name = "Photo_${System.currentTimeMillis().toString().takeLast(5)}.jpg",
+                            downloadUrl = downloadUrl,
+                            localUriString = item.uri?.toString(),
+                            category = FileCategory.PHOTO
+                        )
                     )
                 } else {
                     updatedList[index] = updatedList[index].copy(

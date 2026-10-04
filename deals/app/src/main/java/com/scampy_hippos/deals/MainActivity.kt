@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.scampy_hippos.deals.ui.components.DocumentUploadSection
 import com.scampy_hippos.deals.ui.components.PhotoUploadSection
+import com.scampy_hippos.deals.ui.components.UploadedFilesSection
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
 class MainActivity : ComponentActivity() {
@@ -67,6 +69,16 @@ fun MainScreen() {
 
             // Photo Upload Section Component
             PhotoUploadSection()
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Document Upload Section Component (.pdf, .txt, .mp3, etc.)
+            DocumentUploadSection()
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Uploaded Files History & Gallery Section
+            UploadedFilesSection()
 
             Spacer(modifier = Modifier.height(16.dp))
         }

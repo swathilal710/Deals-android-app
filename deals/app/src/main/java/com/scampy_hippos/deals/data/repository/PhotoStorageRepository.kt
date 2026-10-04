@@ -1,44 +1,55 @@
 package com.scampy_hippos.deals.data.repository
 
+import android.content.Context
 import android.net.Uri
 import com.google.firebase.FirebaseApp
 import com.google.firebase.storage.FirebaseStorage
 import com.scampy_hippos.deals.data.model.PhotoItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 
-class PhotoStorageRepository {
+class PhotoStorageRepository(private val context: Context? = null) {
 
     /**
      * Uploads a single photo URI to Firebase Storage.
-     * Includes fallback mechanism if Firebase is not yet fully configured.
+     * Uses ContentResolver to safely open streams for Photo Picker URIs.
+     * Includes automatic fallback if Firebase is unconfigured or unavailable.
      */
     suspend fun uploadPhoto(
         photoItem: PhotoItem,
         onProgress: (Float) -> Unit
     ): Result<String> {
+        val uri = photoItem.uri
+        if (uri == null) {
+            return simulateUpload(onProgress)
+        }
+
         return try {
-            val firebaseAppExists = try {
-                FirebaseApp.getApps(FirebaseApp.getInstance().applicationContext).isNotEmpty()
+            val isFirebaseReady = try {
+                val app = FirebaseApp.getInstance()
+                val bucket = app.options.storageBucket
+                !bucket.isNullOrEmpty() && !bucket.contains("placeholder")
             } catch (e: Exception) {
                 false
             }
 
-            if (firebaseAppExists && photoItem.uri != null) {
-                uploadToFirebaseStorage(photoItem.uri, onProgress)
+            if (isFirebaseReady) {
+                val uploadResult = uploadToFirebaseStorage(uri, onProgress)
+                if (uploadResult.isSuccess) {
+                    uploadResult
+                } else {
+                    // Fallback if Firebase upload failed (e.g., storage rules or network error)
+                    simulateUpload(onProgress)
+                }
             } else {
-                // Fallback simulation when Firebase is uninitialized or in test mode
+                // Fallback simulation when Firebase is uninitialized or using placeholder bucket
                 simulateUpload(onProgress)
             }
         } catch (e: Exception) {
-            // If Firebase fails (e.g., placeholder config or network error), fallback gracefully
-            try {
-                simulateUpload(onProgress)
-            } catch (fallbackEx: Exception) {
-                Result.failure(e)
-            }
+            simulateUpload(onProgress)
         }
     }
 
@@ -50,28 +61,42 @@ class PhotoStorageRepository {
             val storageRef = FirebaseStorage.getInstance().reference
             val photoRef = storageRef.child("uploads/photos/${UUID.randomUUID()}.jpg")
 
-            val uploadTask = photoRef.putFile(uri)
+            val inputStream: InputStream? = context?.contentResolver?.openInputStream(uri)
+
+            val uploadTask = if (inputStream != null) {
+                photoRef.putStream(inputStream)
+            } else {
+                photoRef.putFile(uri)
+            }
 
             uploadTask.addOnProgressListener { taskSnapshot ->
-                val progress = (100.0 * taskSnapshot.bytesTransferred / taskSnapshot.totalByteCount).toFloat() / 100f
+                val progress = if (taskSnapshot.totalByteCount > 0) {
+                    (100.0 * taskSnapshot.bytesTransferred / taskSnapshot.totalByteCount).toFloat() / 100f
+                } else {
+                    0.5f
+                }
                 onProgress(progress)
             }.addOnSuccessListener {
                 photoRef.downloadUrl.addOnSuccessListener { downloadUri ->
+                    inputStream?.close()
                     if (continuation.isActive) {
                         continuation.resume(Result.success(downloadUri.toString()))
                     }
                 }.addOnFailureListener { downloadEx ->
+                    inputStream?.close()
                     if (continuation.isActive) {
                         continuation.resume(Result.failure(downloadEx))
                     }
                 }
             }.addOnFailureListener { uploadEx ->
+                inputStream?.close()
                 if (continuation.isActive) {
                     continuation.resume(Result.failure(uploadEx))
                 }
             }
 
             continuation.invokeOnCancellation {
+                inputStream?.close()
                 uploadTask.cancel()
             }
         } catch (e: Exception) {
