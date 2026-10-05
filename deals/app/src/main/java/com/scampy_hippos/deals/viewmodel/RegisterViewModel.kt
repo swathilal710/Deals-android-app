@@ -15,9 +15,26 @@ class RegisterViewModel : ViewModel() {
 
     // Added username parameter to the register function
     fun register(email: String, username: String, password: String) {
-        // Simple input validation before hitting the repository
+        // 1. Check if username is blank
         if (username.isBlank()) {
             _registrationResult.value = Pair(false, "Username cannot be empty")
+            return
+        }
+
+        // 2. Check if email is blank (Fixes your crash)
+        if (email.isBlank()) {
+            _registrationResult.value = Pair(false, "Email cannot be empty")
+            return
+        }
+        // Optional: You could also add a basic pattern check here to ensure it looks like an email
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            _registrationResult.value = Pair(false, "Please enter a valid email address")
+            return
+        }
+
+        // 3. Check if password is blank
+        if (password.isBlank()) {
+            _registrationResult.value = Pair(false, "Password cannot be empty")
             return
         }
 
