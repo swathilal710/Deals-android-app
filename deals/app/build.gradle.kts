@@ -61,6 +61,8 @@ dependencies {
     // 3. Database & Security Libraries
     implementation("at.favre.lib:bcrypt:0.10.2")
     implementation(libs.material)
+    // For EncryptedSharedPreferences
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     val roomVersion = "2.6.1" // Changed to current stable Room version to avoid sync errors
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")

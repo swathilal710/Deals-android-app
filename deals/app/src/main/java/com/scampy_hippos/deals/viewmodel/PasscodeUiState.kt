@@ -1,0 +1,10 @@
+package com.scampy_hippos.deals.viewmodel
+
+data class PasscodeUiState(
+    val isPasscodeSet: Boolean = false,
+    val currentInput: String = "",
+    val errorMessage: String? = null,
+    val isLockedOut: Boolean = false,
+    val lockoutRemainingSeconds: Long = 0L,
+    val isVerificationSuccess: Boolean = false
+)

@@ -1,0 +1,125 @@
+package com.scampy_hippos.deals.viewmodel
+
+import android.app.Application
+import android.os.CountDownTimer
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.scampy_hippos.deals.data.local.PasscodeManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+class PasscodeViewModel(application: Application) : AndroidViewModel(application) {
+
+    // Initialize our security layer using the application context
+    private val passcodeManager = PasscodeManager(application)
+    private var lockoutTimer: CountDownTimer? = null
+
+    // Unmodifiable backing stream exposed to the UI layer
+    private val _uiState = MutableStateFlow(PasscodeUiState())
+    val uiState: StateFlow<PasscodeUiState> = _uiState.asStateFlow()
+
+    init {
+        // Evaluate the baseline state when this controller initializes
+        checkInitialState()
+    }
+
+    private fun checkInitialState() {
+        val isSet = passcodeManager.isPasscodeSet()
+        _uiState.update { it.copy(isPasscodeSet = isSet) }
+
+        // Run a proactive check to see if the user left off in a lockout state
+        // Passing an empty string safely checks for active lockout restrictions
+        val checkLockout = passcodeManager.verifyPasscode("")
+        if (checkLockout is PasscodeManager.VerificationResult.LockedOut) {
+            startLockoutCountdown(checkLockout.remainingMs)
+        }
+    }
+
+    /**
+     * Call this backend method whenever a digit key (0-9) is clicked in your UI.
+     */
+    fun onDigitEntered(digit: Char) {
+        if (_uiState.value.isLockedOut || _uiState.value.currentInput.length >= 6) return
+
+        val newInput = _uiState.value.currentInput + digit
+        _uiState.update { it.copy(currentInput = newInput, errorMessage = null) }
+
+        // Automatically trigger verification once the 6th digit lands
+        if (newInput.length == 6) {
+            processPasscode(newInput)
+        }
+    }
+
+    /**
+     * Call this backend method when the delete/backspace key is clicked.
+     */
+    fun onDeleteClicked() {
+        if (_uiState.value.isLockedOut || _uiState.value.currentInput.isEmpty()) return
+
+        _uiState.update {
+            it.copy(currentInput = it.currentInput.dropLast(1), errorMessage = null)
+        }
+    }
+
+    private fun processPasscode(passcode: String) {
+        if (!_uiState.value.isPasscodeSet) {
+            // SCENARIO A: Setup / Creation Mode
+            val registered = passcodeManager.savePasscode(passcode)
+            if (registered) {
+                _uiState.update { it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true) }
+            } else {
+                _uiState.update { it.copy(errorMessage = "Invalid setup pin. Use digits only.", currentInput = "") }
+            }
+        } else {
+            // SCENARIO B: Verification / Unlock Mode
+            when (val result = passcodeManager.verifyPasscode(passcode)) {
+                is PasscodeManager.VerificationResult.Success -> {
+                    _uiState.update { it.copy(isVerificationSuccess = true, currentInput = "") }
+                }
+                is PasscodeManager.VerificationResult.InvalidPasscode -> {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Incorrect Passcode. ${result.remainingAttempts} attempts remaining.",
+                            currentInput = ""
+                        )
+                    }
+                }
+                is PasscodeManager.VerificationResult.LockedOut -> {
+                    startLockoutCountdown(result.remainingMs)
+                }
+                is PasscodeManager.VerificationResult.NoPasscodeSet -> {
+                    _uiState.update { it.copy(isPasscodeSet = false, currentInput = "") }
+                }
+            }
+        }
+    }
+
+    private fun startLockoutCountdown(durationMs: Long) {
+        lockoutTimer?.cancel()
+
+        _uiState.update {
+            it.copy(
+                isLockedOut = true,
+                currentInput = "",
+                lockoutRemainingSeconds = durationMs / 1000
+            )
+        }
+
+        lockoutTimer = object : CountDownTimer(durationMs, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                _uiState.update { it.copy(lockoutRemainingSeconds = millisUntilFinished / 1000) }
+            }
+
+            override fun onFinish() {
+                _uiState.update { it.copy(isLockedOut = false, lockoutRemainingSeconds = 0L, errorMessage = null) }
+            }
+        }.start()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        lockoutTimer?.cancel() // Standard cleanup to prevent lifecycle memory leaks
+    }
+}

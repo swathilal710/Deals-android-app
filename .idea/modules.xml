@@ -2,9 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/DEALS.app.androidTest.iml" filepath="$PROJECT_DIR$/.idea/modules/app/DEALS.app.androidTest.iml" />
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/DEALS.app.main.iml" filepath="$PROJECT_DIR$/.idea/modules/app/DEALS.app.main.iml" />
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/DEALS.app.unitTest.iml" filepath="$PROJECT_DIR$/.idea/modules/app/DEALS.app.unitTest.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/DEALS.iml" filepath="$PROJECT_DIR$/.idea/modules/DEALS.iml" />
     </modules>
   </component>
 </project>
