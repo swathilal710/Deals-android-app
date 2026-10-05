@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.compose.runtime:runtime-saveable-android:1.11.0@aar" external-system-id="GRADLE">
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/5d5852ddab0883d994cd3a0feb425196/transformed/runtime-saveable/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/5d5852ddab0883d994cd3a0feb425196/transformed/runtime-saveable/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/5d5852ddab0883d994cd3a0feb425196/transformed/runtime-saveable/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/b77334628c1c9b15c68e0067611dd1ac/transformed/runtime-saveable/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/b77334628c1c9b15c68e0067611dd1ac/transformed/runtime-saveable/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/b77334628c1c9b15c68e0067611dd1ac/transformed/runtime-saveable/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>

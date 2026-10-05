@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.tracing:tracing:1.1.0@aar" external-system-id="GRADLE">
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/284375d4202ae80ed21245235d3a0a6e/transformed/tracing-1.1.0/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/284375d4202ae80ed21245235d3a0a6e/transformed/tracing-1.1.0/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/284375d4202ae80ed21245235d3a0a6e/transformed/tracing-1.1.0/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/fbf571d1ef5b94434378b04dcaf88b2c/transformed/tracing-1.1.0/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/fbf571d1ef5b94434378b04dcaf88b2c/transformed/tracing-1.1.0/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/fbf571d1ef5b94434378b04dcaf88b2c/transformed/tracing-1.1.0/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>

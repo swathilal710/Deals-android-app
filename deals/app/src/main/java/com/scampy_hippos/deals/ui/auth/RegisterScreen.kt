@@ -14,7 +14,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.viewmodel.RegisterViewModel
 
 @Composable
-fun RegisterScreen(viewModel: RegisterViewModel = viewModel()) {
+// onSecureApp TEMPORARY ACCESS !!!
+fun RegisterScreen(viewModel: RegisterViewModel = viewModel(),
+                   onBack: () -> Unit, onSecureApp: () -> Unit) {
     val context = LocalContext.current
 
     // 1. Local state for form text inputs
@@ -82,6 +84,24 @@ fun RegisterScreen(viewModel: RegisterViewModel = viewModel()) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Register")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Back to Home")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = onSecureApp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Enter Secure App")
         }
     }
 }

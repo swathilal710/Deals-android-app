@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.coverapp
 
+import com.scampy_hippos.deals.ui.auth.RegisterScreen
+import com.scampy_hippos.deals.ui.secureapp.SecureApp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -24,7 +26,8 @@ private val PlumPurple = Color(0xFFA5479B)
 enum class Screen {
     HOME,
     CART,
-    PROFILE
+    PROFILE,
+    SECURE
 }
 
 @Composable
@@ -49,9 +52,18 @@ fun HomeScreen() {
         }
 
         Screen.PROFILE -> {
-            ProfileScreen(
-                onBack = { currentScreen = Screen.HOME }
+            RegisterScreen(
+                onBack = {
+                    currentScreen = Screen.HOME
+                },
+                onSecureApp = {
+                    currentScreen = Screen.SECURE
+                }
             )
+        }
+
+        Screen.SECURE -> {
+            SecureApp()
         }
     }
 }
@@ -60,30 +72,61 @@ fun HomeContent(
     onCartClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
-    Column(
+    Scaffold(
+        bottomBar = {
+            BottomNavigationBar(
+                onCartClick = onCartClick,
+                onProfileClick = onProfileClick
+            )
+        }
+    ) { innerPadding ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(20.dp)
+        ) {
+
+            Text("DEALS")
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text("All the best deals in one place")
+        }
+    }
+}
+
+@Composable
+fun BottomNavigationBar(
+    onCartClick: () -> Unit,
+    onProfileClick: () -> Unit
+) {
+    Row(
         modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
-            .padding(30.dp)
+            .fillMaxWidth()
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
 
-        Text("DEALS Home")
-
-        Spacer(modifier = Modifier.height(30.dp))
-
-        Button(
-            onClick = onCartClick,
-            colors = ButtonDefaults.buttonColors(containerColor = PlumPurple)
-        ) {
-            Text("🛒 Cart")
+        Button(onClick = { }) {
+            Text("Home")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = { }) {
+            Text("Search")
+        }
 
-        Button(
-            onClick = onProfileClick
-        ) {
-            Text("👤 Profile")
+        Button(onClick = onCartClick) {
+            Text("Cart")
+        }
+
+        Button(onClick = { }) {
+            Text("♥")
+        }
+
+        Button(onClick = onProfileClick) {
+            Text("Profile")
         }
     }
 }
@@ -111,7 +154,7 @@ fun CartScreen(
     }
 }
 
-@Composable
+/*@Composable
 fun ProfileScreen(
     onBack: () -> Unit
 ) {
@@ -132,7 +175,7 @@ fun ProfileScreen(
             Text("Back to Home")
         }
     }
-}
+}*/
 
 @Preview(showBackground = true)
 @Composable

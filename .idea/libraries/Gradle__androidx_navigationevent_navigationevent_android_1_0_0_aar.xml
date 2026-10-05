@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.navigationevent:navigationevent-android:1.0.0@aar" external-system-id="GRADLE">
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/9408d85ab8da245b87bc81ea2c7472cd/transformed/navigationevent/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/9408d85ab8da245b87bc81ea2c7472cd/transformed/navigationevent/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/9408d85ab8da245b87bc81ea2c7472cd/transformed/navigationevent/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/4e55a2e9c2a5caf33106cce9fec2ea14/transformed/navigationevent/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/4e55a2e9c2a5caf33106cce9fec2ea14/transformed/navigationevent/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/4e55a2e9c2a5caf33106cce9fec2ea14/transformed/navigationevent/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>

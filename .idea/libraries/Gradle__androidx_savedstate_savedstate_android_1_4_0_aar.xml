@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.savedstate:savedstate-android:1.4.0@aar" external-system-id="GRADLE">
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/954037d53af6493af0ed508f8229c8eb/transformed/savedstate/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/954037d53af6493af0ed508f8229c8eb/transformed/savedstate/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/954037d53af6493af0ed508f8229c8eb/transformed/savedstate/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/83adc8b7cdb24fe771a4c8845181ee55/transformed/savedstate/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/83adc8b7cdb24fe771a4c8845181ee55/transformed/savedstate/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/83adc8b7cdb24fe771a4c8845181ee55/transformed/savedstate/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>

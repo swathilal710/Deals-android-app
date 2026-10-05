@@ -1,9 +1,9 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.0@aar" external-system-id="GRADLE">
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/271fae8f0fb9a5f4590ff17d82f84a6a/transformed/lifecycle-livedata-core-ktx-2.11.0/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/271fae8f0fb9a5f4590ff17d82f84a6a/transformed/lifecycle-livedata-core-ktx-2.11.0/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/271fae8f0fb9a5f4590ff17d82f84a6a/transformed/lifecycle-livedata-core-ktx-2.11.0/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/2343acb4a3cdfd4155a1a923ba331bdf/transformed/lifecycle-livedata-core-ktx-2.11.0/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/2343acb4a3cdfd4155a1a923ba331bdf/transformed/lifecycle-livedata-core-ktx-2.11.0/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/2343acb4a3cdfd4155a1a923ba331bdf/transformed/lifecycle-livedata-core-ktx-2.11.0/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>

@@ -50,6 +50,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3) // <-- This provides Surface & MaterialTheme!
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.constraintlayout)
 
     // 2. Android Core & Lifecycle Extensions
     implementation(libs.androidx.core.ktx)
@@ -59,6 +60,7 @@ dependencies {
 
     // 3. Database & Security Libraries
     implementation("at.favre.lib:bcrypt:0.10.2")
+    implementation(libs.material)
     val roomVersion = "2.6.1" // Changed to current stable Room version to avoid sync errors
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")

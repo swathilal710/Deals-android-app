@@ -1,12 +1,12 @@
 <component name="libraryTable">
   <library name="Gradle: androidx.compose.ui:ui-android:1.10.4@aar" external-system-id="GRADLE">
     <ANNOTATIONS>
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/a19bc144228e28ec16dea774f360a564/transformed/ui/annotations.zip!/" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/987d551759f3217e059a0b4aacb08a73/transformed/ui/annotations.zip!/" />
     </ANNOTATIONS>
     <CLASSES>
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/a19bc144228e28ec16dea774f360a564/transformed/ui/AndroidManifest.xml" />
-      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/a19bc144228e28ec16dea774f360a564/transformed/ui/res" />
-      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/a19bc144228e28ec16dea774f360a564/transformed/ui/jars/classes.jar!/" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/987d551759f3217e059a0b4aacb08a73/transformed/ui/AndroidManifest.xml" />
+      <root url="file://$USER_HOME$/.gradle/caches/9.6.0/transforms/987d551759f3217e059a0b4aacb08a73/transformed/ui/res" />
+      <root url="jar://$USER_HOME$/.gradle/caches/9.6.0/transforms/987d551759f3217e059a0b4aacb08a73/transformed/ui/jars/classes.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
