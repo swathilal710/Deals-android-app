@@ -146,7 +146,7 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
                 shape = RoundedCornerShape(35.dp),
-                color = White.copy(alpha = 1.0f)
+                color = White.copy(alpha = 0.85f)
             ) {
 
                 Column(
@@ -353,7 +353,7 @@ fun LoginScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(35.dp),
-                        color = White.copy(alpha = 1.0f)
+                        color = White.copy(alpha = 0.85f)
                     ) {
 
                         Column(
