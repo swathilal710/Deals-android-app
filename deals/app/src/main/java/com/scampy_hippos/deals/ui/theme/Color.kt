@@ -8,7 +8,7 @@ val MintBackground = Color(0xFF86B7A6).copy(alpha = 0.70f)
 
 val PaleLavenderCard = Color(0xFFDCD0FF).copy(alpha = 0.30f)
 
-/*val PaleMint = Color(0xFFD9EAE5)
+val PaleMint = Color(0xFFD9EAE5)
 
 val Green = Color(0xFF82C79F)
 
@@ -22,4 +22,4 @@ val Navy = Color(0xFF334B7D)
 
 val Black = Color(0xFF1E1E1E)
 
-val White = Color(0xFFFFFFFF)*/
+val White = Color(0xFFFFFFFF)
