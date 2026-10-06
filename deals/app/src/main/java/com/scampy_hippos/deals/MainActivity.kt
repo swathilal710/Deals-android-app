@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,8 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import com.scampy_hippos.deals.ui.theme.White
+//import androidx.compose.foundation.layout.width
+
 
 class MainActivity : ComponentActivity() {
     private val authRepository = AuthRepository()
@@ -144,9 +147,14 @@ fun LoginScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp)
+                    .border(
+                        width = 1.dp,
+                        color = White.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(35.dp)
+                    ),
                 shape = RoundedCornerShape(35.dp),
-                color = White.copy(alpha = 0.85f)
+                color = White.copy(alpha = 0.45f)
             ) {
 
                 Column(
@@ -195,16 +203,16 @@ fun LoginScreen(
                                 Icon(
                                     imageVector =
                                         if (passwordVisible) {
-                                        Icons.Filled.VisibilityOff
-                                    } else {
-                                        Icons.Filled.Visibility
-                                    },
+                                            Icons.Filled.VisibilityOff
+                                        } else {
+                                            Icons.Filled.Visibility
+                                        },
                                     contentDescription =
                                         if (passwordVisible) {
-                                        "Hide password"
-                                    } else {
-                                        "Show password"
-                                    }
+                                            "Hide password"
+                                        } else {
+                                            "Show password"
+                                        }
                                 )
                             }
                         }
@@ -319,163 +327,213 @@ fun LoginScreen(
 }
 
 
-        @Composable
-        fun CreateAccountScreen(
-            onBack: () -> Unit
+@Composable
+fun CreateAccountScreen(
+    onBack: () -> Unit
+) {
+    //Remember user inputs
+    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MintBackground),
+        contentAlignment = Alignment.TopCenter
+    ) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    top = 100.dp,
+                    start = 24.dp,
+                    end = 24.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+
+            Text(
+                text = "Create New Account",
+                color = Navy
+            )
+
+            Spacer(
+                modifier = Modifier.height(50.dp)
+            )
+
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(MintBackground),
-                contentAlignment = Alignment.TopCenter
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        color = White.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(35.dp)
+                    ),
+                shape = RoundedCornerShape(35.dp),
+                color = White.copy(alpha = 0.45f)
             ) {
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            top = 100.dp,
-                            start = 24.dp,
-                            end = 24.dp
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.padding(30.dp)
                 ) {
 
-                    Text(
-                        text = "Create New Account",
-                        color = Navy
+                    Text("Account Type")
+
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
+
+                    Button(
+                        onClick = {
+                            // We will make the dropdown here next
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PaleLavenderCard.copy(alpha = 1.0f)
+                        ),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Text("Select Account Type")
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = {
+                            Text("Username")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp)
                     )
 
                     Spacer(
-                        modifier = Modifier.height(50.dp)
+                        modifier = Modifier.height(16.dp)
                     )
 
-                    Surface(
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = {
+                            Text("Email")
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(35.dp),
-                        color = White.copy(alpha = 0.85f)
-                    ) {
+                        shape = RoundedCornerShape(15.dp)
+                    )
 
-                        Column(
-                            modifier = Modifier.padding(30.dp)
-                        ) {
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
 
-                            Text("Account Type")
-
-                            Spacer(
-                                modifier = Modifier.height(16.dp)
-                            )
-
-                            Button(
-                                onClick = {
-                                    // We will make the dropdown here next
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PaleLavenderCard.copy(alpha = 1.0f)
-                                ),
-                                shape = RoundedCornerShape(15.dp)
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = {
+                            Text("Password")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible }
                             ) {
-                                Text("Select Account Type")
-                            }
-
-                            Spacer(
-                                modifier = Modifier.height(16.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = "",
-                                onValueChange = {},
-                                label = {
-                                    Text("Username")
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(15.dp)
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(16.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = "",
-                                onValueChange = {},
-                                label = {
-                                    Text("Email")
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(15.dp)
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(16.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = "",
-                                onValueChange = {},
-                                label = {
-                                    Text("Password")
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(15.dp),
-                                visualTransformation =
-                                    PasswordVisualTransformation()
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(16.dp)
-                            )
-
-                            OutlinedTextField(
-                                value = "",
-                                onValueChange = {},
-                                label = {
-                                    Text("Confirm Password")
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(15.dp),
-                                visualTransformation =
-                                    PasswordVisualTransformation()
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(25.dp)
-                            )
-
-                            Button(
-                                onClick = {
-                                    // Firebase registration will go here later
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Navy
-                                ),
-                                shape = RoundedCornerShape(35.dp)
-                            ) {
-                                Text("Create Account")
-                            }
-
-                            Spacer(
-                                modifier = Modifier.height(10.dp)
-                            )
-
-                            Button(
-                                onClick = {
-                                    onBack()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Transparent
-                                )
-                            ) {
-                                Text(
-                                    text = "Back to Login",
-                                    color = Navy
+                                Icon(
+                                    imageVector = if (passwordVisible) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription =
+                                        if (passwordVisible) "Hide password"
+                                        else "Show password"
                                 )
                             }
                         }
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = {
+                            Text("Confirm Password")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        visualTransformation = if (confirmPasswordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { confirmPasswordVisible = !confirmPasswordVisible }
+                            ) {
+                                Icon(
+                                    imageVector = if (confirmPasswordVisible) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
+                                )
+                            }
+                        }
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(25.dp)
+                    )
+
+                    Button(
+                        onClick = {
+                            // Firebase registration will go here later
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Navy
+                        ),
+                        shape = RoundedCornerShape(35.dp)
+                    ) {
+                        Text("Create Account")
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(10.dp)
+                    )
+
+                    Button(
+                        onClick = {
+                            onBack()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent
+                        )
+                    ) {
+                        Text(
+                            text = "Back to Login",
+                            color = Navy
+                        )
                     }
                 }
             }
         }
+    }
+}
