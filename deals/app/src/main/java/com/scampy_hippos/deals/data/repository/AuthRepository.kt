@@ -6,22 +6,24 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 
-
+enum class UserRole {
+    USER,
+    TRUSTED_USER
+}
 class AuthRepository {
-    // Cleaner initialization using KTX extension properties
     private val auth: FirebaseAuth = Firebase.auth
+    // Initializing custom database instance
     private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
 
     fun registerUser(
         email: String,
         username: String,
         password: String,
+        role: UserRole = UserRole.USER, // Defaults to standard user
         onResult: (Boolean, String?) -> Unit
     ) {
         val normalizedUsername = username.trim().lowercase()
 
-        // This whole section is awesome. Leaving it exactly as you wrote it,
-        // just modernizing the task listeners to matching success/failure patterns.
         firestore.collection("usernames").document(normalizedUsername).get()
             .addOnSuccessListener { document ->
                 if (document.exists()) {
@@ -31,7 +33,8 @@ class AuthRepository {
                         .addOnSuccessListener { authResult ->
                             val userId = authResult.user?.uid
                             if (userId != null) {
-                                saveUserProfile(userId, email, username, normalizedUsername, onResult)
+                                // Pass the role down to the save function
+                                saveUserProfile(userId, email, username, normalizedUsername, role, onResult)
                             } else {
                                 onResult(false, "User creation succeeded, but user ID was null.")
                             }
@@ -51,13 +54,15 @@ class AuthRepository {
         email: String,
         username: String,
         normalizedUsername: String,
+        role: UserRole, // Added role parameter
         onResult: (Boolean, String?) -> Unit
     ) {
         val userMap = hashMapOf(
             "uid" to userId,
             "email" to email,
             "username" to username,
-            "username_lowercase" to normalizedUsername
+            "username_lowercase" to normalizedUsername,
+            "role" to role.name // Saves as "USER" or "TRUSTED_USER"
         )
 
         firestore.collection("users").document(userId).set(userMap)
@@ -82,6 +87,23 @@ class AuthRepository {
             }
             .addOnFailureListener { exception ->
                 onResult(false, exception.localizedMessage)
+            }
+    }
+
+    // New helper function to fetch the user's role after they log in
+    fun getUserRole(userId: String, onResult: (UserRole?, String?) -> Unit) {
+        firestore.collection("users").document(userId).get()
+            .addOnSuccessListener { document ->
+                val roleString = document.getString("role")
+                val role = try {
+                    UserRole.valueOf(roleString ?: "USER")
+                } catch (e: IllegalArgumentException) {
+                    UserRole.USER
+                }
+                onResult(role, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(null, e.localizedMessage)
             }
     }
 }

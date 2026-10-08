@@ -67,6 +67,9 @@ dependencies {
     // 4. Security & Encryption
     implementation(libs.androidx.security.crypto)
     implementation(libs.bcrypt)
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("com.google.crypto.tink:tink-android:1.15.0")
+    implementation("at.favre.lib:bcrypt:0.10.2")
 
     // 5. Firebase
     implementation(platform(libs.firebase.bom))

@@ -9,31 +9,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 class PasscodeViewModel(application: Application) : AndroidViewModel(application) {
 
-    // Initialize our security layer using the application context
     private val passcodeManager = PasscodeManager(application)
     private var lockoutTimer: CountDownTimer? = null
 
-    // Unmodifiable backing stream exposed to the UI layer
     private val _uiState = MutableStateFlow(PasscodeUiState())
     val uiState: StateFlow<PasscodeUiState> = _uiState.asStateFlow()
 
     init {
-        // Evaluate the baseline state when this controller initializes
         checkInitialState()
     }
 
     private fun checkInitialState() {
-        val isSet = passcodeManager.isPasscodeSet()
-        _uiState.update { it.copy(isPasscodeSet = isSet) }
+        // Must use viewModelScope because passcodeManager methods are suspend functions
+        viewModelScope.launch {
+            val isSet = passcodeManager.isPasscodeSet()
+            _uiState.update { it.copy(isPasscodeSet = isSet) }
 
-        // Run a proactive check to see if the user left off in a lockout state
-        // Passing an empty string safely checks for active lockout restrictions
-        val checkLockout = passcodeManager.verifyPasscode("")
-        if (checkLockout is PasscodeManager.VerificationResult.LockedOut) {
-            startLockoutCountdown(checkLockout.remainingMs)
+            // Safe lookup checks for active lockout restrictions
+            val checkLockout = passcodeManager.verifyPasscode("")
+            if (checkLockout is PasscodeManager.VerificationResult.LockedOut) {
+                startLockoutCountdown(checkLockout.remainingMs)
+            }
         }
     }
 
@@ -46,7 +46,6 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         val newInput = _uiState.value.currentInput + digit
         _uiState.update { it.copy(currentInput = newInput, errorMessage = null) }
 
-        // Automatically trigger verification once the 6th digit lands
         if (newInput.length == 6) {
             processPasscode(newInput)
         }
@@ -64,33 +63,39 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun processPasscode(passcode: String) {
-        if (!_uiState.value.isPasscodeSet) {
-            // SCENARIO A: Setup / Creation Mode
-            val registered = passcodeManager.savePasscode(passcode)
-            if (registered) {
-                _uiState.update { it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true) }
-            } else {
-                _uiState.update { it.copy(errorMessage = "Invalid setup pin. Use digits only.", currentInput = "") }
-            }
-        } else {
-            // SCENARIO B: Verification / Unlock Mode
-            when (val result = passcodeManager.verifyPasscode(passcode)) {
-                is PasscodeManager.VerificationResult.Success -> {
-                    _uiState.update { it.copy(isVerificationSuccess = true, currentInput = "") }
-                }
-                is PasscodeManager.VerificationResult.InvalidPasscode -> {
+        viewModelScope.launch {
+            if (!_uiState.value.isPasscodeSet) {
+                // SCENARIO A: Setup / Creation Mode
+                val registered = passcodeManager.savePasscode(passcode)
+                if (registered) {
                     _uiState.update {
-                        it.copy(
-                            errorMessage = "Incorrect Passcode. ${result.remainingAttempts} attempts remaining.",
-                            currentInput = ""
-                        )
+                        it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true)
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(errorMessage = "Invalid setup pin. Use digits only.", currentInput = "")
                     }
                 }
-                is PasscodeManager.VerificationResult.LockedOut -> {
-                    startLockoutCountdown(result.remainingMs)
-                }
-                is PasscodeManager.VerificationResult.NoPasscodeSet -> {
-                    _uiState.update { it.copy(isPasscodeSet = false, currentInput = "") }
+            } else {
+                // SCENARIO B: Verification / Unlock Mode
+                when (val result = passcodeManager.verifyPasscode(passcode)) {
+                    is PasscodeManager.VerificationResult.Success -> {
+                        _uiState.update { it.copy(isVerificationSuccess = true, currentInput = "") }
+                    }
+                    is PasscodeManager.VerificationResult.InvalidPasscode -> {
+                        _uiState.update {
+                            it.copy(
+                                errorMessage = "Incorrect Passcode. ${result.remainingAttempts} attempts remaining.",
+                                currentInput = ""
+                            )
+                        }
+                    }
+                    is PasscodeManager.VerificationResult.LockedOut -> {
+                        startLockoutCountdown(result.remainingMs)
+                    }
+                    is PasscodeManager.VerificationResult.NoPasscodeSet -> {
+                        _uiState.update { it.copy(isPasscodeSet = false, currentInput = "") }
+                    }
                 }
             }
         }
@@ -103,7 +108,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 isLockedOut = true,
                 currentInput = "",
-                lockoutRemainingSeconds = durationMs / 1000
+                lockoutRemainingSeconds = (durationMs / 1000).coerceAtLeast(1)
             )
         }
 
@@ -120,6 +125,6 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         super.onCleared()
-        lockoutTimer?.cancel() // Standard cleanup to prevent lifecycle memory leaks
+        lockoutTimer?.cancel()
     }
 }
