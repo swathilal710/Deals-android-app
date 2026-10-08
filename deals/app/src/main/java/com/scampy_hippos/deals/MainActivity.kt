@@ -12,7 +12,7 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
-//import com.scampy_hippos.deals.ui.login.PasscodeScreen
+//import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
 
 
 //Base class for all the UI activities
