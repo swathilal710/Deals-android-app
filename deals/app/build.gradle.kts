@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     id("com.google.devtools.ksp")  //plug-in for Room database
+    id("com.google.gms.google-services") //plug-in for Firebase
 }
 
 android {
@@ -35,19 +36,27 @@ android {
     buildFeatures {
         compose = true
     }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.15"
+    }
 }
 
 dependencies {
+
+
+    // 1. Core Jetpack Compose & UI (Handled perfectly by your Version Catalog)
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3) // <-- This provides Surface & MaterialTheme!
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.constraintlayout)
+
+    // 2. Android Core & Lifecycle Extensions
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.compose)
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
@@ -57,18 +66,8 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation("at.favre.lib:bcrypt:0.10.2")
-    val roomVersion = "2.8.5" // Use Room 2.8.5 for compatibility with Kotlin 2.x / KSP 2.x
-
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion") // For Coroutines support
-    ksp("androidx.room:room-compiler:$roomVersion")       // KSP replaces kapt
-
-
     // Import the Firebase BoM
     implementation(platform(libs.firebase.bom))
     // Add the dependency for the Cloud Storage library
     implementation(libs.firebase.storage)
-
-
 }

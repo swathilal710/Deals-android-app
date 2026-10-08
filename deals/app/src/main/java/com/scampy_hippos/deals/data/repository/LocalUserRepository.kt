@@ -4,22 +4,22 @@ import com.scampy_hippos.deals.data.database.UserDao
 import com.scampy_hippos.deals.data.model.User
 import com.scampy_hippos.deals.util.PasswordHasher
 
-class UserRepository(private val userDao: UserDao) {
+class LocalUserRepository(private val userDao: UserDao) {
 
     /**
      * Hashes the password first, then attempts to register the user.
      * @return The unique row ID (Long), or -1L if the email is already taken.
      */
-    suspend fun registerUser(email: String, plainTextPassword: String): Long {
+    //suspend fun registerUser(email: String, plainTextPassword: String): Long {
         // 1. Encrypt the password before it ever touches your data entity
-        val hashedPassword = PasswordHasher.hashPassword(plainTextPassword)
+        //val hashedPassword = PasswordHasher.hashPassword(plainTextPassword)
 
         // 2. Build the User entity using the secure hash
-        val userWithHash = User(email = email, password = hashedPassword)
+        //val userWithHash = User(email = email, password = hashedPassword)
 
         // 3. Save it to the database using Room
-        return userDao.registerUser(userWithHash)
-    }
+        //return userDao.registerUser(userWithHash)
+    //}
 
     /**
      * Fetches the user by email and cryptographically verifies the password hash.

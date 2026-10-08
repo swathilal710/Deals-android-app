@@ -25,70 +25,102 @@ import androidx.compose.ui.unit.dp
 import com.scampy_hippos.deals.ui.components.DocumentUploadSection
 import com.scampy_hippos.deals.ui.components.PhotoUploadSection
 import com.scampy_hippos.deals.ui.components.UploadedFilesSection
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
+import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 
 class MainActivity : ComponentActivity() {
+    private val authRepository = AuthRepository()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
             DEALSTheme {
-                MainScreen()
+//                MainScreen()
+//            }
+//        }
+//    }
+//}
+//
+//@OptIn(ExperimentalMaterial3Api::class)
+//@Composable
+//fun MainScreen() {
+//    Scaffold(
+//        modifier = Modifier.fillMaxSize(),
+//        topBar = {
+//            TopAppBar(
+//                title = {
+//                    Text(
+//                        text = "DEALS App",
+//                        fontWeight = FontWeight.Bold
+//                    )
+//                },
+//                colors = TopAppBarDefaults.topAppBarColors(
+//                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+//                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+//                )
+//            )
+//        }
+//    ) { innerPadding ->
+//        Column(
+//            modifier = Modifier
+//                .fillMaxSize()
+//                .padding(innerPadding)
+//                .verticalScroll(rememberScrollState())
+//        ) {
+//            Spacer(modifier = Modifier.height(16.dp))
+//
+//            // Photo Upload Section Component
+//           PhotoUploadSection()
+//
+//            Spacer(modifier = Modifier.height(8.dp))
+//
+//            // Document Upload Section Component (.pdf, .txt, .mp3, etc.)
+//            DocumentUploadSection()
+//
+//            Spacer(modifier = Modifier.height(8.dp))
+//
+//           // Uploaded Files History & Gallery Section
+//            UploadedFilesSection()
+//
+//            Spacer(modifier = Modifier.height(16.dp))
+//        }
+//    }
+//}
+//
+//@Preview(showBackground = true)
+//@Composable
+//fun MainScreenPreview() {
+//    DEALSTheme {
+//        MainScreen()
+//    }
+//}
+                var showCreateAccount by remember {
+                    mutableStateOf(false)
+                }
+
+                if (showCreateAccount) {
+                    CreateAccountScreen(
+                        onBack = {
+                            showCreateAccount = false
+                        }
+                    )
+                } else {
+                    LoginScreen(
+                        authRepository = authRepository,
+                        onCreateAccount = {
+                            showCreateAccount = true
+                        }
+                    )
+                }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainScreen() {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "DEALS App",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Photo Upload Section Component
-            PhotoUploadSection()
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Document Upload Section Component (.pdf, .txt, .mp3, etc.)
-            DocumentUploadSection()
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Uploaded Files History & Gallery Section
-            UploadedFilesSection()
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun MainScreenPreview() {
-    DEALSTheme {
-        MainScreen()
     }
 }
