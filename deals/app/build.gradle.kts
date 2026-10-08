@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     id("com.google.devtools.ksp")  //plug-in for Room database
-    id("com.google.gms.google-services") //plug-in for Firebase
 }
 
 android {
@@ -42,14 +41,15 @@ android {
 }
 
 dependencies {
-
-
-    // 1. Core Jetpack Compose & UI (Handled perfectly by your Version Catalog)
+    // 1. Core Jetpack Compose & UI
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3) // <-- This provides Surface & MaterialTheme!
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.constraintlayout)
 
@@ -58,6 +58,23 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.coil.compose)
+
+    // 3. Room Database
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    // 4. Security & Encryption
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.bcrypt)
+
+    // 5. Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.storage)
+
+    // 6. Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -66,8 +83,4 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    // Import the Firebase BoM
-    implementation(platform(libs.firebase.bom))
-    // Add the dependency for the Cloud Storage library
-    implementation(libs.firebase.storage)
 }
