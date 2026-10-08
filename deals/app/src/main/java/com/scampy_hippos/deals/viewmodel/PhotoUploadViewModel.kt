@@ -93,18 +93,21 @@ class PhotoUploadViewModel @JvmOverloads constructor(
                 if (result.isSuccess) {
                     completedCount++
                     val downloadUrl = result.getOrNull() ?: ""
+                    val fileName = "Photo_${System.currentTimeMillis().toString().takeLast(5)}.jpg"
+                    val permanentLocalUri = item.uri?.let { repository.saveFileToLocalStorage(it, fileName) } ?: item.uri?.toString()
+
                     updatedList[index] = updatedList[index].copy(
                         status = UploadStatus.SUCCESS,
                         progress = 1f,
                         uploadUrl = downloadUrl
                     )
 
-                    // Persist uploaded file record
+                    // Persist uploaded file record with permanent local file URI
                     fileRepository.saveUploadedFile(
                         UploadedFile(
-                            name = "Photo_${System.currentTimeMillis().toString().takeLast(5)}.jpg",
+                            name = fileName,
                             downloadUrl = downloadUrl,
-                            localUriString = item.uri?.toString(),
+                            localUriString = permanentLocalUri,
                             category = FileCategory.PHOTO
                         )
                     )

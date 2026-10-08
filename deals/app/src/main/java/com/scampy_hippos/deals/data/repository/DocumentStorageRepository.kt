@@ -9,11 +9,37 @@ import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.DocumentType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 
 class DocumentStorageRepository(private val context: Context? = null) {
+
+    /**
+     * Copies a file from temporary content URI to app internal private storage (`context.filesDir/saved_uploads`).
+     * Ensures permanent offline availability across app restarts and app exits.
+     */
+    fun saveFileToLocalStorage(uri: Uri, fileName: String): String? {
+        val ctx = context ?: return null
+        return try {
+            val docsDir = File(ctx.filesDir, "saved_uploads")
+            if (!docsDir.exists()) {
+                docsDir.mkdirs()
+            }
+            val safeName = fileName.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+            val targetFile = File(docsDir, "${System.currentTimeMillis()}_$safeName")
+
+            ctx.contentResolver.openInputStream(uri)?.use { input ->
+                targetFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            Uri.fromFile(targetFile).toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /**
      * Extracts file metadata (name, size, MIME type) from a Content URI.

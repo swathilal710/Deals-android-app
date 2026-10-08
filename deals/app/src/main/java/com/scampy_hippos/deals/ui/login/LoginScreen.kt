@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.ui.login
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,8 @@ import com.scampy_hippos.deals.ui.theme.White
 @Composable
 fun LoginScreen(
     authRepository: AuthRepository,
-    onCreateAccount: () -> Unit
+    onCreateAccount: () -> Unit,
+    onForgotPassword: () -> Unit = {}
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -145,7 +147,11 @@ fun LoginScreen(
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Forgot Password?")
+                    Text(
+                        text = "Forgot Password?",
+                        color = Navy,
+                        modifier = Modifier.clickable { onForgotPassword() }
+                    )
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Button(
