@@ -42,6 +42,7 @@ android {
 
 dependencies {
     // 1. Core Jetpack Compose & UI
+    implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
