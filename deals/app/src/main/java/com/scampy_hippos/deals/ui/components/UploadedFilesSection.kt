@@ -7,7 +7,9 @@ import android.graphics.pdf.PdfRenderer
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.widget.MediaController
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,20 +39,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +86,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -108,6 +115,7 @@ fun UploadedFilesSection(
     val filter by viewModel.selectedFilter.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
     val photoCount by viewModel.photoCount.collectAsState()
+    val videoCount by viewModel.videoCount.collectAsState()
     val docCount by viewModel.documentCount.collectAsState()
     val noteCount by viewModel.noteCount.collectAsState()
 
@@ -165,31 +173,46 @@ fun UploadedFilesSection(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Filter Chips (All, Photos, Docs, Notes)
-            Row(
+            // Filter Chips (All, Photos, Videos, Docs, Notes)
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FilterChip(
-                    selected = filter == FileFilter.ALL,
-                    onClick = { viewModel.setFilter(FileFilter.ALL) },
-                    label = { Text("All ($totalCount)") }
-                )
-                FilterChip(
-                    selected = filter == FileFilter.PHOTOS,
-                    onClick = { viewModel.setFilter(FileFilter.PHOTOS) },
-                    label = { Text("Photos ($photoCount)") }
-                )
-                FilterChip(
-                    selected = filter == FileFilter.DOCUMENTS,
-                    onClick = { viewModel.setFilter(FileFilter.DOCUMENTS) },
-                    label = { Text("Docs ($docCount)") }
-                )
-                FilterChip(
-                    selected = filter == FileFilter.NOTES,
-                    onClick = { viewModel.setFilter(FileFilter.NOTES) },
-                    label = { Text("Notes ($noteCount)") }
-                )
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.ALL,
+                        onClick = { viewModel.setFilter(FileFilter.ALL) },
+                        label = { Text("All ($totalCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.PHOTOS,
+                        onClick = { viewModel.setFilter(FileFilter.PHOTOS) },
+                        label = { Text("Photos ($photoCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.VIDEOS,
+                        onClick = { viewModel.setFilter(FileFilter.VIDEOS) },
+                        label = { Text("Videos ($videoCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.DOCUMENTS,
+                        onClick = { viewModel.setFilter(FileFilter.DOCUMENTS) },
+                        label = { Text("Docs ($docCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.NOTES,
+                        onClick = { viewModel.setFilter(FileFilter.NOTES) },
+                        label = { Text("Notes ($noteCount)") }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -216,7 +239,7 @@ fun UploadedFilesSection(
                             color = Navy
                         )
                         Text(
-                            text = "Upload photos, documents, or write notes above to view them here.",
+                            text = "Upload photos, videos, documents, or write notes above to view them here.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Navy.copy(alpha = 0.7f)
                         )
@@ -322,8 +345,8 @@ fun UploadedFileCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Thumbnail / Icon
-                when (file.category) {
-                    FileCategory.PHOTO -> {
+                when {
+                    file.category == FileCategory.PHOTO -> {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -338,7 +361,7 @@ fun UploadedFileCard(
                             )
                         }
                     }
-                    FileCategory.NOTE -> {
+                    file.category == FileCategory.NOTE -> {
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -649,6 +672,11 @@ fun InAppFilePreviewDialog(
                             }
                         }
 
+                        // Video Player (Camera Roll & Gallery Videos)
+                        file.category == FileCategory.VIDEO || file.documentType == DocumentType.VIDEO -> {
+                            InAppVideoPlayer(file = file)
+                        }
+
                         // Photo Viewer
                         file.category == FileCategory.PHOTO || file.documentType == DocumentType.PHOTO -> {
                             AsyncImage(
@@ -783,6 +811,35 @@ fun InAppFilePreviewDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun InAppVideoPlayer(file: UploadedFile) {
+    val targetUri = remember(file) {
+        file.localUriString?.let { Uri.parse(it) } ?: Uri.parse(file.downloadUrl)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    setVideoURI(targetUri)
+                    val mediaController = MediaController(ctx)
+                    mediaController.setAnchorView(this)
+                    setMediaController(mediaController)
+                    start()
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 

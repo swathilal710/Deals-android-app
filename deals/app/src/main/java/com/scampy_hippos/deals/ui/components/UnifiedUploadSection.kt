@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -79,7 +80,7 @@ fun UnifiedUploadSection(
     modifier: Modifier = Modifier,
     photoViewModel: PhotoUploadViewModel = viewModel(),
     docViewModel: DocumentUploadViewModel = viewModel(),
-    title: String = "Upload Photos, Documents & Notes"
+    title: String = "Upload Media, Documents & Notes"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -105,6 +106,15 @@ fun UnifiedUploadSection(
     ) { uris ->
         if (uris.isNotEmpty()) {
             photoViewModel.addPhotoUris(uris)
+        }
+    }
+
+    // Video Picker (Camera Roll / Gallery Videos)
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            docViewModel.addDocumentUris(uris)
         }
     }
 
@@ -157,7 +167,7 @@ fun UnifiedUploadSection(
                             )
                         )
                         Text(
-                            text = "Photos, PDFs, Text files, MP3s & Written Notes",
+                            text = "Photos, Videos, PDFs, MP3s & Notes",
                             style = MaterialTheme.typography.bodySmall,
                             color = Navy.copy(alpha = 0.7f)
                         )
@@ -175,19 +185,30 @@ fun UnifiedUploadSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Add Action Buttons (Photos, Documents, Write Note)
-            Row(
+            // Add Action Buttons Row (Photos, Videos, Docs, Note)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 // Add Photos Button
                 AddActionTile(
                     icon = Icons.Default.PhotoLibrary,
                     label = "+ Photos",
-                    modifier = Modifier.weight(1f),
                     onClick = {
                         photoPickerLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                )
+
+                // Add Videos Button (Camera Roll Videos)
+                AddActionTile(
+                    icon = Icons.Default.VideoLibrary,
+                    label = "+ Video",
+                    onClick = {
+                        videoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                         )
                     }
                 )
@@ -196,11 +217,11 @@ fun UnifiedUploadSection(
                 AddActionTile(
                     icon = Icons.Default.FolderOpen,
                     label = "+ Docs",
-                    modifier = Modifier.weight(1f),
                     onClick = {
                         documentPickerLauncher.launch(
                             arrayOf(
                                 "application/pdf",
+                                "video/*",
                                 "text/plain",
                                 "audio/*",
                                 "application/msword",
@@ -215,7 +236,6 @@ fun UnifiedUploadSection(
                 AddActionTile(
                     icon = Icons.Default.EditNote,
                     label = "+ Note",
-                    modifier = Modifier.weight(1f),
                     onClick = {
                         showNoteComposer = !showNoteComposer
                     }
@@ -360,10 +380,10 @@ fun UnifiedUploadSection(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Selected Documents List
+            // Selected Documents & Videos List
             if (documents.isNotEmpty()) {
                 Text(
-                    text = "Selected Documents:",
+                    text = "Selected Videos & Documents:",
                     style = MaterialTheme.typography.labelMedium,
                     color = Navy,
                     fontWeight = FontWeight.Bold
@@ -468,21 +488,25 @@ private fun AddActionTile(
 ) {
     Box(
         modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .height(46.dp)
+            .padding(horizontal = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(White.copy(alpha = 0.65f))
-            .border(1.dp, Navy.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .border(1.dp, Navy.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = Navy,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,

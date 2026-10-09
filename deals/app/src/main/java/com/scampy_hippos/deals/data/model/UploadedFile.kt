@@ -7,7 +7,8 @@ import java.util.UUID
 enum class FileCategory {
     PHOTO,
     DOCUMENT,
-    NOTE
+    NOTE,
+    VIDEO
 }
 
 @Entity(tableName = "uploaded_files")
