@@ -9,14 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.secureapp.SecureApp
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
 enum class AppNavScreen {
+    COVER,
     LOGIN,
     CREATE_ACCOUNT,
+    SECURE_APP,
     DOCUMENT_UPLOAD
 }
 
@@ -30,10 +34,21 @@ class MainActivity : ComponentActivity() {
         setContent {
             DEALSTheme {
                 var currentScreen by remember {
-                    mutableStateOf(AppNavScreen.LOGIN)
+                    mutableStateOf(AppNavScreen.COVER)
                 }
 
                 when (currentScreen) {
+                    AppNavScreen.COVER -> {
+                        HomeScreen(
+                            onCartClick = {
+                                // Handle cart action or navigation
+                            },
+                            onProfileClick = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
                     AppNavScreen.LOGIN -> {
                         LoginScreen(
                             authRepository = authRepository,
@@ -41,7 +56,9 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.CREATE_ACCOUNT
                             },
                             onForgotPassword = {
-                                currentScreen = AppNavScreen.DOCUMENT_UPLOAD
+                            },
+                            onBypass = {
+                                currentScreen = AppNavScreen.SECURE_APP
                             }
                         )
                     }
@@ -58,6 +75,14 @@ class MainActivity : ComponentActivity() {
                         DocumentUploadScreen(
                             onBack = {
                                 currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.SECURE_APP -> {
+                        SecureApp(
+                            onExitClick = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }

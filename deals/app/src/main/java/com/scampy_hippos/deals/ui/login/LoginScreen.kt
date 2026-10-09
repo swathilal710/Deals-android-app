@@ -42,13 +42,15 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 
 @Composable
 fun LoginScreen(
     authRepository: AuthRepository,
     onCreateAccount: () -> Unit,
-    onForgotPassword: () -> Unit = {}
+    onForgotPassword: () -> Unit = {},
+    onBypass: () -> Unit // TEMP **************************************************************************************************************
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -226,8 +228,26 @@ fun LoginScreen(
                     ) {
                         Text("Create New Account")
                     }
+
+                    BypassButton(onBypass = onBypass) // TEMP *********************************************************************************
                 }
             }
         }
+    }
+}
+
+// TEMPORARY - FOR TESTING PURPOSES *********************************************************************************************
+@Composable
+fun BypassButton(onBypass: () -> Unit) {
+    Button(
+        onClick = onBypass,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Purple
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Text("Testing Bypass", color = Color.White)
     }
 }
