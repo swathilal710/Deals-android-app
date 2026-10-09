@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onBypass = {
                                 currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onLoginSuccess = { role ->
+                                currentScreen = AppNavScreen.SECURE_APP
                             }
                         )
                     }

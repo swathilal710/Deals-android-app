@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "1234567890",
-    "project_id": "deals-app-placeholder",
-    "storage_bucket": "deals-app-placeholder.appspot.com"
+    "project_number": "603748586679",
+    "project_id": "hippos-deals",
+    "storage_bucket": "hippos-deals.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1234567890:android:abcdef123456",
+        "mobilesdk_app_id": "1:603748586679:android:af56762b63f21fbc9ba932",
         "android_client_info": {
           "package_name": "com.scampy_hippos.deals"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPlaceholderKeyForDealsApp12345"
+          "current_key": "AIzaSyDY7TXmj3atWFV2lgA_tYxrRvLaim05KVs"
         }
       ],
       "services": {

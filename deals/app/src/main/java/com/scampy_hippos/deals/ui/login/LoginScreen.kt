@@ -26,7 +26,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,27 +39,37 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.data.repository.UserRole
 import com.scampy_hippos.deals.ui.theme.MintBackground
-import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
+import com.scampy_hippos.deals.viewmodel.LoginUiState
+import com.scampy_hippos.deals.viewmodel.LoginViewModel
 
 @Composable
 fun LoginScreen(
-    authRepository: AuthRepository,
+    authRepository: AuthRepository = AuthRepository(),
     onCreateAccount: () -> Unit,
     onForgotPassword: () -> Unit = {},
-    onBypass: () -> Unit // TEMP **************************************************************************************************************
+    onBypass: () -> Unit,
+    onLoginSuccess: ((UserRole) -> Unit)? = null,
+    loginViewModel: LoginViewModel = viewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var isLoggingIn by remember { mutableStateOf(false) }
-    var loginError by remember { mutableStateOf<String?>(null) }
-    var loginSuccess by remember { mutableStateOf(false) }
+
+    val uiState by loginViewModel.uiState.observeAsState(LoginUiState())
+
+    LaunchedEffect(uiState.isLoggedIn) {
+        if (uiState.isLoggedIn) {
+            onLoginSuccess?.invoke(uiState.userRole ?: UserRole.USER)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -158,31 +170,9 @@ fun LoginScreen(
 
                     Button(
                         onClick = {
-                            if (email.isBlank()) {
-                                loginError = "Please enter your email."
-                                return@Button
-                            }
-                            if (password.isBlank()) {
-                                loginError = "Please enter your password."
-                                return@Button
-                            }
-
-                            isLoggingIn = true
-                            loginError = null
-                            loginSuccess = false
-
-                            authRepository.loginUser(
-                                email = email.trim(),
-                                password = password
-                            ) { success, message ->
-                                isLoggingIn = false
-                                if (success) {
-                                    loginSuccess = true
-                                } else {
-                                    loginError = message ?: "Login failed. Please try again."
-                                }
-                            }
+                            loginViewModel.login(email, password)
                         },
+                        enabled = !uiState.isLoading,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Navy
@@ -190,7 +180,7 @@ fun LoginScreen(
                         shape = RoundedCornerShape(35.dp)
                     ) {
                         Text(
-                            text = if (isLoggingIn) {
+                            text = if (uiState.isLoading) {
                                 "Logging in..."
                             } else {
                                 "Log in"
@@ -198,18 +188,18 @@ fun LoginScreen(
                         )
                     }
 
-                    if (loginError != null) {
+                    if (uiState.error != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = loginError ?: "",
+                            text = uiState.error ?: "",
                             color = Color.Red
                         )
                     }
 
-                    if (loginSuccess) {
+                    if (uiState.isLoggedIn) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Login successful!",
+                            text = "Login successful! (${if (uiState.userRole == UserRole.TRUSTED_USER) "Trusted User" else "Standard User"})",
                             color = Navy
                         )
                     }

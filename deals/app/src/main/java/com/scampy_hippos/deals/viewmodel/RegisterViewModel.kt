@@ -1,33 +1,41 @@
 package com.scampy_hippos.deals.viewmodel
 
+import android.util.Patterns
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.data.repository.UserRole
 
 // Serves as a link between the UI and the repository
-class RegisterViewModel : ViewModel() {
-    private val repository = AuthRepository()
+class RegisterViewModel(
+    private val repository: AuthRepository = AuthRepository()
+) : ViewModel() {
 
     // UI elements will observe these states to know what to display
-    private val _registrationResult = MutableLiveData<Pair<Boolean, String?>>()
-    val registrationResult: LiveData<Pair<Boolean, String?>> = _registrationResult
+    private val _registrationResult = MutableLiveData<Pair<Boolean, String?>?>()
+    val registrationResult: LiveData<Pair<Boolean, String?>?> = _registrationResult
 
-    // Added username parameter to the register function
-    fun register(email: String, username: String, password: String) {
+    fun register(
+        email: String,
+        username: String,
+        password: String,
+        confirmPassword: String = password,
+        role: UserRole = UserRole.USER
+    ) {
         // 1. Check if username is blank
         if (username.isBlank()) {
             _registrationResult.value = Pair(false, "Username cannot be empty")
             return
         }
 
-        // 2. Check if email is blank (Fixes your crash)
+        // 2. Check if email is blank
         if (email.isBlank()) {
             _registrationResult.value = Pair(false, "Email cannot be empty")
             return
         }
-        // Optional: You could also add a basic pattern check here to ensure it looks like an email
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             _registrationResult.value = Pair(false, "Please enter a valid email address")
             return
         }
@@ -38,8 +46,18 @@ class RegisterViewModel : ViewModel() {
             return
         }
 
-        repository.registerUser(email, username, password) { success, errorMessage ->
+        // 4. Check if passwords match
+        if (password != confirmPassword) {
+            _registrationResult.value = Pair(false, "Passwords do not match")
+            return
+        }
+
+        repository.registerUser(email, username, password, role) { success, errorMessage ->
             _registrationResult.value = Pair(success, errorMessage)
         }
+    }
+
+    fun resetRegistrationResult() {
+        _registrationResult.value = null
     }
 }
