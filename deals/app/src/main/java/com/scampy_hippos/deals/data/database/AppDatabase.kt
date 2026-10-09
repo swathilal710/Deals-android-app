@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.model.User
 
-@Database(entities = [User::class, UploadedFile::class], version = 2, exportSchema = false)
+@Database(entities = [User::class, UploadedFile::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun uploadedFileDao(): UploadedFileDao

@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 enum class FileFilter {
     ALL,
     PHOTOS,
-    DOCUMENTS
+    DOCUMENTS,
+    NOTES
 }
 
 class UploadedFilesViewModel @JvmOverloads constructor(
@@ -36,6 +37,7 @@ class UploadedFilesViewModel @JvmOverloads constructor(
             FileFilter.ALL -> files
             FileFilter.PHOTOS -> files.filter { it.category == FileCategory.PHOTO }
             FileFilter.DOCUMENTS -> files.filter { it.category == FileCategory.DOCUMENT }
+            FileFilter.NOTES -> files.filter { it.category == FileCategory.NOTE }
         }
     }.stateIn(
         scope = viewModelScope,
@@ -55,8 +57,18 @@ class UploadedFilesViewModel @JvmOverloads constructor(
         files.count { it.category == FileCategory.DOCUMENT }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val noteCount: StateFlow<Int> = repository.allUploadedFiles.combine(MutableStateFlow(Unit)) { files, _ ->
+        files.count { it.category == FileCategory.NOTE }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     fun setFilter(filter: FileFilter) {
         _selectedFilter.value = filter
+    }
+
+    fun updateComment(id: String, comment: String) {
+        viewModelScope.launch {
+            repository.updateComment(id, comment.ifBlank { null })
+        }
     }
 
     fun deleteFile(id: String) {
