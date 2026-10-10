@@ -77,7 +77,10 @@ class MainActivity : ComponentActivity() {
                     AppNavScreen.DOCUMENT_UPLOAD -> {
                         DocumentUploadScreen(
                             onBack = {
-                                currentScreen = AppNavScreen.LOGIN
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCoverBack = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }
