@@ -8,6 +8,11 @@ val MintBackground = Color(0xFF86B7A6).copy(alpha = 0.70f)
 
 val PaleLavenderCard = Color(0xFFDCD0FF).copy(alpha = 0.30f)
 
+val SoftBlue = Color(0xFF798FC3)
+val TileBlue = Color(0xFF526FAF)
+
+val ExitPink = Color(0xFFA5479B)
+
 val PaleMint = Color(0xFFD9EAE5)
 
 val Green = Color(0xFF82C79F)

@@ -1,11 +1,22 @@
 package com.scampy_hippos.deals.ui.secureapp
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scampy_hippos.deals.ui.components.DocumentUploadSection
+import com.scampy_hippos.deals.ui.components.UploadedFilesSection
+import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 
 
 // All screens/tabs within the secure app:
@@ -21,11 +32,9 @@ enum class SecureScreen {
     EMERGENCY
 }
 
-
 // Make button functionality - click button to go to screen.
 @Composable
 fun SecureApp() {
-
     var currentScreen by remember {
         mutableStateOf(SecureScreen.HOME)
     }
@@ -33,35 +42,33 @@ fun SecureApp() {
     when (currentScreen) {
 
         SecureScreen.HOME -> {
-            SecureHomeContent(
-                onDocsClick = {
+            DealsSecurityScreen(
+                onDocumentsClick = {
                     currentScreen = SecureScreen.DOCS
                 },
-                onLocationClick = {
-                    currentScreen = SecureScreen.LOCATION
-                },
-                onResClick = {
-                    currentScreen = SecureScreen.RESOURCES
-                },
-                onFundsClick = {
-                    currentScreen = SecureScreen.FUNDS
-                },
-                onReportClick = {
-                    currentScreen = SecureScreen.REPORT
-                },
-                onSettingsClick = {
-                    currentScreen = SecureScreen.SETTINGS
+                onNotesClick = {
+                    // Navigate to notes if needed
                 },
                 onMessagesClick = {
                     currentScreen = SecureScreen.MESSAGES
                 },
-                onEmergencyClick = {
-                    currentScreen = SecureScreen.EMERGENCY
+                onTrustedContactsClick = {
+                    // Navigate to trusted contacts
+                },
+                onResourcesClick = {
+                    currentScreen = SecureScreen.RESOURCES
+                },
+                onSafetyPlanClick = {
+                    // Navigate to safety plan
+                },
+                onHomeClick = {
+                    // Home action
+                },
+                onExitToCover = {
+                    // Exit action
                 }
             )
         }
-
-        // And once on that screen, can click to return to the homepage.
 
         SecureScreen.DOCS -> {
             DocsScreen(
@@ -129,103 +136,56 @@ fun SecureApp() {
     }
 }
 
-// Actual UI implementation
-
-@Composable
-fun SecureHomeContent(
-    onDocsClick: () -> Unit,
-    onLocationClick: () -> Unit,
-    onResClick: () -> Unit,
-    onFundsClick: () -> Unit,
-    onReportClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onMessagesClick: () -> Unit,
-    onEmergencyClick: () -> Unit
-) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(30.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-
-        Text(
-            text = "DEALS Secure",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Button(
-            onClick = onDocsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Documents")
-        }
-
-        Button(
-            onClick = onLocationClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Location")
-        }
-
-        Button(
-            onClick = onResClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Resources")
-        }
-
-        Button(
-            onClick = onFundsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Funds")
-        }
-
-        Button(
-            onClick = onReportClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Report")
-        }
-
-        Button(
-            onClick = onSettingsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Settings")
-        }
-
-        Button(
-            onClick = onMessagesClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Messages")
-        }
-
-        Button(
-            onClick = onEmergencyClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Emergency")
-        }
-    }
-}
-
-
 // DOCUMENTS
 
 @Composable
 fun DocsScreen(
     onBack: () -> Unit
 ) {
-    SimpleSecureScreen(
-        title = "Documents",
-        onBack = onBack
-    )
+    val ScreenBlue = Color(0xFFC3CEE3)
+    val ExitPink = Color(0xFFA7479F)
+    val White = Color(0xFFFFFFFF)
+    val DarkNavy = Color(0xFF17294B)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ScreenBlue)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = onBack,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ExitPink),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(42.dp)
+            ) {
+                Text("←", fontSize = 22.sp, color = White)
+            }
+
+            Text(
+                text = "DOCUMENTS",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = DarkNavy,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(modifier = Modifier.size(42.dp))
+        }
+
+        DocumentUploadSection()
+        UploadedFilesSection()
+    }
 }
 
 // LOCATION
@@ -321,24 +281,20 @@ fun SimpleSecureScreen(
     title: String,
     onBack: () -> Unit
 ) {
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(30.dp)
     ) {
-
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium
         )
-
         Spacer(modifier = Modifier.height(30.dp))
-
         Button(
             onClick = onBack
         ) {
-            Text("Back to Secure Home")
+            Text("Back")
         }
     }
 }
