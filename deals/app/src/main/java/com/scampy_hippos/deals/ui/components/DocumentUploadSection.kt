@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.components
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -48,12 +49,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.UploadStatus
+import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.White
@@ -390,6 +393,80 @@ fun AddDocumentTile(onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = Navy,
                 fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+// ==========================================
+// PREVIEWS
+// ==========================================
+
+@Preview(showBackground = true, backgroundColor = 0xFFDCE5F8)
+@Composable
+fun DocumentUploadSectionPreview() {
+    DEALSTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            DocumentUploadSection()
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AddDocumentTilePreview() {
+    DEALSTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AddDocumentTile(onClick = {})
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DocumentListItemPreview() {
+    DEALSTheme {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // PDF Document - Idle State
+            DocumentListItem(
+                documentItem = DocumentItem(
+                    id = "1",
+                    name = "Contract_Agreement.pdf",
+                    sizeFormatted = "2.4 MB",
+                    fileType = DocumentType.PDF,
+                    uri = Uri.EMPTY,
+                    status = UploadStatus.IDLE
+                ),
+                onRemove = {}
+            )
+
+            // TXT Document - Success State
+            DocumentListItem(
+                documentItem = DocumentItem(
+                    id = "2",
+                    name = "Notes.txt",
+                    sizeFormatted = "12 KB",
+                    fileType = DocumentType.TXT,
+                    uri = Uri.EMPTY,
+                    status = UploadStatus.SUCCESS
+                ),
+                onRemove = {}
+            )
+
+            // Audio Document - Error State
+            DocumentListItem(
+                documentItem = DocumentItem(
+                    id = "3",
+                    name = "Audio_Recording.mp3",
+                    sizeFormatted = "5.1 MB",
+                    fileType = DocumentType.AUDIO,
+                    uri = Uri.EMPTY,
+                    status = UploadStatus.ERROR
+                ),
+                onRemove = {}
             )
         }
     }
