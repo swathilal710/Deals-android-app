@@ -85,7 +85,8 @@ class CartViewModel(application: Application) : AndroidViewModel(application) {
                 description = product.description,
                 packageSizing = product.packageSizing,
                 uom = product.uom,
-                pricing = product.pricing
+                pricing = product.pricing,
+                category = product.category
             )
             repository.addItemToFavorites(favourite)
         }
