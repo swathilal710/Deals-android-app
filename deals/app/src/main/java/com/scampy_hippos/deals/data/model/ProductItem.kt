@@ -15,7 +15,8 @@ data class ProductItem(
     val description: String,
     val packageSizing: String,
     val uom: String,
-    val pricing: String
+    val pricing: String,
+    val category: String = "Other"
 )
 
 // --- STEP 2: CSV PARSER FUNCTION ---

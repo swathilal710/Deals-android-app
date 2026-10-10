@@ -12,5 +12,6 @@ data class FavouriteItem(
     val description: String,
     val packageSizing: String,
     val uom: String,
-    val pricing: String
+    val pricing: String,
+    val category: String = "Other" //Default name
 )
