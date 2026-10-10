@@ -9,10 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
-import com.scampy_hippos.deals.ui.secureapp.SecureApp
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
@@ -83,9 +83,28 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppNavScreen.SECURE_APP -> {
-                        SecureApp(
-                            onExitClick = {
+                        DealsSecurityScreen(
+                            onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
+                            },
+                            onDocumentsClick = {
+                                currentScreen = AppNavScreen.DOCUMENT_UPLOAD
+                                // Add custom action for documents if needed, or leave empty
+                            },
+                            onNotesClick = {
+                                // Add custom action for notes if needed
+                            },
+                            onMessagesClick = {
+                                // Add custom action for messages if needed
+                            },
+                            onTrustedContactsClick = {
+                                // Add custom action for contacts if needed
+                            },
+                            onResourcesClick = {
+                                // Add custom action for resources if needed
+                            },
+                            onSafetyPlanClick = {
+                                // Add custom action for safety plan if needed
                             }
                         )
                     }

@@ -1,6 +1,7 @@
 package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,26 +46,147 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scampy_hippos.deals.ui.secureapp.DocsScreen
+import com.scampy_hippos.deals.ui.secureapp.EmergencyScreen
+import com.scampy_hippos.deals.ui.secureapp.FundsScreen
+import com.scampy_hippos.deals.ui.secureapp.LocationScreen
+import com.scampy_hippos.deals.ui.secureapp.MessagesScreen
+import com.scampy_hippos.deals.ui.secureapp.ReportScreen
+import com.scampy_hippos.deals.ui.secureapp.ResourcesScreen
+import com.scampy_hippos.deals.ui.secureapp.SecureScreen
+import com.scampy_hippos.deals.ui.secureapp.SettingsScreen
 import com.scampy_hippos.deals.ui.theme.Black
 import com.scampy_hippos.deals.ui.theme.ExitPink
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.ui.theme.TileBlue
-import androidx.compose.foundation.border
-
 
 private val HomeLavender = Color(0xFFC4A8F2)
 private val White = Color(0xFFFFFFFF)
 
-
-//Each tile has a label, icon, and click callback.
+// Each tile has a label, icon, and click callback.
 private data class SecurityFeature(
     val title: String,
     val icon: ImageVector,
     val onClick: () -> Unit
 )
 
-//accepts callbacks for all features/interactions
+enum class DealsAppScreens {
+    HOME,
+    DOCS,
+    LOCATION,
+    RESOURCES,
+    FUNDS,
+    REPORT,
+    SETTINGS,
+    MESSAGES,
+    EMERGENCY
+}
+
+@Composable
+fun SecureApp(
+    onExitToCover: () -> Unit = {}
+) {
+    var currentScreen by remember {
+        mutableStateOf(SecureScreen.HOME)
+    }
+
+    when (currentScreen) {
+        SecureScreen.HOME -> {
+            DealsSecurityScreen(
+                onDocumentsClick = {
+                    currentScreen = SecureScreen.DOCS
+                },
+                onNotesClick = {
+                    currentScreen = SecureScreen.REPORT
+                },
+                onMessagesClick = {
+                    currentScreen = SecureScreen.MESSAGES
+                },
+                onTrustedContactsClick = {
+                    currentScreen = SecureScreen.LOCATION
+                },
+                onResourcesClick = {
+                    currentScreen = SecureScreen.RESOURCES
+                },
+                onSafetyPlanClick = {
+                    currentScreen = SecureScreen.FUNDS
+                },
+                onHomeClick = {
+                    currentScreen = SecureScreen.HOME
+                },
+                onExitToCover = onExitToCover
+            )
+        }
+
+        // And once on that screen, can click to return to the homepage.
+        SecureScreen.DOCS -> {
+            DocsScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.LOCATION -> {
+            LocationScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.RESOURCES -> {
+            ResourcesScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.FUNDS -> {
+            FundsScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.REPORT -> {
+            ReportScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.SETTINGS -> {
+            SettingsScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.MESSAGES -> {
+            MessagesScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+
+        SecureScreen.EMERGENCY -> {
+            EmergencyScreen(
+                onBack = {
+                    currentScreen = SecureScreen.HOME
+                }
+            )
+        }
+    }
+}
+
+// Accepts callbacks for all features/interactions
 @Composable
 fun DealsSecurityScreen(
     onDocumentsClick: () -> Unit = {},
@@ -81,20 +207,19 @@ fun DealsSecurityScreen(
         SecurityFeature("Safety Net", Icons.Default.PersonPin, onSafetyPlanClick)
     )
 
-
-    //Softblue Background, screen padding
+    // Softblue Background, screen padding
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SoftBlue.copy(alpha = 0.70f))
-            .padding(   //Adds spacing/insets around all items
+            .padding(
                 start = 20.dp,
                 end = 20.dp,
                 top = 60.dp,
                 bottom = 15.dp
             )
     ) {
-        //Header
+        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -119,19 +244,19 @@ fun DealsSecurityScreen(
                 )
             }
 
-
-            Box (
-                modifier = Modifier.background(
-                    color = HomeLavender.copy(alpha = 0.30f),
-                    shape = RoundedCornerShape(20.dp)
-                )
+            Box(
+                modifier = Modifier
+                    .background(
+                        color = HomeLavender.copy(alpha = 0.30f),
+                        shape = RoundedCornerShape(20.dp)
+                    )
                     .border(
                         width = 1.dp,
                         color = Color.White.copy(alpha = 0.5f),
                         shape = RoundedCornerShape(20.dp)
                     )
                     .padding(horizontal = 20.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "DEALS",
@@ -142,7 +267,7 @@ fun DealsSecurityScreen(
                 )
             }
 
-            //Profile button
+            // Profile button
             Box(
                 modifier = Modifier.size(42.dp),
                 contentAlignment = Alignment.Center
@@ -156,10 +281,10 @@ fun DealsSecurityScreen(
             }
         }
 
-        //Space reserved for future AI Search Bar component under DEALS header
+        // Space reserved for future AI Search Bar component under DEALS header
         Spacer(modifier = Modifier.height(100.dp))
 
-        //6 tiles
+        // 6 tiles
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier
@@ -213,7 +338,7 @@ fun DealsSecurityScreen(
             }
         }
 
-        //Bottom navigation bar.
+        // Bottom navigation bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
