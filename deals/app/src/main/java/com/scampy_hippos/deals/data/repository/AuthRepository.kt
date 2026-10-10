@@ -1,48 +1,80 @@
 package com.scampy_hippos.deals.data.repository
 
+import android.util.Patterns
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.firestoreSettings
+import com.google.firebase.firestore.memoryCacheSettings
 
+enum class UserRole {
+    USER,
+    TRUSTED_USER
+}
 
 class AuthRepository {
-    // Cleaner initialization using KTX extension properties
     private val auth: FirebaseAuth = Firebase.auth
+    //DO NOT CHANGE THE NEXT LINE UNDER ANY CIRCUMSTANCES
     private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
 
+    init {
+        // Clear out any stuck or corrupted offline database caches
+        firestore.clearPersistence()
+            .addOnSuccessListener {
+                android.util.Log.d("FIRESTORE", "Persistence cleared successfully! Ready to connect.")
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("FIRESTORE", "Failed to clear persistence: ${e.message}")
+            }
+    }
+    private fun createAuthAccount(
+        email: String,
+        username: String,
+        normalizedUsername: String,
+        password: String,
+        role: UserRole,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        auth.createUserWithEmailAndPassword(email, password)
+            .addOnSuccessListener { authResult ->
+                val userId = authResult.user?.uid
+                if (userId != null) {
+                    saveUserProfile(userId, email, username, normalizedUsername, role, onResult)
+                } else {
+                    onResult(false, "User creation succeeded, but user ID was null.")
+                }
+            }
+            .addOnFailureListener { exception ->
+                onResult(false, exception.localizedMessage ?: "Authentication registration failed.")
+            }
+    }
     fun registerUser(
         email: String,
         username: String,
         password: String,
+        role: UserRole = UserRole.USER,
         onResult: (Boolean, String?) -> Unit
     ) {
         val normalizedUsername = username.trim().lowercase()
 
-        // This whole section is awesome. Leaving it exactly as you wrote it,
-        // just modernizing the task listeners to matching success/failure patterns.
+        // STEP 1: Check if username is taken BEFORE touching Authentication
         firestore.collection("usernames").document(normalizedUsername).get()
-            .addOnSuccessListener { document ->
-                if (document.exists()) {
-                    onResult(false, "This username is already taken. Please choose another.")
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    val document = task.result
+                    if (document != null && document.exists()) {
+                        onResult(false, "This username is already taken. Please choose another.")
+                    } else {
+                        // Username is free! Proceed to create the Authentication account
+                        createAuthAccount(email, username, normalizedUsername, password, role, onResult)
+                    }
                 } else {
-                    auth.createUserWithEmailAndPassword(email, password)
-                        .addOnSuccessListener { authResult ->
-                            val userId = authResult.user?.uid
-                            if (userId != null) {
-                                saveUserProfile(userId, email, username, normalizedUsername, onResult)
-                            } else {
-                                onResult(false, "User creation succeeded, but user ID was null.")
-                            }
-                        }
-                        .addOnFailureListener { exception ->
-                            onResult(false, exception.localizedMessage)
-                        }
+                    // If the collection doesn't exist yet, the task might fail or be empty.
+                    // In a blank database, this is completely normal and safe to proceed.
+                    createAuthAccount(email, username, normalizedUsername, password, role, onResult)
                 }
-            }
-            .addOnFailureListener { exception ->
-                onResult(false, "Network error checking username: ${exception.localizedMessage}")
             }
     }
 
@@ -51,37 +83,104 @@ class AuthRepository {
         email: String,
         username: String,
         normalizedUsername: String,
+        role: UserRole,
         onResult: (Boolean, String?) -> Unit
     ) {
         val userMap = hashMapOf(
             "uid" to userId,
             "email" to email,
             "username" to username,
-            "username_lowercase" to normalizedUsername
+            "username_lowercase" to normalizedUsername,
+            "role" to role.name
         )
 
+        val usernameMap = hashMapOf(
+            "uid" to userId,
+            "email" to email
+        )
+
+        // Write to users profile
         firestore.collection("users").document(userId).set(userMap)
             .addOnSuccessListener {
-                firestore.collection("usernames").document(normalizedUsername).set(hashMapOf("uid" to userId))
+                // Write to usernames directory map
+                firestore.collection("usernames").document(normalizedUsername).set(usernameMap)
                     .addOnSuccessListener {
-                        onResult(true, null)
+                        onResult(true, null) // COMPLETE SUCCESS
                     }
                     .addOnFailureListener { e ->
-                        onResult(false, "Failed to reserve username: ${e.localizedMessage}")
+                        onResult(false, "Auth created and profile saved, but failed to link username: ${e.localizedMessage}")
                     }
             }
-            .addOnFailureListener { exception ->
-                onResult(false, "Failed to save profile: ${exception.localizedMessage}")
+            .addOnFailureListener { e ->
+                onResult(false, "Auth created, but profile generation failed: ${e.localizedMessage}")
             }
     }
 
-    fun loginUser(email: String, password: String, onResult: (Boolean, String?) -> Unit) {
-        auth.signInWithEmailAndPassword(email, password)
-            .addOnSuccessListener {
-                onResult(true, null)
+    /**
+     * Logs in the user accepting either their Email OR Username along with their password.
+     */
+    fun loginUser(input: String, password: String, onResult: (Boolean, String?) -> Unit) {
+        val trimmedInput = input.trim()
+        val isEmail = Patterns.EMAIL_ADDRESS.matcher(trimmedInput).matches()
+
+        if (isEmail) {
+            // 1. Direct Email Login
+            auth.signInWithEmailAndPassword(trimmedInput, password)
+                .addOnSuccessListener { onResult(true, null) }
+                .addOnFailureListener { exception -> onResult(false, exception.localizedMessage) }
+        } else {
+            // 2. Username Login -> Retrieve email associated with username
+            val normalizedUsername = trimmedInput.lowercase()
+
+            // This collection is PUBLIC read, so it will successfully run while unauthenticated
+            firestore.collection("usernames").document(normalizedUsername).get()
+                .addOnSuccessListener { usernameDoc ->
+                    if (usernameDoc.exists()) {
+                        val email = usernameDoc.getString("email")
+
+                        if (email != null) {
+                            auth.signInWithEmailAndPassword(email, password)
+                                .addOnSuccessListener { onResult(true, null) }
+                                .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+                        } else {
+                            onResult(false, "The username document exists but contains no email link.")
+                        }
+                    } else {
+                        // Do NOT search the 'users' collection here. It requires auth and will always fail.
+                        onResult(false, "No account found with the username '$trimmedInput'.")
+                    }
+                }
+                .addOnFailureListener { e ->
+                    onResult(false, "Username lookup failed: ${e.localizedMessage}")
+                }
+        }
+    }
+
+    // Helper function to fetch user's role after login (defaults existing users with missing role field to USER)
+    fun getUserRole(userId: String, onResult: (UserRole, String?) -> Unit) {
+        firestore.collection("users").document(userId).get()
+            .addOnSuccessListener { document ->
+                if (!document.exists()) {
+                    onResult(UserRole.USER, null)
+                    return@addOnSuccessListener
+                }
+                val roleString = document.getString("role")
+                val role = try {
+                    if (roleString != null) UserRole.valueOf(roleString) else UserRole.USER
+                } catch (e: IllegalArgumentException) {
+                    UserRole.USER
+                }
+
+                // Automatically backfill the missing "role" field in Firestore for existing users
+                if (roleString == null) {
+                    firestore.collection("users").document(userId)
+                        .update("role", UserRole.USER.name)
+                }
+
+                onResult(role, null)
             }
-            .addOnFailureListener { exception ->
-                onResult(false, exception.localizedMessage)
+            .addOnFailureListener { e ->
+                onResult(UserRole.USER, e.localizedMessage)
             }
     }
 }

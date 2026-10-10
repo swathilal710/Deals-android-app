@@ -9,42 +9,86 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
-import com.scampy_hippos.deals.ui.theme.DEALSTheme
+import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.secureapp.SecureApp
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
-//import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
+import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
+enum class AppNavScreen {
+    COVER,
+    LOGIN,
+    CREATE_ACCOUNT,
+    SECURE_APP,
+    DOCUMENT_UPLOAD
+}
 
-//Base class for all the UI activities
 class MainActivity : ComponentActivity() {
-    private val authRepository = AuthRepository()  //Initialize an authentication repository
+    private val authRepository = AuthRepository()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         setContent {
-            DEALSTheme {    //applies app's theme to all UI components
-
-                //toggle to check if the user is viewing the login or Create Account screen
-                var showCreateAccount by remember {
-                    mutableStateOf(false)
+            DEALSTheme {
+                var currentScreen by remember {
+                    mutableStateOf(AppNavScreen.COVER)
                 }
 
-                //displays CreateAccountScreen
-                if (showCreateAccount) {
-                    CreateAccountScreen(
-                        onBack = {  //allows users to return to the login screen with the "Back to Login" button
-                            showCreateAccount = false
-                        }
-                    )
-                } else {    //displays LoginScreen
-                    LoginScreen(
-                        authRepository = authRepository,
-                        onCreateAccount = {
-                            showCreateAccount = true
-                        }
-                    )
+                when (currentScreen) {
+                    AppNavScreen.COVER -> {
+                        HomeScreen(
+                            onCartClick = {
+                                // Handle cart action or navigation
+                            },
+                            onProfileClick = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.LOGIN -> {
+                        LoginScreen(
+                            authRepository = authRepository,
+                            onCreateAccount = {
+                                currentScreen = AppNavScreen.CREATE_ACCOUNT
+                            },
+                            onForgotPassword = {
+                            },
+                            onBypass = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onLoginSuccess = { role ->
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
+
+                    AppNavScreen.CREATE_ACCOUNT -> {
+                        CreateAccountScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.DOCUMENT_UPLOAD -> {
+                        DocumentUploadScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.SECURE_APP -> {
+                        SecureApp(
+                            onExitClick = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
                 }
             }
         }

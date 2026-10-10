@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,8 +32,6 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +55,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.PhotoItem
 import com.scampy_hippos.deals.data.model.UploadStatus
+import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
+import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.PhotoUploadViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,7 +65,7 @@ import com.scampy_hippos.deals.viewmodel.PhotoUploadViewModel
 fun PhotoUploadSection(
     modifier: Modifier = Modifier,
     viewModel: PhotoUploadViewModel = viewModel(),
-    title: String = "Upload Deal Photos"
+    title: String = "Upload Photos"
 ) {
     val photos by viewModel.photos.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
@@ -77,18 +79,21 @@ fun PhotoUploadSection(
         }
     }
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = White.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(30.dp)
+            ),
+        shape = RoundedCornerShape(30.dp),
+        color = White.copy(alpha = 0.45f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             // Header Row
             Row(
@@ -100,7 +105,7 @@ fun PhotoUploadSection(
                     Icon(
                         imageVector = Icons.Default.PhotoLibrary,
                         contentDescription = "Photo Upload",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = Navy,
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -108,7 +113,8 @@ fun PhotoUploadSection(
                         text = title,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 18.sp,
+                            color = Navy
                         )
                     )
                 }
@@ -117,7 +123,7 @@ fun PhotoUploadSection(
                     Text(
                         text = "${photos.size} photo(s)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Navy.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -156,12 +162,13 @@ fun PhotoUploadSection(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
+                        color = Navy
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Uploading... ${(uiState.overallProgress * 100).toInt()}%",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = Navy
                     )
                 }
             }
@@ -172,21 +179,17 @@ fun PhotoUploadSection(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = if (uiState.isError) {
-                        MaterialTheme.colorScheme.errorContainer
+                        Color(0xFFFFEBEE)
                     } else {
-                        MaterialTheme.colorScheme.primaryContainer
+                        PaleLavenderCard.copy(alpha = 0.9f)
                     },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(15.dp)
                 ) {
                     Text(
                         text = msg,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (uiState.isError) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        }
+                        color = if (uiState.isError) Color(0xFFD32F2F) else Navy
                     )
                 }
             }
@@ -202,9 +205,11 @@ fun PhotoUploadSection(
                 if (photos.isNotEmpty() && !uiState.isUploading) {
                     OutlinedButton(
                         onClick = { viewModel.clearAll() },
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.padding(end = 8.dp),
+                        border = BorderStroke(1.dp, Navy),
+                        shape = RoundedCornerShape(35.dp)
                     ) {
-                        Text("Clear All")
+                        Text("Clear All", color = Navy)
                     }
                 }
 
@@ -212,8 +217,10 @@ fun PhotoUploadSection(
                     onClick = { viewModel.uploadPhotos() },
                     enabled = photos.isNotEmpty() && !uiState.isUploading,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                        containerColor = Navy,
+                        contentColor = White
+                    ),
+                    shape = RoundedCornerShape(35.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.CloudUpload,
@@ -236,11 +243,11 @@ fun PhotoThumbnailItem(
     Box(
         modifier = Modifier
             .size(96.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(15.dp))
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(12.dp)
+                color = White.copy(alpha = 0.8f),
+                shape = RoundedCornerShape(15.dp)
             )
     ) {
         AsyncImage(
@@ -314,7 +321,7 @@ fun PhotoThumbnailItem(
                     onClick = onRemove,
                     modifier = Modifier
                         .size(24.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                        .background(Navy.copy(alpha = 0.8f), CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Clear,
@@ -333,12 +340,12 @@ fun AddPhotoTile(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(96.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(RoundedCornerShape(15.dp))
+            .background(White.copy(alpha = 0.6f))
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(12.dp)
+                color = Navy.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(15.dp)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -350,14 +357,14 @@ fun AddPhotoTile(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "Add Photos",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = Navy,
                 modifier = Modifier.size(32.dp)
             )
             Text(
                 text = "Add Photo",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
+                color = Navy,
+                fontWeight = FontWeight.Bold
             )
         }
     }

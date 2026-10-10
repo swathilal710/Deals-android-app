@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.pdf.PdfRenderer
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,9 +81,12 @@ import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
+import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.FileFilter
 import com.scampy_hippos.deals.viewmodel.UploadedFilesViewModel
 import kotlinx.coroutines.delay
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,18 +105,21 @@ fun UploadedFilesSection(
 
     var activePreviewFile by remember { mutableStateOf<UploadedFile?>(null) }
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = White.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(30.dp)
+            ),
+        shape = RoundedCornerShape(30.dp),
+        color = White.copy(alpha = 0.45f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             // Header
             Row(
@@ -122,7 +131,7 @@ fun UploadedFilesSection(
                     Icon(
                         imageVector = Icons.Default.PermMedia,
                         contentDescription = "Uploaded Media",
-                        tint = MaterialTheme.colorScheme.tertiary,
+                        tint = Navy,
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -130,7 +139,8 @@ fun UploadedFilesSection(
                         text = "Uploaded Gallery & Documents",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 18.sp,
+                            color = Navy
                         )
                     )
                 }
@@ -139,7 +149,7 @@ fun UploadedFilesSection(
                     Text(
                         text = "$totalCount total",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Navy.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -346,8 +356,8 @@ fun InAppFilePreviewDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.80f),
+                .fillMaxWidth(0.96f)
+                .fillMaxHeight(0.94f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
@@ -482,37 +492,49 @@ fun InAppFilePreviewDialog(
 @Composable
 fun InAppPdfViewer(file: UploadedFile) {
     val context = LocalContext.current
-    var pdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var pageCount by remember { mutableIntStateOf(0) }
-    var currentPage by remember { mutableIntStateOf(0) }
+    var pdfPages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var isRenderError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(file, currentPage) {
+    LaunchedEffect(file) {
         try {
             val uri = file.localUriString?.let { Uri.parse(it) }
             if (uri != null) {
-                val pfd = context.contentResolver.openFileDescriptor(uri, "r")
+                val pfd = if (uri.scheme == "file") {
+                    val localFile = File(uri.path ?: "")
+                    if (localFile.exists()) ParcelFileDescriptor.open(localFile, ParcelFileDescriptor.MODE_READ_ONLY) else null
+                } else {
+                    context.contentResolver.openFileDescriptor(uri, "r")
+                }
+
                 if (pfd != null) {
                     val renderer = PdfRenderer(pfd)
-                    pageCount = renderer.pageCount
-                    val safePage = currentPage.coerceIn(0, pageCount - 1)
-                    val page = renderer.openPage(safePage)
-                    
-                    val bitmap = Bitmap.createBitmap(
-                        page.width * 2,
-                        page.height * 2,
-                        Bitmap.Config.ARGB_8888
-                    )
-                    // Fill bitmap with white paper background so PDF page is bright white as originally intended
-                    val canvas = Canvas(bitmap)
-                    canvas.drawColor(android.graphics.Color.WHITE)
+                    val count = renderer.pageCount
+                    val loadedPages = mutableListOf<Bitmap>()
 
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    pdfBitmap = bitmap
-                    page.close()
+                    for (i in 0 until count) {
+                        val page = renderer.openPage(i)
+                        val targetWidth = 1080
+                        val scale = targetWidth.toFloat() / page.width.toFloat()
+                        val targetHeight = (page.height * scale).toInt().coerceAtLeast(1)
+
+                        val bitmap = Bitmap.createBitmap(
+                            targetWidth,
+                            targetHeight,
+                            Bitmap.Config.ARGB_8888
+                        )
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(android.graphics.Color.WHITE)
+
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        loadedPages.add(bitmap)
+                        page.close()
+                    }
                     renderer.close()
                     pfd.close()
+                    pdfPages = loadedPages
                     isRenderError = false
+                } else {
+                    isRenderError = true
                 }
             } else {
                 isRenderError = true
@@ -522,72 +544,39 @@ fun InAppPdfViewer(file: UploadedFile) {
         }
     }
 
-    if (isRenderError || pdfBitmap == null) {
+    if (isRenderError || pdfPages.isEmpty()) {
         InAppDocumentSummary(file = file)
     } else {
-        Column(
-            modifier = Modifier.fillMaxSize(),
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = Color.White,
-                tonalElevation = 2.dp,
-                shadowElevation = 2.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
+            itemsIndexed(pdfPages) { index, bmp ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.White,
+                    shadowElevation = 3.dp
                 ) {
-                    pdfBitmap?.let { bmp ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = "PDF Page ${currentPage + 1}",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
+                            contentDescription = "PDF Page ${index + 1}",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                }
-            }
-
-            // Page Navigation Controls
-            if (pageCount > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { if (currentPage > 0) currentPage-- },
-                        enabled = currentPage > 0
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Previous Page"
-                        )
-                    }
-
-                    Text(
-                        text = "Page ${currentPage + 1} of $pageCount",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    IconButton(
-                        onClick = { if (currentPage < pageCount - 1) currentPage++ },
-                        enabled = currentPage < pageCount - 1
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Next Page"
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Page ${index + 1} of ${pdfPages.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
                 }
@@ -730,7 +719,12 @@ fun InAppTextViewer(file: UploadedFile) {
         try {
             val uri = file.localUriString?.let { Uri.parse(it) }
             if (uri != null) {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                val text = if (uri.scheme == "file") {
+                    val localFile = File(uri.path ?: "")
+                    if (localFile.exists()) localFile.readText() else null
+                } else {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
                 textContent = text ?: "Empty text file."
             } else {
                 textContent = "Text content stored locally on device."

@@ -42,6 +42,7 @@ android {
 
 dependencies {
     // 1. Core Jetpack Compose & UI
+    implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -67,6 +68,9 @@ dependencies {
     // 4. Security & Encryption
     implementation(libs.androidx.security.crypto)
     implementation(libs.bcrypt)
+    implementation("androidx.datastore:datastore-preferences:1.2.1")
+    implementation("com.google.crypto.tink:tink-android:1.15.0")
+    implementation("at.favre.lib:bcrypt:0.10.2")
 
     // 5. Firebase
     implementation(platform(libs.firebase.bom))

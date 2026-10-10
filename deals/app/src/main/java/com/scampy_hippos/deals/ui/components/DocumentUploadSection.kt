@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -32,8 +31,6 @@ import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +54,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.UploadStatus
+import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
+import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.DocumentUploadViewModel
 
 @Composable
@@ -68,7 +68,6 @@ fun DocumentUploadSection(
     val documents by viewModel.documents.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
 
-    // Document Picker Launcher supporting PDFs, Text files, MP3s/Audio, and general files
     val documentPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -77,18 +76,21 @@ fun DocumentUploadSection(
         }
     }
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = White.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(30.dp)
+            ),
+        shape = RoundedCornerShape(30.dp),
+        color = White.copy(alpha = 0.45f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             // Header Row
             Row(
@@ -100,7 +102,7 @@ fun DocumentUploadSection(
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = "Document Upload",
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = Navy,
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -109,13 +111,14 @@ fun DocumentUploadSection(
                             text = title,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
+                                fontSize = 18.sp,
+                                color = Navy
                             )
                         )
                         Text(
                             text = "Supports PDF, TXT, MP3, DOC, etc.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Navy.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -124,7 +127,7 @@ fun DocumentUploadSection(
                     Text(
                         text = "${documents.size} file(s)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Navy.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -169,12 +172,13 @@ fun DocumentUploadSection(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
+                        color = Navy
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Uploading... ${(uiState.overallProgress * 100).toInt()}%",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = Navy
                     )
                 }
             }
@@ -185,21 +189,17 @@ fun DocumentUploadSection(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = if (uiState.isError) {
-                        MaterialTheme.colorScheme.errorContainer
+                        Color(0xFFFFEBEE)
                     } else {
-                        MaterialTheme.colorScheme.secondaryContainer
+                        PaleLavenderCard.copy(alpha = 0.9f)
                     },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(15.dp)
                 ) {
                     Text(
                         text = msg,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (uiState.isError) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        }
+                        color = if (uiState.isError) Color(0xFFD32F2F) else Navy
                     )
                 }
             }
@@ -215,9 +215,11 @@ fun DocumentUploadSection(
                 if (documents.isNotEmpty() && !uiState.isUploading) {
                     OutlinedButton(
                         onClick = { viewModel.clearAll() },
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.padding(end = 8.dp),
+                        border = BorderStroke(1.dp, Navy),
+                        shape = RoundedCornerShape(35.dp)
                     ) {
-                        Text("Clear All")
+                        Text("Clear All", color = Navy)
                     }
                 }
 
@@ -225,8 +227,10 @@ fun DocumentUploadSection(
                     onClick = { viewModel.uploadDocuments() },
                     enabled = documents.isNotEmpty() && !uiState.isUploading,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary
-                    )
+                        containerColor = Navy,
+                        contentColor = White
+                    ),
+                    shape = RoundedCornerShape(35.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.CloudUpload,
@@ -248,12 +252,9 @@ fun DocumentListItem(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = RoundedCornerShape(15.dp),
+        color = White.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, White.copy(alpha = 0.8f))
     ) {
         Row(
             modifier = Modifier
@@ -270,7 +271,10 @@ fun DocumentListItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = documentItem.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = Navy
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -278,7 +282,7 @@ fun DocumentListItem(
                     Text(
                         text = documentItem.sizeFormatted,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Navy.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -291,6 +295,7 @@ fun DocumentListItem(
                     CircularProgressIndicator(
                         progress = { documentItem.progress },
                         modifier = Modifier.size(24.dp),
+                        color = Navy,
                         strokeWidth = 2.dp
                     )
                 }
@@ -306,7 +311,7 @@ fun DocumentListItem(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = "Failed",
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = Color(0xFFD32F2F),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -318,7 +323,7 @@ fun DocumentListItem(
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Remove File",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = Navy
                         )
                     }
                 }
@@ -340,7 +345,7 @@ fun DocumentTypeBadge(fileType: DocumentType) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
@@ -359,12 +364,12 @@ fun AddDocumentTile(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(RoundedCornerShape(15.dp))
+            .background(White.copy(alpha = 0.6f))
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(12.dp)
+                color = Navy.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(15.dp)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -376,15 +381,15 @@ fun AddDocumentTile(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "Add Document",
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = Navy,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Select Document (.pdf, .txt, .mp3)",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.secondary,
-                fontWeight = FontWeight.Medium
+                color = Navy,
+                fontWeight = FontWeight.Bold
             )
         }
     }

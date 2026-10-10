@@ -64,11 +64,13 @@ class DocumentUploadViewModel @JvmOverloads constructor(
         }
 
         viewModelScope.launch {
-            _uiState.value = DocumentUploadUiState(
+            _uiState.value = PhotoUploadUiState(
                 isUploading = true,
                 statusMessage = "Uploading ${currentDocs.size} document(s)...",
                 isError = false
-            )
+            ).run {
+                DocumentUploadUiState(isUploading, overallProgress, statusMessage, isError)
+            }
 
             var completedCount = 0
             val updatedList = currentDocs.toMutableList()
@@ -93,18 +95,20 @@ class DocumentUploadViewModel @JvmOverloads constructor(
                 if (result.isSuccess) {
                     completedCount++
                     val downloadUrl = result.getOrNull() ?: ""
+                    val permanentLocalUri = item.uri?.let { repository.saveFileToLocalStorage(it, item.name) } ?: item.uri?.toString()
+
                     updatedList[index] = updatedList[index].copy(
                         status = UploadStatus.SUCCESS,
                         progress = 1f,
                         uploadUrl = downloadUrl
                     )
 
-                    // Persist uploaded document record
+                    // Persist uploaded document record with permanent local file URI
                     fileRepository.saveUploadedFile(
                         UploadedFile(
                             name = item.name,
                             downloadUrl = downloadUrl,
-                            localUriString = item.uri?.toString(),
+                            localUriString = permanentLocalUri,
                             category = FileCategory.DOCUMENT,
                             documentType = item.fileType,
                             formattedSize = item.sizeFormatted
