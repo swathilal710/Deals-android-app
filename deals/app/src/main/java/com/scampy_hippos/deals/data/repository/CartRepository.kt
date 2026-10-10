@@ -3,6 +3,8 @@ package com.scampy_hippos.deals.data.repository
 import android.content.Context
 import com.scampy_hippos.deals.data.database.CartDao
 import com.scampy_hippos.deals.data.model.ProductItem
+import com.scampy_hippos.deals.data.database.FavouriteDao
+import com.scampy_hippos.deals.data.model.FavouriteItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -10,7 +12,8 @@ import java.io.IOException
 
 class CartRepository(
     private val context: Context,
-    private val cartDao: CartDao
+    private val cartDao: CartDao,
+    private val favouriteDao: FavouriteDao
 ) {
 
     // --- ROOM DATABASE OPERATIONS ---
@@ -73,6 +76,20 @@ class CartRepository(
                 e.printStackTrace()
             }
             productList
+        }
+    }
+    // --- FAVORITES DATABASE OPERATIONS ---
+    val favoriteItems: Flow<List<FavouriteItem>> = favouriteDao.getFavouriteItems()
+
+    suspend fun addItemToFavorites(item: FavouriteItem) {
+        withContext(Dispatchers.IO) {
+            favouriteDao.insertFavourite(item)
+        }
+    }
+
+    suspend fun removeItemFromFavorites(item: FavouriteItem) {
+        withContext(Dispatchers.IO) {
+            favouriteDao.removeFavourite(item)
         }
     }
 }

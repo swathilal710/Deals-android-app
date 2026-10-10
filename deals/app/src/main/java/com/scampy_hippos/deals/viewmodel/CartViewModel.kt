@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.database.AppDatabase
 import com.scampy_hippos.deals.data.model.ProductItem
+import com.scampy_hippos.deals.data.model.FavouriteItem
 import com.scampy_hippos.deals.data.repository.CartRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,9 +16,9 @@ import kotlinx.coroutines.launch
 
 class CartViewModel(application: Application) : AndroidViewModel(application) {
 
-    // 1. Initialize Database, DAO, and Repository
+    // 1. Initialize Database, DAOs, and Repository (Updated to pass database.favouriteDao())
     private val database = AppDatabase.getDatabase(application)
-    private val repository = CartRepository(application, database.cartDao())
+    private val repository = CartRepository(application, database.cartDao(), database.favouriteDao())
 
     // 2. State for the CSV Product Catalog (Exposed safely as a read-only StateFlow)
     private val _catalogItems = MutableStateFlow<List<ProductItem>>(emptyList())
@@ -25,6 +26,14 @@ class CartViewModel(application: Application) : AndroidViewModel(application) {
 
     // 3. State for the Active Cart Items (Observed straight from the Room Database Flow)
     val cartItems: StateFlow<List<ProductItem>> = repository.cartItems
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    // 4. State for the Favourite Items (Observed straight from the Room Database Flow)
+    val favouriteItems: StateFlow<List<FavouriteItem>> = repository.favoriteItems
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -41,14 +50,13 @@ class CartViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun loadProductCatalog() {
         viewModelScope.launch {
-            // Adjust the string to match your exact file name inside the assets folder
             val products = repository.loadCatalogFromCsv("data.csv")
             _catalogItems.value = products
         }
     }
 
     /**
-     * Call this when a user clicks "Add to Cart" on a item in your UI.
+     * Call this when a user clicks "Add to Cart" on an item in your UI.
      */
     fun addItemToCart(product: ProductItem) {
         viewModelScope.launch {
@@ -62,6 +70,33 @@ class CartViewModel(application: Application) : AndroidViewModel(application) {
     fun removeItemFromCart(product: ProductItem) {
         viewModelScope.launch {
             repository.removeItemFromCart(product)
+        }
+    }
+
+    /**
+     * Call this when a user adds a product from the catalog to their favourites list.
+     */
+    fun addItemToFavourites(product: ProductItem) {
+        viewModelScope.launch {
+            val favourite = FavouriteItem(
+                productImage = product.productImage,
+                brand = product.brand,
+                title = product.title,
+                description = product.description,
+                packageSizing = product.packageSizing,
+                uom = product.uom,
+                pricing = product.pricing
+            )
+            repository.addItemToFavorites(favourite)
+        }
+    }
+
+    /**
+     * Call this when a user removes an item from their favourites section.
+     */
+    fun removeItemFromFavourites(favourite: FavouriteItem) {
+        viewModelScope.launch {
+            repository.removeItemFromFavorites(favourite)
         }
     }
 }
