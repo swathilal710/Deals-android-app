@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "shopping_cart")
 data class ProductItem(
+    @PrimaryKey(autoGenerate = true) val cartId: Int = 0, // Auto-generated ID unique to the database entry
     val productImage: String,
     val brand: String,
     val title: String,

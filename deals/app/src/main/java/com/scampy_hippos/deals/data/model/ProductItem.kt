@@ -24,6 +24,7 @@ fun loadProductsFromCsv(context: Context, fileName: String): List<ProductItem> {
                 if (columns.size >= 6) {
                     productList.add(
                         ProductItem(
+                            // Leave cartId blank (defaults to 0), Room handles auto-generating it upon insertion!
                             productImage = columns[0].trim(),
                             brand = columns[1].trim(),
                             title = columns[2].trim(),

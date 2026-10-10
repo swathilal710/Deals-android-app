@@ -6,11 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.model.User
+import com.scampy_hippos.deals.data.model.ProductItem
 
-@Database(entities = [User::class, UploadedFile::class], version = 2, exportSchema = false)
+@Database(entities = [User::class, UploadedFile::class, ProductItem::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun uploadedFileDao(): UploadedFileDao
+    abstract fun cartDao(): CartDao
 
     companion object {
         @Volatile
