@@ -99,20 +99,25 @@ class AuthRepository {
             "email" to email
         )
 
-        // Write to users profile
-        firestore.collection("users").document(userId).set(userMap)
+        // 1. Create the batch instance
+        val batch = firestore.batch()
+
+        // 2. Define your document references
+        val userRef = firestore.collection("users").document(userId)
+        val usernameRef = firestore.collection("usernames").document(normalizedUsername)
+
+        // 3. Queue up both writes into the single batch
+        batch.set(userRef, userMap)
+        batch.set(usernameRef, usernameMap)
+
+        // 4. Commit the batch to the database all at once
+        batch.commit()
             .addOnSuccessListener {
-                // Write to usernames directory map
-                firestore.collection("usernames").document(normalizedUsername).set(usernameMap)
-                    .addOnSuccessListener {
-                        onResult(true, null) // COMPLETE SUCCESS
-                    }
-                    .addOnFailureListener { e ->
-                        onResult(false, "Auth created and profile saved, but failed to link username: ${e.localizedMessage}")
-                    }
+                onResult(true, null) // BOTH writes succeeded cleanly
             }
             .addOnFailureListener { e ->
-                onResult(false, "Auth created, but profile generation failed: ${e.localizedMessage}")
+                // BOTH writes failed/rolled back cleanly to prevent corrupted accounts
+                onResult(false, "Auth created, but profile database generation failed: ${e.localizedMessage}")
             }
     }
 
