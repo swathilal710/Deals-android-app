@@ -1,0 +1,104 @@
+package com.scampy_hippos.deals.data.repository
+
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestore
+
+class SocialRepository {
+    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
+
+    fun findUserByUsername(username: String, onResult: (Boolean, Map<String, Any>?, String?) -> Unit) {
+        val normalizedInput = username.trim().lowercase()
+
+        // Look up the unique username record first
+        firestore.collection("usernames").document(normalizedInput).get()
+            .addOnSuccessListener { usernameDoc ->
+                if (usernameDoc.exists()) {
+                    val targetUid = usernameDoc.getString("uid")
+
+                    if (targetUid != null) {
+                        // Extract the full user profile details using the fetched UID link
+                        firestore.collection("users").document(targetUid).get()
+                            .addOnSuccessListener { userDoc ->
+                                if (userDoc.exists() && userDoc.data != null) {
+                                    onResult(true, userDoc.data, null)
+                                } else {
+                                    onResult(false, null, "User profile record was empty.")
+                                }
+                            }
+                            .addOnFailureListener { e ->
+                                onResult(false, null, "Profile retrieval failed: ${e.localizedMessage}")
+                            }
+                    } else {
+                        onResult(false, null, "Target record is corrupted or missing a UID index link.")
+                    }
+                } else {
+                    onResult(false, null, "No user discovered with the name '$username'.")
+                }
+            }
+            .addOnFailureListener { e ->
+                onResult(false, null, "Database search failed: ${e.localizedMessage}")
+            }
+    }
+
+    fun sendFriendRequest(senderId: String, receiverId: String, onResult: (Boolean, String?) -> Unit) {
+        val batch = firestore.batch()
+
+        // 1. Update sender's outbound request list
+        val senderRef = firestore.collection("users").document(senderId)
+            .collection("friend_requests").document(receiverId)
+        batch.set(senderRef, mapOf("status" to "sent"))
+
+        // 2. Update receiver's inbound request list
+        val receiverRef = firestore.collection("users").document(receiverId)
+            .collection("friend_requests").document(senderId)
+        batch.set(receiverRef, mapOf("status" to "received"))
+
+        // Commit both writes together
+        batch.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
+    fun acceptFriendRequest(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
+        val batch = firestore.batch()
+
+        // References to the old requests
+        val myRequestRef = firestore.collection("users").document(currentUserId)
+            .collection("friend_requests").document(friendId)
+        val theirRequestRef = firestore.collection("users").document(friendId)
+            .collection("friend_requests").document(currentUserId)
+
+        // References to the new bi-directional friendship
+        val myFriendRef = firestore.collection("users").document(currentUserId)
+            .collection("friends").document(friendId)
+        val theirFriendRef = firestore.collection("users").document(friendId)
+            .collection("friends").document(currentUserId)
+
+        // Delete the request records
+        batch.delete(myRequestRef)
+        batch.delete(theirRequestRef)
+
+        // Establish the official friendship
+        batch.set(myFriendRef, mapOf("status" to "active"))
+        batch.set(theirFriendRef, mapOf("status" to "active"))
+
+        // Execute everything atomically
+        batch.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
+    fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
+        firestore.collection("users").document(currentUserId)
+            .collection("friend_requests")
+            .whereEqualTo("status", "received")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+
+                // Extract the Document IDs (which correspond to the sender UIDs)
+                val senderIds = snapshot.documents.map { it.id }
+                onUpdate(senderIds)
+            }
+    }
+}
