@@ -1,0 +1,596 @@
+package com.scampy_hippos.deals.ui.contacts
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scampy_hippos.deals.ui.theme.ExitPink
+import com.scampy_hippos.deals.ui.theme.Green
+import com.scampy_hippos.deals.ui.theme.MintBackground
+import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
+import com.scampy_hippos.deals.ui.theme.PaleMint
+import com.scampy_hippos.deals.ui.theme.SoftBlue
+
+data class ContactItem(
+    val id: String,
+    val initials: String,
+    val name: String,
+    val phone: String,
+    val isTrusted: Boolean
+)
+
+@Composable
+fun TrustedContactsScreen(
+    onBack: () -> Unit = {},
+    onHomeClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onAddContactClick: () -> Unit = {},
+    onExitToCover: () -> Unit = {}
+) {
+    val allContacts = remember {
+        emptyList<ContactItem>()
+    }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf("All") }
+    var showBanner by remember { mutableStateOf(true) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+
+    val filteredContacts = allContacts.filter { contact ->
+        val matchesSearch = contact.name.contains(searchQuery, ignoreCase = true) ||
+                contact.phone.contains(searchQuery)
+        val matchesFilter = when (selectedFilter) {
+            "Trusted" -> contact.isTrusted
+            "Pending" -> !contact.isTrusted
+            else -> true
+        }
+        matchesSearch && matchesFilter
+    }
+
+    val trustedCount = allContacts.count { it.isTrusted }
+    val pendingCount = allContacts.count { !it.isTrusted }
+
+    val bgSageGreen = MintBackground
+    val cardBgColor = SoftBlue.copy(alpha = 0.85f)
+    val headerBgColor = PaleMint
+    val textNavy = Navy
+    val textSubNavy = Navy.copy(alpha = 0.7f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgSageGreen)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 50.dp, bottom = 130.dp, start = 18.dp, end = 18.dp)
+        ) {
+            // Header Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBgColor, shape = RoundedCornerShape(24.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Back button
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(textNavy)
+                            .clickable { onBack() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column {
+                        Text(
+                            text = "Trusted Contacts",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textNavy
+                        )
+
+                    }
+                }
+
+                // Plus button
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ExitPink)
+                        .clickable { onAddContactClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Contact",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Title & Subtitle text with Hide toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Your people, close at hand.",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textNavy
+                )
+                Text(
+                    text = if (showBanner) "Hide" else "Show",
+                    fontSize = 13.sp,
+                    color = textSubNavy,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { showBanner = !showBanner }
+                )
+            }
+            if (showBanner) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Manage the people you choose to reach out to.",
+                    fontSize = 14.sp,
+                    color = textSubNavy
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search contacts...", color = Color.Gray, fontSize = 14.sp) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = textNavy
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White.copy(alpha = 0.5f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.4f),
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent
+                ),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Contacts Container Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(cardBgColor, shape = RoundedCornerShape(24.dp))
+                    .padding(16.dp)
+            ) {
+                // Header row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "My contacts",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textNavy
+                    )
+                    Text(
+                        text = "${allContacts.size} people",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textNavy,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Filter Pill Tabs
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterPill(
+                        label = "All (${allContacts.size})",
+                        isSelected = selectedFilter == "All",
+                        onClick = { selectedFilter = "All" }
+                    )
+                    FilterPill(
+                        label = "Trusted ($trustedCount)",
+                        isSelected = selectedFilter == "Trusted",
+                        onClick = { selectedFilter = "Trusted" }
+                    )
+                    FilterPill(
+                        label = "Pending ($pendingCount)",
+                        isSelected = selectedFilter == "Pending",
+                        onClick = { selectedFilter = "Pending" }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Scrollable contacts list with scrollbar and empty state
+                val listState = rememberLazyListState()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    if (filteredContacts.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "No trusted contacts yet",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textNavy
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Tap the + button above to add contacts",
+                                    fontSize = 13.sp,
+                                    color = textSubNavy
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp, end = 8.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(filteredContacts, key = { it.id }) { contact ->
+                                ContactRowItem(contact)
+                            }
+                        }
+
+                        // Scrollbar indicator
+                        val totalItems = filteredContacts.size
+                        val visibleItems by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.size } }
+                        if (visibleItems in 1 until totalItems) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(4.dp)
+                                    .fillMaxHeight()
+                                    .padding(vertical = 4.dp)
+                                    .background(textNavy.copy(alpha = 0.1f), RoundedCornerShape(2.dp))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(fraction = (visibleItems.toFloat() / totalItems.toFloat()).coerceIn(0.15f, 1f))
+                                        .align(Alignment.TopCenter)
+                                        .background(textNavy.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Movable Floating Pink 'X' Close Button
+        Button(
+            onClick = onExitToCover,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
+                .padding(end = 24.dp, bottom = 120.dp)
+                .size(56.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        offsetX += dragAmount.x
+                        offsetY += dragAmount.y
+                    }
+                },
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(containerColor = ExitPink),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Exit",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        // Bottom Navigation Bar (Rounded & Floating Pill Style)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MintBackground.copy(alpha = 0.70f))
+                .padding(vertical = 10.dp, horizontal = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Call
+                NavItem(
+                    icon = Icons.Default.Phone,
+                    label = "Call",
+                    isSelected = false,
+                    onClick = onCallClick
+                )
+
+                // Contacts (Selected)
+                NavItem(
+                    icon = Icons.Default.People,
+                    label = "Contacts",
+                    isSelected = true,
+                    onClick = {}
+                )
+
+                // Profile
+                NavItem(
+                    icon = Icons.Default.Person,
+                    label = "Profile",
+                    isSelected = false,
+                    onClick = onProfileClick
+                )
+
+                // Home
+                NavItem(
+                    icon = Icons.Default.Home,
+                    label = "Home",
+                    isSelected = false,
+                    onClick = onHomeClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) PaleLavenderCard else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) Navy else Navy.copy(alpha = 0.7f)
+        )
+    }
+}
+
+@Composable
+private fun ContactRowItem(contact: ContactItem) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Avatar Circle
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(PaleLavenderCard),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = contact.initials,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column {
+                Text(
+                    text = contact.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
+                Text(
+                    text = contact.phone,
+                    fontSize = 12.sp,
+                    color = Navy.copy(alpha = 0.7f)
+                )
+            }
+        }
+
+        // Status Badge
+        if (contact.isTrusted) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Green.copy(alpha = 0.5f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Trusted",
+                        tint = Green,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Trusted",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Green
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ExitPink.copy(alpha = 0.3f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = "Pending",
+                        tint = ExitPink,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Pending",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ExitPink
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NavItem(
+    icon: ImageVector,
+    label: String,
+    isSelected: Boolean,
+    unselectedColor: Color = Navy.copy(alpha = 0.7f),
+    selectedColor: Color = Navy,
+    selectedContainerColor: Color = PaleLavenderCard,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) selectedContainerColor else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) selectedColor else unselectedColor,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) selectedColor else unselectedColor
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun TrustedContactsScreenPreview() {
+    TrustedContactsScreen()
+}
