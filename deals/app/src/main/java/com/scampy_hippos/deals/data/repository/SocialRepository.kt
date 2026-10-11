@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.data.repository
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ContactItem
 
 class SocialRepository {
     private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
@@ -100,5 +101,109 @@ class SocialRepository {
                 val senderIds = snapshot.documents.map { it.id }
                 onUpdate(senderIds)
             }
+    }
+
+    fun listenToContacts(currentUserId: String, onUpdate: (List<ContactItem>) -> Unit) {
+        if (currentUserId.isBlank()) {
+            onUpdate(emptyList())
+            return
+        }
+
+        val friendsRef = firestore.collection("users").document(currentUserId).collection("friends")
+        val requestsRef = firestore.collection("users").document(currentUserId).collection("friend_requests")
+
+        var friendsList = listOf<ContactItem>()
+        var requestsList = listOf<ContactItem>()
+
+        fun publishCombined() {
+            onUpdate((friendsList + requestsList).distinctBy { it.id })
+        }
+
+        friendsRef.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) return@addSnapshotListener
+            val friendIds = snapshot.documents.map { it.id }
+            if (friendIds.isEmpty()) {
+                friendsList = emptyList()
+                publishCombined()
+                return@addSnapshotListener
+            }
+
+            var count = 0
+            val items = mutableListOf<ContactItem>()
+            for (friendId in friendIds) {
+                firestore.collection("users").document(friendId).get().addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        val username = doc.getString("username") ?: friendId
+                        val name = doc.getString("name") ?: ""
+                        val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+                        items.add(
+                            ContactItem(
+                                id = friendId,
+                                username = username,
+                                name = name,
+                                initials = initials,
+                                isTrusted = true
+                            )
+                        )
+                    }
+                    count++
+                    if (count == friendIds.size) {
+                        friendsList = items
+                        publishCombined()
+                    }
+                }.addOnFailureListener {
+                    count++
+                    if (count == friendIds.size) {
+                        friendsList = items
+                        publishCombined()
+                    }
+                }
+            }
+        }
+
+        requestsRef.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) return@addSnapshotListener
+            val reqDocs = snapshot.documents
+            if (reqDocs.isEmpty()) {
+                requestsList = emptyList()
+                publishCombined()
+                return@addSnapshotListener
+            }
+
+            var count = 0
+            val items = mutableListOf<ContactItem>()
+            for (doc in reqDocs) {
+                val reqId = doc.id
+                val status = doc.getString("status")
+                firestore.collection("users").document(reqId).get().addOnSuccessListener { userDoc ->
+                    if (userDoc.exists()) {
+                        val username = userDoc.getString("username") ?: reqId
+                        val name = userDoc.getString("name") ?: ""
+                        val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+                        val isTrusted = status == "active"
+                        items.add(
+                            ContactItem(
+                                id = reqId,
+                                username = username,
+                                name = name,
+                                initials = initials,
+                                isTrusted = isTrusted
+                            )
+                        )
+                    }
+                    count++
+                    if (count == reqDocs.size) {
+                        requestsList = items
+                        publishCombined()
+                    }
+                }.addOnFailureListener {
+                    count++
+                    if (count == reqDocs.size) {
+                        requestsList = items
+                        publishCombined()
+                    }
+                }
+            }
+        }
     }
 }
