@@ -14,6 +14,7 @@ import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
+import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
 enum class AppNavScreen {
@@ -21,7 +22,8 @@ enum class AppNavScreen {
     LOGIN,
     CREATE_ACCOUNT,
     SECURE_APP,
-    DOCUMENT_UPLOAD
+    DOCUMENT_UPLOAD,
+    TRUSTED_CONTACTS
 }
 
 class MainActivity : ComponentActivity() {
@@ -83,6 +85,13 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+                    AppNavScreen.TRUSTED_CONTACTS -> {
+                        TrustedContactsScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
 
                     AppNavScreen.SECURE_APP -> {
                         DealsSecurityScreen(
@@ -100,7 +109,7 @@ class MainActivity : ComponentActivity() {
                                 // Add custom action for messages if needed
                             },
                             onTrustedContactsClick = {
-                                // Add custom action for contacts if needed
+                                currentScreen = AppNavScreen.TRUSTED_CONTACTS
                             },
                             onResourcesClick = {
                                 // Add custom action for resources if needed
