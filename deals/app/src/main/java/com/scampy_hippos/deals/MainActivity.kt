@@ -4,22 +4,112 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
+import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.secureapp.SecureApp
+import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 
+enum class AppNavScreen {
+    COVER,
+    LOGIN,
+    CREATE_ACCOUNT,
+    SECURE_APP,
+    DOCUMENT_UPLOAD
+}
+
 class MainActivity : ComponentActivity() {
+    private val authRepository = AuthRepository()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             DEALSTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    HomeScreen()
+                var currentScreen by remember {
+                    mutableStateOf(AppNavScreen.COVER)
+                }
+
+                when (currentScreen) {
+                    AppNavScreen.COVER -> {
+                        HomeScreen(
+                            onCartClick = {
+                                // Handle cart action or navigation
+                            },
+                            onProfileClick = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.LOGIN -> {
+                        LoginScreen(
+                            authRepository = authRepository,
+                            onCreateAccount = {
+                                currentScreen = AppNavScreen.CREATE_ACCOUNT
+                            },
+                            onForgotPassword = {
+                            },
+                            onBypass = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onLoginSuccess = { role ->
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
+
+                    AppNavScreen.CREATE_ACCOUNT -> {
+                        CreateAccountScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.DOCUMENT_UPLOAD -> {
+                        DocumentUploadScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCoverBack = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.SECURE_APP -> {
+                        DealsSecurityScreen(
+                            onExitToCover = {
+                                currentScreen = AppNavScreen.COVER
+                            },
+                            onDocumentsClick = {
+                                currentScreen = AppNavScreen.DOCUMENT_UPLOAD
+                                // Add custom action for documents if needed, or leave empty
+                            },
+                            onNotesClick = {
+                                // Add custom action for notes if needed
+                            },
+                            onMessagesClick = {
+                                // Add custom action for messages if needed
+                            },
+                            onTrustedContactsClick = {
+                                // Add custom action for contacts if needed
+                            },
+                            onResourcesClick = {
+                                // Add custom action for resources if needed
+                            },
+                            onSafetyPlanClick = {
+                                // Add custom action for safety plan if needed
+                            }
+                        )
+                    }
                 }
             }
         }

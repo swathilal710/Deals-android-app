@@ -4,11 +4,17 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.model.User
+import com.scampy_hippos.deals.data.model.ProductItem
+import com.scampy_hippos.deals.data.model.FavouriteItem
 
-@Database(entities = [User::class], version = 1, exportSchema = false)
+@Database(entities = [User::class, UploadedFile::class, ProductItem::class, FavouriteItem::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
+    abstract fun uploadedFileDao(): UploadedFileDao
+    abstract fun cartDao(): CartDao
+    abstract fun favouriteDao(): FavouriteDao
 
     companion object {
         @Volatile
@@ -20,7 +26,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "auth_database"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration(true)
+                    .build()
                 INSTANCE = instance
                 instance
             }

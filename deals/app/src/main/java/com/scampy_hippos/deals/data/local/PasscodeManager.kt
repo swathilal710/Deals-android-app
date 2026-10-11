@@ -1,63 +1,71 @@
 package com.scampy_hippos.deals.data.local
 
 import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
-// Import your specific bcrypt library lines:
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import at.favre.lib.crypto.bcrypt.BCrypt
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeyTemplate
+import com.google.crypto.tink.aead.AeadConfig
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.nio.charset.StandardCharsets
+
+// Create an extension property for your DataStore instance
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "secure_passcode_prefs")
 
 class PasscodeManager(context: Context) {
 
+    private val appContext = context.applicationContext
+
     companion object {
-        private const val PREFS_FILE_NAME = "secure_passcode_prefs"
-        private const val KEY_HASHED_PASSCODE = "hashed_passcode"
-        private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
-        private const val KEY_LOCKOUT_TIMESTAMP = "lockout_timestamp"
+        private val KEY_HASHED_PASSCODE = stringPreferencesKey("hashed_passcode")
+        private val KEY_FAILED_ATTEMPTS = intPreferencesKey("failed_attempts")
+        private val KEY_LOCKOUT_TIMESTAMP = longPreferencesKey("lockout_timestamp")
 
         private const val MAX_ATTEMPTS = 5
         private const val LOCKOUT_DURATION_MS = 30_000L // 30 seconds
     }
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
+    // Handles hardware-backed AES256-GCM encryption/decryption keys via Google Tink
+    private val cryptoManager: CryptoManager by lazy { CryptoManager(appContext) }
 
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        PREFS_FILE_NAME,
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
-
-    fun isPasscodeSet(): Boolean {
-        return prefs.contains(KEY_HASHED_PASSCODE)
+    suspend fun isPasscodeSet(): Boolean {
+        val decryptedHash = getSecureString(KEY_HASHED_PASSCODE)
+        return !decryptedHash.isNullOrEmpty()
     }
 
     /**
-     * Hashes the 6-digit passcode using at.favre.lib bcrypt syntax.
+     * Hashes the 6-digit passcode and encrypts the resulting hash into the DataStore asynchronously.
      */
-    fun savePasscode(passcode: String): Boolean {
+    suspend fun savePasscode(passcode: String): Boolean {
         if (passcode.length != 6 || !passcode.all { it.isDigit() }) {
             return false
         }
 
-        // at.favre.lib syntax: cost factor 12 is recommended for modern security
         val hashed = BCrypt.withDefaults().hashToString(12, passcode.toCharArray())
 
-        prefs.edit()
-            .putString(KEY_HASHED_PASSCODE, hashed)
-            .putInt(KEY_FAILED_ATTEMPTS, 0)
-            .putLong(KEY_LOCKOUT_TIMESTAMP, 0L)
-            .apply()
+        setSecureString(KEY_HASHED_PASSCODE, hashed)
+        appContext.dataStore.edit { preferences ->
+            preferences[KEY_FAILED_ATTEMPTS] = 0
+            preferences[KEY_LOCKOUT_TIMESTAMP] = 0L
+        }
         return true
     }
 
     /**
-     * Verifies the user's input against the stored at.favre.lib bcrypt hash.
+     * Safely reads, decrypts, and verifies the passcode.
      */
-    fun verifyPasscode(inputPasscode: String): VerificationResult {
-        val lockoutTime = prefs.getLong(KEY_LOCKOUT_TIMESTAMP, 0L)
+    suspend fun verifyPasscode(inputPasscode: String): VerificationResult {
+        val preferences = appContext.dataStore.data.first()
+        val lockoutTime = preferences[KEY_LOCKOUT_TIMESTAMP] ?: 0L
         val currentTime = System.currentTimeMillis()
 
         if (lockoutTime > 0 && currentTime < lockoutTime) {
@@ -65,43 +73,91 @@ class PasscodeManager(context: Context) {
             return VerificationResult.LockedOut(remainingMs)
         }
 
-        val storedHash = prefs.getString(KEY_HASHED_PASSCODE, null)
+        val storedHash = getSecureString(KEY_HASHED_PASSCODE)
             ?: return VerificationResult.NoPasscodeSet
 
-        // at.favre.lib syntax: verify returning a result object
         val bcryptResult = BCrypt.verifyer().verify(inputPasscode.toCharArray(), storedHash)
         val isMatch = bcryptResult.verified
 
         return if (isMatch) {
-            prefs.edit()
-                .putInt(KEY_FAILED_ATTEMPTS, 0)
-                .putLong(KEY_LOCKOUT_TIMESTAMP, 0L)
-                .apply()
+            appContext.dataStore.edit { prefs ->
+                prefs[KEY_FAILED_ATTEMPTS] = 0
+                prefs[KEY_LOCKOUT_TIMESTAMP] = 0L
+            }
             VerificationResult.Success
         } else {
-            val currentAttempts = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
-            val editor = prefs.edit().putInt(KEY_FAILED_ATTEMPTS, currentAttempts)
+            val currentAttempts = (preferences[KEY_FAILED_ATTEMPTS] ?: 0) + 1
 
             if (currentAttempts >= MAX_ATTEMPTS) {
                 val newLockoutExpiration = System.currentTimeMillis() + LOCKOUT_DURATION_MS
-                editor.putLong(KEY_LOCKOUT_TIMESTAMP, newLockoutExpiration)
-                editor.apply()
+                appContext.dataStore.edit { prefs ->
+                    prefs[KEY_FAILED_ATTEMPTS] = currentAttempts
+                    prefs[KEY_LOCKOUT_TIMESTAMP] = newLockoutExpiration
+                }
                 VerificationResult.LockedOut(LOCKOUT_DURATION_MS)
             } else {
-                editor.apply()
+                appContext.dataStore.edit { prefs ->
+                    prefs[KEY_FAILED_ATTEMPTS] = currentAttempts
+                }
                 VerificationResult.InvalidPasscode(remainingAttempts = MAX_ATTEMPTS - currentAttempts)
             }
         }
     }
 
-    fun clearPasscode() {
-        prefs.edit().clear().apply()
+    suspend fun clearPasscode() {
+        appContext.dataStore.edit { it.clear() }
+    }
+
+    // Helper: Safely retrieves and decrypts a value using Tink
+    private suspend fun getSecureString(key: Preferences.Key<String>): String? {
+        val encryptedBase64 = appContext.dataStore.data.map { it[key] }.first() ?: return null
+        return try {
+            cryptoManager.decrypt(encryptedBase64)
+        } catch (e: Exception) {
+            null // Handle potential decryption errors safely (e.g. key tampering)
+        }
+    }
+
+    // Helper: Encrypts and writes a value using Tink
+    private suspend fun setSecureString(key: Preferences.Key<String>, value: String) {
+        val encryptedBase64 = cryptoManager.encrypt(value)
+        appContext.dataStore.edit { it[key] = encryptedBase64 }
     }
 
     sealed interface VerificationResult {
-        object Success : VerificationResult
-        object NoPasscodeSet : VerificationResult
+        data object Success : VerificationResult
+        data object NoPasscodeSet : VerificationResult
         data class InvalidPasscode(val remainingAttempts: Int) : VerificationResult
         data class LockedOut(val remainingMs: Long) : VerificationResult
+    }
+
+    /**
+     * Inner helper class managing Tink's hardware key handling infrastructure.
+     */
+    private class CryptoManager(context: Context) {
+        private val aead: Aead
+
+        init {
+            AeadConfig.register()
+            val keysetHandle = AndroidKeysetManager.Builder()
+                .withSharedPref(context, "tink_keyset", "tink_prefs")
+                .withKeyTemplate(KeyTemplate.createFrom(PredefinedAeadParameters.AES256_GCM))
+                .withMasterKeyUri("android-keystore://passcode_manager_master_key")
+                .build()
+                .keysetHandle
+
+            aead = keysetHandle.getPrimitive(Aead::class.java)
+        }
+
+        fun encrypt(plaintext: String): String {
+            val ciphertextBytes = aead.encrypt(plaintext.toByteArray(StandardCharsets.UTF_8), null)
+            return android.util.Base64.encodeToString(ciphertextBytes, android.util.Base64.DEFAULT)
+        }
+
+        fun decrypt(ciphertextBase64: String): String {
+            val ciphertextBytes = android.util.Base64.decode(ciphertextBase64, android.util.Base64.DEFAULT)
+            val decryptedBytes = aead.decrypt(ciphertextBytes, null)
+            return String(decryptedBytes, StandardCharsets.UTF_8)
+        }
     }
 }

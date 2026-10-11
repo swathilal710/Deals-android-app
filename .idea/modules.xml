@@ -2,11 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-<<<<<<< HEAD
-      <module fileurl="file://$PROJECT_DIR$/.idea/F26_CMPT395_A3.iml" filepath="$PROJECT_DIR$/.idea/F26_CMPT395_A3.iml" />
-=======
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/DEALS.iml" filepath="$PROJECT_DIR$/.idea/modules/DEALS.iml" />
->>>>>>> 343de7ae74c12afaa15185edb20c3e6b4d34a2a6
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/app/DEALS.app.main.iml" filepath="$PROJECT_DIR$/.idea/modules/app/DEALS.app.main.iml" />
     </modules>
   </component>
 </project>
