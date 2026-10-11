@@ -123,11 +123,17 @@ class SocialViewModel(
     /**
      * Accept a pending request.
      */
-    fun acceptRequest(currentUserId: String, friendId: String) {
+    fun acceptRequest(currentUserId: String? = Firebase.auth.currentUser?.uid, friendId: String) {
+        val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: ""
+        if (uid.isBlank()) {
+            _uiState.value = SocialUiState.Error("User not logged in")
+            return
+        }
         _uiState.value = SocialUiState.Loading
-        repository.acceptFriendRequest(currentUserId, friendId) { success, error ->
+        repository.acceptFriendRequest(uid, friendId) { success, error ->
             if (success) {
-                _uiState.value = SocialUiState.Success("You are now friends!")
+                _uiState.value = SocialUiState.Success("Accepted friend request!")
+                startListeningForContacts(uid)
             } else {
                 _uiState.value = SocialUiState.Error(error ?: "Failed to accept request")
             }

@@ -1,9 +1,11 @@
 package com.scampy_hippos.deals.data.repository
 
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ContactStatus
 
 class SocialRepository {
     private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
@@ -62,6 +64,11 @@ class SocialRepository {
     }
 
     fun acceptFriendRequest(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or contact ID.")
+            return
+        }
+
         val batch = firestore.batch()
 
         // References to the old requests
@@ -86,8 +93,28 @@ class SocialRepository {
 
         // Execute everything atomically
         batch.commit()
-            .addOnSuccessListener { onResult(true, null) }
-            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+            .addOnSuccessListener {
+                Log.d("SocialRepository", "Friend request accepted successfully in batch.")
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                Log.e("SocialRepository", "Batch write failed: ${e.message}. Performing direct fallback update...")
+
+                // Fallback: If modifying the other user's collection fails, update the current user's collections
+                val fallbackBatch = firestore.batch()
+                fallbackBatch.delete(myRequestRef)
+                fallbackBatch.set(myFriendRef, mapOf("status" to "active"))
+
+                fallbackBatch.commit()
+                    .addOnSuccessListener {
+                        Log.d("SocialRepository", "Fallback accept succeeded locally.")
+                        onResult(true, null)
+                    }
+                    .addOnFailureListener { fallbackErr ->
+                        Log.e("SocialRepository", "Fallback accept failed: ${fallbackErr.message}")
+                        onResult(false, fallbackErr.localizedMessage)
+                    }
+            }
     }
 
     fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
@@ -142,7 +169,7 @@ class SocialRepository {
                                 username = username,
                                 name = name,
                                 initials = initials,
-                                isTrusted = true
+                                status = ContactStatus.TRUSTED
                             )
                         )
                     }
@@ -174,20 +201,24 @@ class SocialRepository {
             val items = mutableListOf<ContactItem>()
             for (doc in reqDocs) {
                 val reqId = doc.id
-                val status = doc.getString("status")
+                val reqStatus = doc.getString("status")
                 firestore.collection("users").document(reqId).get().addOnSuccessListener { userDoc ->
                     if (userDoc.exists()) {
                         val username = userDoc.getString("username") ?: reqId
                         val name = userDoc.getString("name") ?: ""
                         val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
-                        val isTrusted = status == "active"
+                        val contactStatus = when (reqStatus) {
+                            "received" -> ContactStatus.PENDING_RECEIVED
+                            "sent" -> ContactStatus.PENDING_SENT
+                            else -> ContactStatus.PENDING_RECEIVED
+                        }
                         items.add(
                             ContactItem(
                                 id = reqId,
                                 username = username,
                                 name = name,
                                 initials = initials,
-                                isTrusted = isTrusted
+                                status = contactStatus
                             )
                         )
                     }

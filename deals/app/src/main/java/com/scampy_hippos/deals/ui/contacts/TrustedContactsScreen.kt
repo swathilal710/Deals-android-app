@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
@@ -67,6 +68,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ContactStatus
 import com.scampy_hippos.deals.ui.theme.ExitPink
 import com.scampy_hippos.deals.ui.theme.Green
 import com.scampy_hippos.deals.ui.theme.MintBackground
@@ -76,6 +78,7 @@ import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.viewmodel.SocialUiState
 import com.scampy_hippos.deals.viewmodel.SocialViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun TrustedContactsScreen(
@@ -107,19 +110,27 @@ fun TrustedContactsScreen(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
+    // Auto-dismiss status messages after 3 seconds
+    LaunchedEffect(socialUiState) {
+        if (socialUiState is SocialUiState.Success || socialUiState is SocialUiState.Error) {
+            delay(3500L)
+            viewModel.resetUiState()
+        }
+    }
+
     val filteredContacts = allContacts.filter { contact ->
         val matchesSearch = contact.username.contains(searchQuery, ignoreCase = true) ||
                 contact.name.contains(searchQuery, ignoreCase = true)
         val matchesFilter = when (selectedFilter) {
             "Trusted" -> contact.isTrusted
-            "Pending" -> !contact.isTrusted
+            "Pending" -> contact.isPending
             else -> true
         }
         matchesSearch && matchesFilter
     }
 
     val trustedCount = allContacts.count { it.isTrusted }
-    val pendingCount = allContacts.count { !it.isTrusted }
+    val pendingCount = allContacts.count { it.isPending }
 
     val bgSageGreen = MintBackground
     val cardBgColor = SoftBlue.copy(alpha = 0.85f)
@@ -301,6 +312,37 @@ fun TrustedContactsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // On-screen status feedback banner
+            if (!showAddDialog) {
+                when (val state = socialUiState) {
+                    is SocialUiState.Success -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Green.copy(alpha = 0.9f))
+                                .padding(vertical = 8.dp, horizontal = 14.dp)
+                        ) {
+                            Text(text = state.message, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    is SocialUiState.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ExitPink.copy(alpha = 0.9f))
+                                .padding(vertical = 8.dp, horizontal = 14.dp)
+                        ) {
+                            Text(text = state.errorMessage, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    else -> {}
+                }
+            }
+
             // Search Bar
             OutlinedTextField(
                 value = searchQuery,
@@ -422,7 +464,7 @@ fun TrustedContactsScreen(
                                 ContactRowItem(
                                     contact = contact,
                                     onAcceptClick = {
-                                        viewModel.acceptRequest(currentUserId, contact.id)
+                                        viewModel.acceptRequest(currentUserId = currentUserId, friendId = contact.id)
                                     }
                                 )
                             }
@@ -599,52 +641,83 @@ private fun ContactRowItem(
             }
         }
 
-        // Status Badge
-        if (contact.isTrusted) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Green.copy(alpha = 0.5f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Trusted",
-                        tint = Green,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Trusted",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Green
-                    )
+        // Status Badge / Action
+        when (contact.status) {
+            ContactStatus.TRUSTED -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Green.copy(alpha = 0.5f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Trusted",
+                            tint = Green,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Trusted",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Green
+                        )
+                    }
                 }
             }
-        } else {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ExitPink.copy(alpha = 0.3f))
-                    .clickable { onAcceptClick() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AccessTime,
-                        contentDescription = "Pending",
-                        tint = ExitPink,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Accept",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ExitPink
-                    )
+
+            ContactStatus.PENDING_RECEIVED -> {
+                // Active Accept button for inbound friend requests
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Green)
+                        .clickable { onAcceptClick() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Accept",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Accept",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            ContactStatus.PENDING_SENT -> {
+                // Outbound sent request badge
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ExitPink.copy(alpha = 0.25f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = "Pending Sent",
+                            tint = ExitPink,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Pending",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExitPink
+                        )
+                    }
                 }
             }
         }
