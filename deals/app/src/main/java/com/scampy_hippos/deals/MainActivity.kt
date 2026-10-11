@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import androidx.activity.viewModels
+import com.scampy_hippos.deals.viewmodel.LoginViewModel
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
@@ -28,6 +30,7 @@ enum class AppNavScreen {
 
 class MainActivity : ComponentActivity() {
     private val authRepository = AuthRepository()
+    val loginViewModel: LoginViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +54,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppNavScreen.LOGIN -> {
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            loginViewModel.resetState()
+                        }
                         LoginScreen(
                             authRepository = authRepository,
                             onCreateAccount = {
@@ -99,6 +105,10 @@ class MainActivity : ComponentActivity() {
                     AppNavScreen.SECURE_APP -> {
                         DealsSecurityScreen(
                             onExitToCover = {
+                                currentScreen = AppNavScreen.COVER
+                            },
+                            onLogoutClick = {
+                                loginViewModel.logout()
                                 currentScreen = AppNavScreen.COVER
                             },
                             onDocumentsClick = {

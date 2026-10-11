@@ -2,6 +2,7 @@ package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Close
@@ -35,11 +37,14 @@ import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,15 +69,14 @@ import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.ui.theme.TileBlue
 import com.scampy_hippos.deals.ui.theme.White
 
-
-//Each tile has a label, icon, and click callback.
+// Each tile has a label, icon, and click callback.
 private data class SecurityFeature(
     val title: String,
     val icon: ImageVector,
-    val onClick: () -> Unit,
+    val onClick: () -> Unit
 )
 
-//accepts callbacks for all features/interactions
+// Accepts callbacks for all features/interactions
 @Composable
 fun DealsSecurityScreen(
     onDocumentsClick: () -> Unit = {},
@@ -83,7 +87,8 @@ fun DealsSecurityScreen(
     onResourcesClick: () -> Unit = {},
     onSafetyPlanClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
-    onExitToCover: () -> Unit = {}
+    onExitToCover: () -> Unit = {},
+    onLogoutClick: () -> Unit = {}
 ) {
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
@@ -96,6 +101,7 @@ fun DealsSecurityScreen(
 
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
+    var showProfileMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -112,7 +118,7 @@ fun DealsSecurityScreen(
                     bottom = 75.dp
                 )
         ) {
-            //Header
+            // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,24 +166,61 @@ fun DealsSecurityScreen(
                     )
                 }
 
-                //Profile button
+                // Profile button with DropdownMenu
                 Box(
                     modifier = Modifier.size(42.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Profile",
-                        tint = Navy,
-                        modifier = Modifier.size(35.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .clickable { showProfileMenu = !showProfileMenu },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Profile",
+                            tint = Navy,
+                            modifier = Modifier.size(35.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showProfileMenu,
+                        onDismissRequest = { showProfileMenu = false },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = White
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Log Out",
+                                    fontWeight = FontWeight.Bold,
+                                    color = ExitPink
+                                )
+
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = "Log Out",
+                                    tint = ExitPink
+                                )
+                            },
+                            onClick = {
+                                showProfileMenu = false
+                                onLogoutClick()
+                            }
+                        )
+                    }
                 }
             }
 
-            //Space reserved for future AI Search Bar component under DEALS header
+            // Space reserved for future AI Search Bar component under DEALS header
             Spacer(modifier = Modifier.height(100.dp))
 
-            //6 tiles
+            // 6 tiles
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
@@ -305,7 +348,7 @@ fun DealsSecurityScreen(
                     unselectedColor = Navy.copy(alpha = 0.7f),
                     selectedColor = Navy,
                     selectedContainerColor = PaleLavenderCard,
-                    onClick = {}
+                    onClick = { showProfileMenu = !showProfileMenu }
                 )
 
                 // Home (Selected)
@@ -327,4 +370,5 @@ fun DealsSecurityScreen(
 @Composable
 fun DealsScreenPreview() {
     DealsSecurityScreen()
+
 }
