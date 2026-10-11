@@ -89,6 +89,9 @@ class MainActivity : ComponentActivity() {
                         TrustedContactsScreen(
                             onBack = {
                                 currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onExitToCover = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }

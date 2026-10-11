@@ -71,36 +71,30 @@ class SocialRepository {
 
         val batch = firestore.batch()
 
-        // References to the old requests
+        // 1. Local references (User B accepting the request)
         val myRequestRef = firestore.collection("users").document(currentUserId)
             .collection("friend_requests").document(friendId)
+        val myFriendRef = firestore.collection("users").document(currentUserId)
+            .collection("friends").document(friendId)
+
+        // 2. Remote reference (User A who originally sent the request)
         val theirRequestRef = firestore.collection("users").document(friendId)
             .collection("friend_requests").document(currentUserId)
 
-        // References to the new bi-directional friendship
-        val myFriendRef = firestore.collection("users").document(currentUserId)
-            .collection("friends").document(friendId)
-        val theirFriendRef = firestore.collection("users").document(friendId)
-            .collection("friends").document(currentUserId)
-
-        // Delete the request records
+        // Remove B's inbound request and create B's active friend entry
         batch.delete(myRequestRef)
-        batch.delete(theirRequestRef)
-
-        // Establish the official friendship
         batch.set(myFriendRef, mapOf("status" to "active"))
-        batch.set(theirFriendRef, mapOf("status" to "active"))
 
-        // Execute everything atomically
+        // Update A's request status to "accepted" so A's app learns B accepted in real time
+        batch.set(theirRequestRef, mapOf("status" to "accepted"))
+
         batch.commit()
             .addOnSuccessListener {
-                Log.d("SocialRepository", "Friend request accepted successfully in batch.")
+                Log.d("SocialRepository", "Friend request accepted and signaling status written for sender.")
                 onResult(true, null)
             }
             .addOnFailureListener { e ->
-                Log.e("SocialRepository", "Batch write failed: ${e.message}. Performing direct fallback update...")
-
-                // Fallback: If modifying the other user's collection fails, update the current user's collections
+                Log.e("SocialRepository", "Batch accept write failed: ${e.message}. Performing local update fallback...")
                 val fallbackBatch = firestore.batch()
                 fallbackBatch.delete(myRequestRef)
                 fallbackBatch.set(myFriendRef, mapOf("status" to "active"))
@@ -202,25 +196,56 @@ class SocialRepository {
             for (doc in reqDocs) {
                 val reqId = doc.id
                 val reqStatus = doc.getString("status")
+
                 firestore.collection("users").document(reqId).get().addOnSuccessListener { userDoc ->
                     if (userDoc.exists()) {
                         val username = userDoc.getString("username") ?: reqId
                         val name = userDoc.getString("name") ?: ""
                         val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
-                        val contactStatus = when (reqStatus) {
-                            "received" -> ContactStatus.PENDING_RECEIVED
-                            "sent" -> ContactStatus.PENDING_SENT
-                            else -> ContactStatus.PENDING_RECEIVED
+
+                        when (reqStatus) {
+                            "accepted" -> {
+                                // Target user accepted our request!
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.TRUSTED
+                                    )
+                                )
+                                // Promote locally to friends and cleanup request
+                                firestore.collection("users").document(currentUserId)
+                                    .collection("friends").document(reqId)
+                                    .set(mapOf("status" to "active"))
+                                firestore.collection("users").document(currentUserId)
+                                    .collection("friend_requests").document(reqId)
+                                    .delete()
+                            }
+                            "received" -> {
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.PENDING_RECEIVED
+                                    )
+                                )
+                            }
+                            else -> { // "sent"
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.PENDING_SENT
+                                    )
+                                )
+                            }
                         }
-                        items.add(
-                            ContactItem(
-                                id = reqId,
-                                username = username,
-                                name = name,
-                                initials = initials,
-                                status = contactStatus
-                            )
-                        )
                     }
                     count++
                     if (count == reqDocs.size) {
