@@ -5,7 +5,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Language
@@ -41,7 +41,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,19 +59,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.scampy_hippos.deals.R
-import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
-import com.scampy_hippos.deals.ui.theme.White
+import com.scampy_hippos.deals.ui.theme.Purple
+
+private val LavenderHeader = Color(0xFFE2D5F8)
+private val DarkPurple = Color(0xFF343063)
+private val AccentPurple = Color(0xFFC9A8EE)
+private val SoftPurple = Color(0xFFE5CEF7)
 
 data class ResourceContact(
     val organizationName: String,
@@ -483,159 +488,158 @@ fun CanadaResourcesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MintBackground)
+            .background(Color.White)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(50.dp))
+        Column(modifier = Modifier.fillMaxSize()) {
 
-            // Header Bar
+            // Header Bar (matching DocumentUploadScreen style)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(
-                        width = 1.dp,
-                        color = White.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(30.dp)
-                    ),
-                shape = RoundedCornerShape(30.dp),
-                color = White.copy(alpha = 0.45f)
+                    .height(110.dp)
+                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
+                color = LavenderHeader,
+                shape = RoundedCornerShape(bottomEnd = 120.dp)
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .fillMaxSize()
+                        .padding(start = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Navy
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(Color.White, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.hippo_mascot),
-                                contentDescription = "Hippo Mascot",
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Column {
-                            Text(
-                                text = "Helplines & Resources",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = Navy
-                                )
-                            )
-                            Text(
-                                text = "Canada Domestic Violence Supports",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Navy.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-
-                    Button(
+                    IconButton(
                         onClick = onBack,
-                        colors = ButtonDefaults.buttonColors(containerColor = Navy),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .shadow(12.dp, RoundedCornerShape(14.dp))
+                            .background(Purple, RoundedCornerShape(14.dp))
                     ) {
-                        Text(
-                            text = "Back",
-                            color = White,
-                            fontSize = 12.sp
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Secure Home",
+                            tint = Color.White
                         )
                     }
+
+                    Spacer(modifier = Modifier.width(24.dp))
+
+                    Text(
+                        text = "24/7 Resources",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Search Bar with singleLine = true and IME Search action (Pressing Enter submits search)
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search province, line, or keyword...", color = Navy.copy(alpha = 0.6f)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = Navy
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(25.dp),
-                singleLine = true,
-                maxLines = 1,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        focusManager.clearFocus()
-                    }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Navy,
-                    unfocusedBorderColor = White.copy(alpha = 0.6f),
-                    focusedContainerColor = White.copy(alpha = 0.5f),
-                    unfocusedContainerColor = White.copy(alpha = 0.45f)
-                )
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Province Selector Filter Chips (Starting with Alberta)
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Scrollable Content
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                item {
-                    FilterChip(
-                        selected = selectedProvinceFilter == null,
-                        onClick = { selectedProvinceFilter = null },
-                        label = { Text("All Canada") }
+                // Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search province, line, or keyword...", color = Navy.copy(alpha = 0.5f)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = Navy
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    maxLines = 1,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = {
+                            focusManager.clearFocus()
+                        }
+                    ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy,
+                        unfocusedBorderColor = Navy.copy(alpha = 0.3f),
+                        focusedContainerColor = Color(0xFFF8F8F8),
+                        unfocusedContainerColor = Color(0xFFF8F8F8)
                     )
-                }
-                items(CanadianEmergencyResources) { prov ->
-                    FilterChip(
-                        selected = selectedProvinceFilter == prov.code,
-                        onClick = {
-                            selectedProvinceFilter = if (selectedProvinceFilter == prov.code) null else prov.code
-                        },
-                        label = { Text(prov.emblem) }
-                    )
-                }
-            }
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Province Accordion Cards (Sorted starting with Alberta)
-            filteredResources.forEach { province ->
-                ProvinceResourceCard(province = province)
                 Spacer(modifier = Modifier.height(12.dp))
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                // Province Selector Filter Chips (Starting with Alberta)
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        val isSelected = selectedProvinceFilter == null
+                        Surface(
+                            modifier = Modifier.clickable { selectedProvinceFilter = null },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) AccentPurple else SoftPurple.copy(alpha = 0.5f)
+                        ) {
+                            Text(
+                                text = "All Canada",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) Color.White else Navy,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                    items(CanadianEmergencyResources) { prov ->
+                        val isSelected = selectedProvinceFilter == prov.code
+                        Surface(
+                            modifier = Modifier.clickable {
+                                selectedProvinceFilter = if (selectedProvinceFilter == prov.code) null else prov.code
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) AccentPurple else SoftPurple.copy(alpha = 0.5f)
+                        ) {
+                            Text(
+                                text = prov.emblem,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) Color.White else Navy,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Province Accordion Cards (Sorted starting with Alberta)
+                filteredResources.forEach { province ->
+                    ProvinceResourceCard(province = province)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                Spacer(modifier = Modifier.height(80.dp))
+            }
+        }
+
+        // Floating Close Button
+        FloatingActionButton(
+            onClick = onBack,
+            containerColor = Purple,
+            contentColor = Color.White,
+            shape = CircleShape,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp)
+                .size(56.dp)
+                .shadow(elevation = 8.dp, shape = CircleShape)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Back"
+            )
         }
     }
 }
@@ -643,18 +647,14 @@ fun CanadaResourcesScreen(
 @Composable
 fun ProvinceResourceCard(province: ProvinceResources) {
     val context = LocalContext.current
-    var isExpanded by remember { mutableStateOf(true) } // Expanded by default
+    var isExpanded by remember { mutableStateOf(true) }
 
-    Surface(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                width = 1.dp,
-                color = White.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(24.dp)
-            ),
-        shape = RoundedCornerShape(24.dp),
-        color = White.copy(alpha = 0.45f)
+            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F7FD))
     ) {
         Column(
             modifier = Modifier
@@ -703,9 +703,9 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                     province.contacts.forEach { contact ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = White.copy(alpha = 0.65f),
-                            border = BorderStroke(1.dp, Navy.copy(alpha = 0.2f))
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Navy.copy(alpha = 0.15f))
                         ) {
                             Column(
                                 modifier = Modifier
@@ -810,11 +810,11 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                             Icon(
                                                 imageVector = Icons.Default.Call,
                                                 contentDescription = "Call",
-                                                tint = White,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Call", color = White, fontSize = 11.sp)
+                                            Text("Call", color = Color.White, fontSize = 11.sp)
                                         }
                                     }
                                 }

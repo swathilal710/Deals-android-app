@@ -19,7 +19,8 @@ import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
-import com.scampy_hippos.deals.ui.resources.ResourcesScreen
+import com.scampy_hippos.deals.ui.notes.NotesScreen
+import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -29,6 +30,7 @@ enum class AppNavScreen {
     CREATE_ACCOUNT,
     SECURE_APP,
     DOCUMENT_UPLOAD,
+    NOTES,
     RESOURCES,
     TRUSTED_CONTACTS
 }
@@ -134,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
                             onNotesClick = {
+                                currentScreen = AppNavScreen.NOTES
                             },
                             onMessagesClick = {
                             },
@@ -151,13 +154,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    AppNavScreen.RESOURCES -> {
-                        ResourcesScreen(
+                    AppNavScreen.NOTES -> {
+                        NotesScreen(
                             onBack = {
                                 currentScreen = AppNavScreen.SECURE_APP
                             },
-                            onCloseClick = {
+                            onCoverBack = {
                                 currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.RESOURCES -> {
+                        CanadaResourcesScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
                             }
                         )
                     }
