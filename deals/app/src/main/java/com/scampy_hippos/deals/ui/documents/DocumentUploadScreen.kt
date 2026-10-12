@@ -210,6 +210,32 @@ fun DocumentUploadScreen(
         }
     }
 
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            val mimeType = context.contentResolver.getType(it) ?: "video/mp4"
+            verifiedFileExtension = when {
+                mimeType.contains("webm", ignoreCase = true) -> ".webm"
+                mimeType.contains("mkv", ignoreCase = true) -> ".mkv"
+                mimeType.contains("3gp", ignoreCase = true) -> ".3gp"
+                else -> ".mp4"
+            }
+
+            val (fileName, _) = getFileNameAndSize(context, it)
+            val safeName = fileName ?: "video_${System.currentTimeMillis()}$verifiedFileExtension"
+            val nameWithoutExt = safeName.substringBeforeLast('.')
+
+            val permanentPath = saveUriToInternalStorage(context, it, safeName)
+
+            pendingUri = if (permanentPath != null) File(permanentPath).toUri() else it
+            pendingCategory = FileCategory.DOCUMENT
+            pendingDocType = DocumentType.OTHER
+            pendingFileName = nameWithoutExt
+            showRenameDialog = true
+        }
+    }
+
     val documentPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -536,7 +562,15 @@ fun DocumentUploadScreen(
                                     onClick = { photoPickerLauncher.launch("image/*") }
                                 )
 
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                UploadActionButton(
+                                    label = "Video",
+                                    icon = Icons.Outlined.Movie,
+                                    onClick = { videoPickerLauncher.launch("video/*") }
+                                )
+
+                                Spacer(modifier = Modifier.width(8.dp))
 
                                 UploadActionButton(
                                     label = "Document",
@@ -616,15 +650,17 @@ fun DocumentUploadScreen(
                                     onClick = { showCreateFolderDialog = true },
                                     modifier = Modifier.height(36.dp),
                                     shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ChipGreen, contentColor = Navy),
                                     contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = "New Folder",
+                                        tint = Navy,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Folder", fontSize = 12.sp)
+                                    Text("Folder", fontSize = 12.sp, color = Navy)
                                 }
 
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -643,7 +679,7 @@ fun DocumentUploadScreen(
                                                 text = "All Files",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = if (selectedFolder == "All Files") Color.White else Navy,
+                                                color = Navy,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                             )
                                         }
@@ -857,7 +893,7 @@ fun DocumentUploadScreen(
                                             FileTypeCategory.PHOTOS -> file.category == FileCategory.PHOTO || file.documentType == DocumentType.PHOTO
                                             FileTypeCategory.DOCUMENTS -> file.documentType == DocumentType.PDF || file.documentType == DocumentType.TXT
                                             FileTypeCategory.AUDIO -> file.documentType == DocumentType.AUDIO
-                                            FileTypeCategory.VIDEO -> file.documentType == DocumentType.OTHER && !file.name.endsWith(".pdf", ignoreCase = true) && !file.name.endsWith(".txt", ignoreCase = true)
+                                            FileTypeCategory.VIDEO -> file.localUriString?.contains("video", ignoreCase = true) == true
                                         }
                                     }
                                 }
@@ -1088,11 +1124,13 @@ private fun FullGalleryFileRow(
         SimpleDateFormat("MMM d, yyyy, h:mm a", Locale.getDefault()).format(Date(file.timestamp))
     }
 
-    val fileIcon = when (file.documentType) {
-        DocumentType.PHOTO -> Icons.Outlined.Image
-        DocumentType.AUDIO -> Icons.AutoMirrored.Outlined.VolumeUp
-        DocumentType.PDF -> Icons.Outlined.Description
-        DocumentType.TXT -> Icons.Outlined.Description
+    val isVideo = file.localUriString?.contains("video", ignoreCase = true) == true
+    val fileIcon = when {
+        isVideo -> Icons.Outlined.Movie
+        file.documentType == DocumentType.PHOTO -> Icons.Outlined.Image
+        file.documentType == DocumentType.AUDIO -> Icons.AutoMirrored.Outlined.VolumeUp
+        file.documentType == DocumentType.PDF -> Icons.Outlined.Description
+        file.documentType == DocumentType.TXT -> Icons.Outlined.Description
         else -> Icons.Outlined.Movie
     }
 
@@ -1277,11 +1315,13 @@ private fun FileCardItem(
         SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(file.timestamp))
     }
 
-    val fileIcon = when (file.documentType) {
-        DocumentType.PHOTO -> Icons.Outlined.Image
-        DocumentType.AUDIO -> Icons.AutoMirrored.Outlined.VolumeUp
-        DocumentType.PDF -> Icons.Outlined.Description
-        DocumentType.TXT -> Icons.Outlined.Description
+    val isVideo = file.localUriString?.contains("video", ignoreCase = true) == true
+    val fileIcon = when {
+        isVideo -> Icons.Outlined.Movie
+        file.documentType == DocumentType.PHOTO -> Icons.Outlined.Image
+        file.documentType == DocumentType.AUDIO -> Icons.AutoMirrored.Outlined.VolumeUp
+        file.documentType == DocumentType.PDF -> Icons.Outlined.Description
+        file.documentType == DocumentType.TXT -> Icons.Outlined.Description
         else -> Icons.Outlined.Movie
     }
 
