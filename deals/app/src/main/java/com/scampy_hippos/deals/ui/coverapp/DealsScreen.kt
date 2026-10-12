@@ -2,10 +2,10 @@ package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,25 +16,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -49,12 +52,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,18 +72,20 @@ import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
+import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.ui.theme.TileBlue
 import com.scampy_hippos.deals.ui.theme.White
 
-// Each tile has a label, icon, and click callback.
+
+//Each tile has a label, icon, and click callback.
 private data class SecurityFeature(
     val title: String,
     val icon: ImageVector,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
 )
 
-// Accepts callbacks for all features/interactions
+//accepts callbacks for all features/interactions
 @Composable
 fun DealsSecurityScreen(
     onDocumentsClick: () -> Unit = {},
@@ -88,7 +97,7 @@ fun DealsSecurityScreen(
     onSafetyPlanClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onTutorialClick: () -> Unit = {}
 ) {
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
@@ -101,7 +110,7 @@ fun DealsSecurityScreen(
 
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
-    var showProfileMenu by remember { mutableStateOf(false) }
+    var isMenuExpanded by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -118,7 +127,7 @@ fun DealsSecurityScreen(
                     bottom = 75.dp
                 )
         ) {
-            // Header
+            //Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,21 +135,37 @@ fun DealsSecurityScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = onHomeClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ExitPink
-                    ),
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(42.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = "Menu",
-                        tint = White,
-                        modifier = Modifier.size(22.dp)
-                    )
+                Box {
+                    Button(
+                        onClick = { isMenuExpanded = true },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ExitPink
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isMenuExpanded,
+                        onDismissRequest = { isMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("DEALS Tutorial") },
+                            onClick = {
+                                isMenuExpanded = false
+                                onTutorialClick()
+                            }
+                        )
+
+                    }
                 }
 
                 Box(
@@ -166,61 +191,24 @@ fun DealsSecurityScreen(
                     )
                 }
 
-                // Profile button with DropdownMenu
+                //Profile button
                 Box(
                     modifier = Modifier.size(42.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .clickable { showProfileMenu = !showProfileMenu },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "Profile",
-                            tint = Navy,
-                            modifier = Modifier.size(35.dp)
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = showProfileMenu,
-                        onDismissRequest = { showProfileMenu = false },
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = White
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "Log Out",
-                                    fontWeight = FontWeight.Bold,
-                                    color = ExitPink
-                                )
-
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                    contentDescription = "Log Out",
-                                    tint = ExitPink
-                                )
-                            },
-                            onClick = {
-                                showProfileMenu = false
-                                onLogoutClick()
-                            }
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = "Profile",
+                        tint = Navy,
+                        modifier = Modifier.size(35.dp)
+                    )
                 }
             }
 
-            // Space reserved for future AI Search Bar component under DEALS header
+            //Space reserved for future AI Search Bar component under DEALS header
             Spacer(modifier = Modifier.height(100.dp))
 
-            // 6 tiles
+            //6 tiles
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
@@ -275,7 +263,7 @@ fun DealsSecurityScreen(
             }
         }
 
-        // Movable Floating Pink 'X' Close Button
+        //Movable Exit Button
         Button(
             onClick = onExitToCover,
             modifier = Modifier
@@ -302,7 +290,7 @@ fun DealsSecurityScreen(
             )
         }
 
-        // Bottom Navigation Bar (Rounded & Floating Pill Style)
+        //Bottom Navigation Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -340,7 +328,7 @@ fun DealsSecurityScreen(
                     onClick = onTrustedContactsClick
                 )
 
-                // Profile
+                //Profile: might change later
                 NavItem(
                     icon = Icons.Default.Person,
                     label = "Profile",
@@ -348,10 +336,10 @@ fun DealsSecurityScreen(
                     unselectedColor = Navy.copy(alpha = 0.7f),
                     selectedColor = Navy,
                     selectedContainerColor = PaleLavenderCard,
-                    onClick = { showProfileMenu = !showProfileMenu }
+                    onClick = {}
                 )
 
-                // Home (Selected)
+                // Home (Selected: Highlight)
                 NavItem(
                     icon = Icons.Default.Home,
                     label = "Home",
@@ -370,5 +358,305 @@ fun DealsSecurityScreen(
 @Composable
 fun DealsScreenPreview() {
     DealsSecurityScreen()
+}
 
+// ============================================================================
+// DEALS TUTORIAL PREVIEW
+// Reuses DEALS security screen components and highlights one feature per page.
+// ============================================================================
+
+enum class DealsTutorialHighlight {
+    DOCUMENTS,
+    CONTACTS,
+    //24/7RESOURCES
+    QUICK_EXIT
+}
+
+@Composable
+fun DealsTutorialPreview(
+    highlight: DealsTutorialHighlight,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(SoftBlue.copy(alpha = 0.60f))
+            .border(
+                2.dp,
+                Lavender.copy(alpha = 0.8f),
+                RoundedCornerShape(18.dp)
+            )
+            .padding(10.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 1. Header Row
+            DealsPreviewSpotlight(
+                highlighted = false,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DealsHeaderRowPreview()
+            }
+
+            // 2. Center Feature Tiles Grid (All 6 actual DEALS tiles)
+            DealsTilesGridPreview(
+                highlightedTitle = if (highlight == DealsTutorialHighlight.DOCUMENTS) "Documents" else null
+            )
+
+            // 3. Bottom Navigation Bar
+            val isNavHighlighted = (highlight == DealsTutorialHighlight.CONTACTS)
+            DealsPreviewSpotlight(
+                highlighted = isNavHighlighted,
+                badgeText = "TAP HERE",
+                badgeAlignment = Alignment.TopStart,
+                badgeOffsetX = 72.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DealsBottomNavPreview(selectedTab = if (isNavHighlighted) "Contacts" else "Home")
+            }
+        }
+
+        // 4. Floating Movable Exit Button
+        val isExitHighlighted = (highlight == DealsTutorialHighlight.QUICK_EXIT)
+        DealsPreviewSpotlight(
+            highlighted = isExitHighlighted,
+            badgeText = "DRAG OR TAP",
+            badgeAlignment = Alignment.TopEnd,
+            badgeOffsetX = (-2).dp,
+            badgeOffsetY = (-6).dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(y = (-45).dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(ExitPink, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Exit",
+                    tint = White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DealsTilesGridPreview(highlightedTitle: String?) {
+    val tiles = listOf(
+        Triple("Documents", Icons.Default.Description, "Documents"),
+        Triple("Notes", Icons.Default.EditNote, "Notes"),
+        Triple("Messages", Icons.AutoMirrored.Filled.Message, "Messages"),
+        Triple("Funds", Icons.Default.AccountBalance, "Funds"),
+        Triple("24/7 Resources", Icons.Default.HealthAndSafety, "24/7 Resources"),
+        Triple("Safety Net", Icons.Default.PersonPin, "Safety Net")
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        tiles.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { (title, icon, _) ->
+                    val isHighlighted = (title == highlightedTitle)
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        DealsPreviewSpotlight(
+                            highlighted = isHighlighted,
+                            badgeText = "TAP HERE",
+                            badgeAlignment = Alignment.TopEnd,
+                            badgeOffsetX = (-2).dp,
+                            badgeOffsetY = (-6).dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .background(TileBlue, RoundedCornerShape(12.dp))
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = title,
+                                        tint = Black,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = title,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Black
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DealsPreviewSpotlight(
+    highlighted: Boolean,
+    badgeText: String = "TAP HERE",
+    badgeAlignment: Alignment = Alignment.TopEnd,
+    badgeOffsetX: Dp = (-4).dp,
+    badgeOffsetY: Dp = (-6).dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier.then(
+                if (highlighted) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = Purple,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                } else {
+                    Modifier
+                        .blur(3.dp)
+                        .alpha(0.4f)
+                }
+            ),
+            content = content
+        )
+
+        if (highlighted) {
+            Row(
+                modifier = Modifier
+                    .align(badgeAlignment)
+                    .offset(x = badgeOffsetX, y = badgeOffsetY)
+                    .background(
+                        Purple,
+                        RoundedCornerShape(6.dp)
+                    )
+                    .padding(
+                        horizontal = 5.dp,
+                        vertical = 2.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowDownward,
+                    contentDescription = null,
+                    tint = White,
+                    modifier = Modifier.size(10.dp)
+                )
+
+                Text(
+                    text = badgeText,
+                    color = White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DealsHeaderRowPreview() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .background(White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .background(ExitPink, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Menu, contentDescription = null, tint = White, modifier = Modifier.size(16.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .background(Lavender.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 2.dp)
+        ) {
+            Text("DEALS", fontSize = 18.sp, fontWeight = FontWeight.Black, color = White)
+        }
+
+        Icon(Icons.Default.Person, contentDescription = null, tint = Navy, modifier = Modifier.size(24.dp))
+    }
+}
+
+
+
+@Composable
+private fun DealsBottomNavPreview(selectedTab: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MintBackground)
+            .padding(vertical = 8.dp, horizontal = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavTabItemPreview(icon = Icons.Default.Phone, label = "Call", isSelected = selectedTab == "Call")
+            NavTabItemPreview(icon = Icons.Default.People, label = "Contacts", isSelected = selectedTab == "Contacts")
+            NavTabItemPreview(icon = Icons.Default.Person, label = "Profile", isSelected = selectedTab == "Profile")
+            NavTabItemPreview(icon = Icons.Default.Home, label = "Home", isSelected = selectedTab == "Home")
+        }
+    }
+}
+
+@Composable
+private fun NavTabItemPreview(icon: ImageVector, label: String, isSelected: Boolean) {
+    Box(
+        modifier = Modifier
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .background(PaleLavenderCard, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                } else Modifier
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (isSelected) Navy else Navy.copy(alpha = 0.6f),
+                modifier = Modifier.size(16.dp)
+            )
+            if (isSelected) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Navy)
+            }
+        }
+    }
 }

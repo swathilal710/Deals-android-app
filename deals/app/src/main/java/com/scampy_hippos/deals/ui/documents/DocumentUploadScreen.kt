@@ -138,15 +138,25 @@ fun DocumentUploadScreen(
     var showFullGallerySection by remember { mutableStateOf(false) }
 
     var folderList: List<String> by remember {
-        mutableStateOf(prefs.getStringSet("folder_list", emptySet())?.toList() ?: emptyList())
+        mutableStateOf(
+            try {
+                prefs.getStringSet("folder_list", emptySet())?.toList() ?: emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        )
     }
     var selectedFolder by remember { mutableStateOf("All Files") }
     var fileFolderMap: Map<String, String> by remember {
         mutableStateOf(
-            prefs.getStringSet("file_folder_map", emptySet())?.associate {
-                val parts = it.split("|", limit = 2)
-                parts[0] to (if (parts.size > 1) parts[1] else "")
-            } ?: emptyMap()
+            try {
+                prefs.getStringSet("file_folder_map", emptySet())?.associate {
+                    val parts = it.split("|", limit = 2)
+                    parts[0] to (if (parts.size > 1) parts[1] else "")
+                } ?: emptyMap()
+            } catch (_: Exception) {
+                emptyMap()
+            }
         )
     }
 
@@ -1033,7 +1043,10 @@ fun DocumentUploadScreen(
     activePreviewFile?.let { file ->
         InAppFilePreviewDialog(
             file = file,
-            onDismiss = { activePreviewFile = null }
+            onDismiss = { activePreviewFile = null },
+            onUpdateComment = { id, comment ->
+                uploadedFilesViewModel.updateComment(id, comment)
+            }
         )
     }
 }
@@ -1472,20 +1485,23 @@ fun saveUriToInternalStorage(context: Context, uri: Uri, defaultName: String): S
 private fun getFileNameAndSize(context: Context, uri: Uri): Pair<String?, String?> {
     var name: String? = null
     var sizeStr: String? = null
-    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-        if (cursor.moveToFirst()) {
-            if (nameIndex != -1) name = cursor.getString(nameIndex)
-            if (sizeIndex != -1) {
-                val bytes = cursor.getLong(sizeIndex)
-                sizeStr = when {
-                    bytes > 1024 * 1024 -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024f * 1024f))
-                    bytes > 1024 -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1024f)
-                    else -> "$bytes B"
+    try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (cursor.moveToFirst()) {
+                if (nameIndex != -1) name = cursor.getString(nameIndex)
+                if (sizeIndex != -1) {
+                    val bytes = cursor.getLong(sizeIndex)
+                    sizeStr = when {
+                        bytes > 1024 * 1024 -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024f * 1024f))
+                        bytes > 1024 -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1024f)
+                        else -> "$bytes B"
+                    }
                 }
             }
         }
+    } catch (_: Exception) {
     }
     return Pair(name, sizeStr)
 }

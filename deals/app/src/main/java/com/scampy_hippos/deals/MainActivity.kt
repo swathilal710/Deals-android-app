@@ -9,30 +9,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
-import androidx.activity.viewModels
-import com.scampy_hippos.deals.viewmodel.LoginViewModel
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
-import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
-import com.scampy_hippos.deals.ui.resources.ResourcesScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
+import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
+import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
+import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
+import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
+import com.scampy_hippos.deals.ui.resources.ResourcesScreen
 
 enum class AppNavScreen {
+    COVER_TUTORIAL,
+    DEALS_TUTORIAL,
     COVER,
     LOGIN,
     CREATE_ACCOUNT,
     SECURE_APP,
     DOCUMENT_UPLOAD,
-    TRUSTED_CONTACTS,
-    RESOURCES_SCREEN,
+    RESOURCES,
+    TRUSTED_CONTACTS
 }
 
 class MainActivity : ComponentActivity() {
     private val authRepository = AuthRepository()
-    val loginViewModel: LoginViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,10 +42,38 @@ class MainActivity : ComponentActivity() {
         setContent {
             DEALSTheme {
                 var currentScreen by remember {
-                    mutableStateOf(AppNavScreen.COVER)
+                    mutableStateOf(AppNavScreen.COVER_TUTORIAL)
                 }
 
                 when (currentScreen) {
+                    AppNavScreen.COVER_TUTORIAL -> {
+                        TutorialScreen(
+                            pages = CoverTutorialPages,
+                            onLoginClick = {
+                                currentScreen = AppNavScreen.LOGIN
+                            },
+                            onGetStartedClick = {
+                                currentScreen = AppNavScreen.CREATE_ACCOUNT
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.DEALS_TUTORIAL -> {
+                        TutorialScreen(
+                            pages = DealsTutorialPages,
+                            showAuthButtons = false,
+                            onGetStartedClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
+
                     AppNavScreen.COVER -> {
                         HomeScreen(
                             onCartClick = {
@@ -51,14 +81,14 @@ class MainActivity : ComponentActivity() {
                             },
                             onProfileClick = {
                                 currentScreen = AppNavScreen.LOGIN
+                            },
+                            onTutorialClick = {
+                                currentScreen = AppNavScreen.COVER_TUTORIAL
                             }
                         )
                     }
 
                     AppNavScreen.LOGIN -> {
-                        androidx.compose.runtime.LaunchedEffect(Unit) {
-                            loginViewModel.resetState()
-                        }
                         LoginScreen(
                             authRepository = authRepository,
                             onCreateAccount = {
@@ -94,51 +124,54 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    AppNavScreen.TRUSTED_CONTACTS -> {
-                        TrustedContactsScreen(
-                            onBack = {
-                                currentScreen = AppNavScreen.SECURE_APP
-                            },
-                            onExitToCover = {
-                                currentScreen = AppNavScreen.COVER
-                            }
-                        )
-                    }
-                    AppNavScreen.RESOURCES_SCREEN -> {
-                        ResourcesScreen(
-                            onBack = {
-                                currentScreen = AppNavScreen.SECURE_APP
-                            }
-                        )
-                    }
 
                     AppNavScreen.SECURE_APP -> {
                         DealsSecurityScreen(
                             onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
                             },
-                            onLogoutClick = {
-                                loginViewModel.logout()
-                                currentScreen = AppNavScreen.COVER
-                            },
                             onDocumentsClick = {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
-                                // Add custom action for documents if needed, or leave empty
                             },
                             onNotesClick = {
-                                // Add custom action for notes if needed
                             },
                             onMessagesClick = {
-                                // Add custom action for messages if needed
                             },
                             onTrustedContactsClick = {
                                 currentScreen = AppNavScreen.TRUSTED_CONTACTS
                             },
                             onResourcesClick = {
-                                currentScreen = AppNavScreen.RESOURCES_SCREEN
+                                currentScreen = AppNavScreen.RESOURCES
                             },
                             onSafetyPlanClick = {
-                                // Add custom action for safety plan if needed
+                            },
+                            onTutorialClick = {
+                                currentScreen = AppNavScreen.DEALS_TUTORIAL
+                            }
+                        )
+                    }
+
+                    AppNavScreen.RESOURCES -> {
+                        ResourcesScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.TRUSTED_CONTACTS -> {
+                        TrustedContactsScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onHomeClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onExitToCover = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }
