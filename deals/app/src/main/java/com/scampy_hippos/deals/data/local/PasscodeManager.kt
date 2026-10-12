@@ -171,4 +171,7 @@ class PasscodeManager(
         val currentTime = System.currentTimeMillis()
         return if (lockoutTime > 0 && currentTime < lockoutTime) lockoutTime - currentTime else 0L
     }
+    fun clearFailedAttemptsMemory() {
+        failedAttemptsMemory = 0
+    }
 }

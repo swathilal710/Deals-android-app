@@ -138,5 +138,17 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         lockoutTimer?.cancel()
     }
+    fun onQuickExitTriggered() {
+        // 1. Clear the volatile, memory-based attempt counter inside the manager
+        passcodeManager.clearFailedAttemptsMemory()
+
+        // 2. Clear out any text they typed and remove any leftover "Incorrect Passcode" errors
+        _uiState.update {
+            it.copy(
+                currentInput = "",
+                errorMessage = null
+            )
+        }
+    }
 }
 
