@@ -18,6 +18,17 @@ import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -26,7 +37,8 @@ enum class AppNavScreen {
     LOGIN,
     CREATE_ACCOUNT,
     SECURE_APP,
-    DOCUMENT_UPLOAD
+    DOCUMENT_UPLOAD,
+    ALERTS
 }
 
 class MainActivity : ComponentActivity() {
@@ -95,7 +107,7 @@ class MainActivity : ComponentActivity() {
                             onBypass = {
                                 currentScreen = AppNavScreen.SECURE_APP
                             },
-                            onLoginSuccess = { role ->
+                            onLoginSuccess = { _ ->
                                 currentScreen = AppNavScreen.SECURE_APP
                             }
                         )
@@ -138,10 +150,40 @@ class MainActivity : ComponentActivity() {
                             },
                             onSafetyPlanClick = {
                             },
+                            onAlertsClick = {
+                                currentScreen = AppNavScreen.ALERTS
+
+                            },
                             onTutorialClick = {
                                 currentScreen = AppNavScreen.DEALS_TUTORIAL
                             }
                         )
+                    }
+
+                    AppNavScreen.ALERTS -> {
+                        Surface(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = "Alerts Screen",
+                                        style = MaterialTheme.typography.headlineMedium
+                                    )
+                                    Button(
+                                        onClick = { currentScreen = AppNavScreen.SECURE_APP }
+                                    ) {
+                                        Text("Back to Security")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
