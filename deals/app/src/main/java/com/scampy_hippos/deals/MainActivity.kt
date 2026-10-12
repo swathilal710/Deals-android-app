@@ -18,6 +18,7 @@ import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
+import com.scampy_hippos.deals.ui.resources.ResourcesScreen
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -26,7 +27,8 @@ enum class AppNavScreen {
     LOGIN,
     CREATE_ACCOUNT,
     SECURE_APP,
-    DOCUMENT_UPLOAD
+    DOCUMENT_UPLOAD,
+    RESOURCES
 }
 
 class MainActivity : ComponentActivity() {
@@ -136,11 +138,23 @@ class MainActivity : ComponentActivity() {
                             onTrustedContactsClick = {
                             },
                             onResourcesClick = {
+                                currentScreen = AppNavScreen.RESOURCES
                             },
                             onSafetyPlanClick = {
                             },
                             onTutorialClick = {
                                 currentScreen = AppNavScreen.DEALS_TUTORIAL
+                            }
+                        )
+                    }
+
+                    AppNavScreen.RESOURCES -> {
+                        ResourcesScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }

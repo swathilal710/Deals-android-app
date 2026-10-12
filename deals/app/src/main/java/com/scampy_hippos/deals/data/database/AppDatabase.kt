@@ -9,7 +9,7 @@ import com.scampy_hippos.deals.data.model.User
 import com.scampy_hippos.deals.data.model.ProductItem
 import com.scampy_hippos.deals.data.model.FavouriteItem
 
-@Database(entities = [User::class, UploadedFile::class, ProductItem::class, FavouriteItem::class], version = 4, exportSchema = false)
+@Database(entities = [User::class, UploadedFile::class, ProductItem::class, FavouriteItem::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun uploadedFileDao(): UploadedFileDao
