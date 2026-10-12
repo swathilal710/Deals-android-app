@@ -1033,7 +1033,10 @@ fun DocumentUploadScreen(
     activePreviewFile?.let { file ->
         InAppFilePreviewDialog(
             file = file,
-            onDismiss = { activePreviewFile = null }
+            onDismiss = { activePreviewFile = null },
+            onUpdateComment = { id, comment ->
+                uploadedFilesViewModel.updateComment(id, comment)
+            }
         )
     }
 }
