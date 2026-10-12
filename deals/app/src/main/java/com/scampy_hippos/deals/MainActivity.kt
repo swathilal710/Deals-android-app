@@ -16,6 +16,7 @@ import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
+import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.resources.ResourcesScreen
@@ -28,7 +29,8 @@ enum class AppNavScreen {
     CREATE_ACCOUNT,
     SECURE_APP,
     DOCUMENT_UPLOAD,
-    RESOURCES
+    RESOURCES,
+    TRUSTED_CONTACTS
 }
 
 class MainActivity : ComponentActivity() {
@@ -136,6 +138,7 @@ class MainActivity : ComponentActivity() {
                             onMessagesClick = {
                             },
                             onTrustedContactsClick = {
+                                currentScreen = AppNavScreen.TRUSTED_CONTACTS
                             },
                             onResourcesClick = {
                                 currentScreen = AppNavScreen.RESOURCES
@@ -154,6 +157,20 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.SECURE_APP
                             },
                             onCloseClick = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.TRUSTED_CONTACTS -> {
+                        TrustedContactsScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onHomeClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
                             }
                         )
