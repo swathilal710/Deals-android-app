@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
@@ -50,20 +51,25 @@ import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LoginUiState
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
 
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.MutableLiveData
+
 @Composable
 fun LoginScreen(
-    authRepository: AuthRepository = AuthRepository(),
+    // Default to null instead of instantiating AuthRepository directly,
+    // which fails during Compose Preview because Firebase is not initialized.
+    authRepository: AuthRepository? = null,
     onCreateAccount: () -> Unit,
     onForgotPassword: () -> Unit = {},
     onBypass: () -> Unit,
     onLoginSuccess: ((UserRole) -> Unit)? = null,
-    loginViewModel: LoginViewModel = viewModel()
+    loginViewModel: LoginViewModel? = if (LocalInspectionMode.current) null else viewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    val uiState by loginViewModel.uiState.observeAsState(LoginUiState())
+    val uiState by (loginViewModel?.uiState ?: MutableLiveData(LoginUiState())).observeAsState(LoginUiState())
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
@@ -101,7 +107,8 @@ fun LoginScreen(
             }
 
             Spacer(modifier = Modifier.height(18.dp))
-            Text("Let's Get Shopping!")
+
+            Text("Access EXCLUSIVE DEALS Member Deals!")
             Spacer(modifier = Modifier.height(60.dp))
 
             Surface(
@@ -127,7 +134,7 @@ fun LoginScreen(
                                 text = "Email/Username",
                                 color = Color.Black
                             )
-                                },
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp)
                     )
@@ -181,7 +188,7 @@ fun LoginScreen(
 
                     Button(
                         onClick = {
-                            loginViewModel.login(email, password)
+                            loginViewModel?.login(email, password)
                         },
                         enabled = !uiState.isLoading,
                         modifier = Modifier.fillMaxWidth(),
@@ -237,6 +244,17 @@ fun LoginScreen(
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+fun LoginScreenPreview() {
+    LoginScreen(
+        onCreateAccount = {},
+        onForgotPassword = {},
+        onBypass = {}
+    )
+}
+
+
 // TEMPORARY - FOR TESTING PURPOSES *********************************************************************************************
 @Composable
 fun BypassButton(onBypass: () -> Unit) {
@@ -252,3 +270,4 @@ fun BypassButton(onBypass: () -> Unit) {
         Text("Testing Bypass", color = Color.White)
     }
 }
+

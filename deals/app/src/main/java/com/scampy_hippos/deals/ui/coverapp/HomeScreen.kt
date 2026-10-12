@@ -45,6 +45,12 @@ import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.font.FontWeight
 
 // ============================================================================
 // DATA MODELS
@@ -52,8 +58,15 @@ import com.scampy_hippos.deals.ui.theme.White
 
 private data class CategoryItem(
     val title: String,
-    @DrawableRes val iconRes: Int
+    @param:DrawableRes
+    @field:DrawableRes
+    val iconRes: Int
 )
+enum class CoverTutorialHighlight {
+    CATEGORIES,
+    SEARCH,
+    CART
+}
 
 // ============================================================================
 // MAIN HOME SCREEN
@@ -62,7 +75,8 @@ private data class CategoryItem(
 @Composable
 fun HomeScreen(
     onCartClick: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    onTutorialClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = Color.White,
@@ -83,7 +97,10 @@ fun HomeScreen(
         ) {
             // Padded top bar & search bar
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                TopAppBarRow()
+                TopAppBarRow(
+                    onTutorialClick = onTutorialClick,
+                    onProfileClick = onProfileClick
+                )
             }
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SearchBar()
@@ -110,7 +127,13 @@ fun HomeScreen(
 // ============================================================================
 
 @Composable
-private fun TopAppBarRow() {
+private fun TopAppBarRow(
+    onTutorialClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    interactive: Boolean = true
+) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -118,20 +141,57 @@ private fun TopAppBarRow() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .shadow(12.dp, RoundedCornerShape(14.dp))
-                .background(Purple, RoundedCornerShape(14.dp))
-                .clickable { },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Menu,
-                contentDescription = "Menu",
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
-            )
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(12.dp, RoundedCornerShape(14.dp))
+                    .background(Purple, RoundedCornerShape(14.dp))
+                    //.clickable { isMenuExpanded = true },
+                    .clickable(enabled = interactive) {
+                    isMenuExpanded = true
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = "Menu",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            DropdownMenu(
+                expanded = isMenuExpanded && interactive,
+                onDismissRequest = { isMenuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("App Tutorial") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onTutorialClick()
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.PersonOutline,
+                            contentDescription = null
+                        )
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Account / Sign In") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onProfileClick()
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.PersonOutline,
+                            contentDescription = null
+                        )
+                    }
+                )
+            }
         }
 
         IconButton(
@@ -140,6 +200,8 @@ private fun TopAppBarRow() {
                 .size(48.dp)
                 .shadow(12.dp, CircleShape)
                 .background(Lavender, CircleShape)
+                .clickable(enabled = interactive) {
+                },
         ) {
             Icon(
                 imageVector = Icons.Default.NotificationsNone,
@@ -152,10 +214,13 @@ private fun TopAppBarRow() {
 }
 
 @Composable
-private fun SearchBar() {
+private fun SearchBar(
+    interactive: Boolean = true
+) {
     var searchText by remember { mutableStateOf("") }
 
     OutlinedTextField(
+        readOnly = !interactive,
         value = searchText,
         onValueChange = { searchText = it },
         placeholder = {
@@ -181,6 +246,7 @@ private fun SearchBar() {
             focusedContainerColor = Color(0xFFF8F8F8),
             unfocusedContainerColor = Color(0xFFF8F8F8)
         )
+
     )
 }
 
@@ -366,11 +432,12 @@ fun DealCard(
         )
     }
 }
-
 @Composable
 fun DealsBottomBar(
     onCartClick: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    interactive: Boolean = true,
+    highlightCartForTutorial: Boolean = false
 ) {
     Box(
         modifier = Modifier
@@ -384,48 +451,128 @@ fun DealsBottomBar(
                 .align(Alignment.BottomCenter)
                 .background(
                     color = Navy.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)
+                    shape = RoundedCornerShape(
+                        topStart = 5.dp,
+                        topEnd = 5.dp
+                    )
                 )
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 10.dp)
+                .then(
+                    if (highlightCartForTutorial) {
+                        Modifier.blur(4.dp).alpha(0.4f)
+                    } else {
+                        Modifier
+                    }
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround
         ) {
-            NavigationCircle(icon = Icons.Default.Home, contentDescription = "Home") { }
-            NavigationCircle(icon = Icons.Default.Search, contentDescription = "Search") { }
+            NavigationCircle(
+                icon = Icons.Default.Home,
+                contentDescription = "Home",
+                enabled = interactive
+            ) {}
+
+            NavigationCircle(
+                icon = Icons.Default.Search,
+                contentDescription = "Search",
+                enabled = interactive
+            ) {}
 
             Spacer(Modifier.width(62.dp))
 
-            NavigationCircle(icon = Icons.Default.FavoriteBorder, contentDescription = "Favorites") { }
-            NavigationCircle(icon = Icons.Default.PersonOutline, contentDescription = "Profile", onClick = onProfileClick)
+            NavigationCircle(
+                icon = Icons.Default.FavoriteBorder,
+                contentDescription = "Favorites",
+                enabled = interactive
+            ) {}
+
+            NavigationCircle(
+                icon = Icons.Default.PersonOutline,
+                contentDescription = "Profile",
+                enabled = interactive,
+                onClick = onProfileClick
+            )
         }
 
-        FloatingActionButton(
-            onClick = onCartClick,
+        // Keep the actual cart button, with a spotlight in tutorial mode.
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .size(62.dp),
-            shape = CircleShape,
-            containerColor = MintBackground.copy(1.0f),
-            contentColor = Color.White
+                .size(
+                    if (highlightCartForTutorial) 76.dp else 62.dp
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.ShoppingCart,
-                contentDescription = "Cart",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
+            if (highlightCartForTutorial) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .background(Purple, CircleShape)
+                )
+            }
+
+            FloatingActionButton(
+                onClick = {
+                    if (interactive) onCartClick()
+                },
+                modifier = Modifier.size(62.dp),
+                shape = CircleShape,
+                containerColor = MintBackground,
+                contentColor = White
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ShoppingCart,
+                    contentDescription = "Cart",
+                    tint = White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            if (highlightCartForTutorial) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = (-4).dp)
+                        .background(
+                            Purple,
+                            RoundedCornerShape(6.dp)
+                        )
+                        .padding(
+                            horizontal = 5.dp,
+                            vertical = 2.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowDownward,
+                        contentDescription = null,
+                        tint = White,
+                        modifier = Modifier.size(10.dp)
+                    )
+                    Text(
+                        text = "CART",
+                        color = White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }
+
 
 @Composable
 fun NavigationCircle(
     icon: ImageVector,
     contentDescription: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .size(50.dp)
             .shadow(8.dp, CircleShape)
@@ -434,12 +581,282 @@ fun NavigationCircle(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = White,
             modifier = Modifier.size(27.dp)
         )
     }
 }
 
+
+// ============================================================================
+// COVER TUTORIAL PREVIEW
+// Reuses real homepage components and highlights one feature per page.
+// ============================================================================
+
+@Composable
+fun CoverTutorialPreview(
+    highlight: CoverTutorialHighlight,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .border(
+                2.dp,
+                Lavender.copy(alpha = 0.8f),
+                RoundedCornerShape(18.dp)
+            )
+    ) {
+        when (highlight) {
+
+            // PAGE 1: Highlight actual homepage category chips.
+            CoverTutorialHighlight.CATEGORIES -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    CoverPreviewSpotlight(
+                        highlighted = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        SearchBar(interactive = false)
+                    }
+
+                    CoverCroppedSection(
+                        height = 90.dp,
+                        contentHeight = 220.dp,
+                        contentOffsetY = (-55).dp
+                    ) {
+                        CoverPreviewSpotlight(
+                            highlighted = false,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            HeroBanner()
+                        }
+                    }
+
+                    CoverPreviewSpotlight(
+                        highlighted = true,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CategoriesRow()
+                    }
+
+                    CoverCroppedSection(
+                        height = 45.dp,
+                        contentHeight = 290.dp,
+                        contentOffsetY = (-100).dp
+                    ) {
+                        CoverPreviewSpotlight(
+                            highlighted = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            DealsGrid()
+                        }
+                    }
+                }
+            }
+
+            // PAGE 2: Highlight the actual search field.
+            CoverTutorialHighlight.SEARCH -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    CoverPreviewSpotlight(
+                        highlighted = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        TopAppBarRow(interactive = false)
+                    }
+
+                    CoverPreviewSpotlight(
+                        highlighted = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        SearchBar(interactive = false)
+                    }
+
+                    CoverCroppedSection(
+                        height = 90.dp,
+                        contentHeight = 220.dp,
+                        contentOffsetY = (-65).dp
+                    ) {
+                        CoverPreviewSpotlight(
+                            highlighted = false,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            HeroBanner()
+                        }
+                    }
+
+                    CoverPreviewSpotlight(
+                        highlighted = false,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CategoriesRow()
+                    }
+                }
+            }
+
+            // PAGE 3: Highlight the actual floating cart button.
+            CoverTutorialHighlight.CART -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    CoverPreviewSpotlight(
+                        highlighted = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        SearchBar(interactive = false)
+                    }
+
+                    CoverPreviewSpotlight(
+                        highlighted = false,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CategoriesRow()
+                    }
+
+                    CoverCroppedSection(
+                        height = 60.dp,
+                        contentHeight = 290.dp,
+                        contentOffsetY = (-160).dp
+                    ) {
+                        CoverPreviewSpotlight(
+                            highlighted = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            DealsGrid()
+                        }
+                    }
+
+                    // This uses the real bottom bar and cart button.
+                    DealsBottomBar(
+                        onCartClick = {},
+                        onProfileClick = {},
+                        interactive = false,
+                        highlightCartForTutorial = true
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// SPOTLIGHT WRAPPER
+// Blurs everything except the selected section.
+// ============================================================================
+
+@Composable
+private fun CoverPreviewSpotlight(
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier = modifier) {
+
+        Box(
+            modifier = Modifier.then(
+                if (highlighted) {
+                    Modifier.border(
+                        width = 2.dp,
+                        color = Purple,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                } else {
+                    Modifier
+                        .blur(4.dp)
+                        .alpha(0.35f)
+                }
+            ),
+            content = content
+        )
+
+        if (highlighted) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = (-5).dp)
+                    .background(
+                        Purple,
+                        RoundedCornerShape(6.dp)
+                    )
+                    .padding(
+                        horizontal = 5.dp,
+                        vertical = 2.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowDownward,
+                    contentDescription = null,
+                    tint = White,
+                    modifier = Modifier.size(10.dp)
+                )
+
+                Text(
+                    text = "TAP HERE",
+                    color = White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// CROPPED VIEWPORT
+// Shows the relevant portion of a real homepage component.
+// ============================================================================
+
+@Composable
+private fun CoverCroppedSection(
+    height: androidx.compose.ui.unit.Dp,
+    contentHeight: androidx.compose.ui.unit.Dp,
+    contentOffsetY: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(height)
+            .clipToBounds()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .requiredHeight(contentHeight)
+                .offset(y = contentOffsetY),
+            content = content
+        )
+    }
+}
 // ============================================================================
 // PREVIEW
 // ============================================================================

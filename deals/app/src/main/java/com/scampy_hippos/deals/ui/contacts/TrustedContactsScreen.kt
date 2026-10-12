@@ -108,10 +108,10 @@ fun TrustedContactsScreen(
     val pendingCount = allContacts.count { !it.isTrusted }
 
     val bgSageGreen = MintBackground
-    val cardBgColor = SoftBlue.copy(alpha = 0.85f)
-    val headerBgColor = PaleMint
+    val cardBgColor = Navy.copy(alpha = 0.3f)
+    val headerBgColor = ExitPink.copy(alpha = 0.25f)
     val textNavy = Navy
-    val textSubNavy = Navy.copy(alpha = 0.7f)
+    val textSubNavy = Navy
 
     Box(
         modifier = Modifier
@@ -363,7 +363,7 @@ fun TrustedContactsScreen(
             }
         }
 
-        // Movable Floating Pink 'X' Close Button
+        //Movable Exit Button
         Button(
             onClick = onExitToCover,
             modifier = Modifier

@@ -15,8 +15,13 @@ import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
+import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
+import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
+import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 
 enum class AppNavScreen {
+    COVER_TUTORIAL,
+    DEALS_TUTORIAL,
     COVER,
     LOGIN,
     CREATE_ACCOUNT,
@@ -33,10 +38,38 @@ class MainActivity : ComponentActivity() {
         setContent {
             DEALSTheme {
                 var currentScreen by remember {
-                    mutableStateOf(AppNavScreen.COVER)
+                    mutableStateOf(AppNavScreen.COVER_TUTORIAL)
                 }
 
                 when (currentScreen) {
+                    AppNavScreen.COVER_TUTORIAL -> {
+                        TutorialScreen(
+                            pages = CoverTutorialPages,
+                            onLoginClick = {
+                                currentScreen = AppNavScreen.LOGIN
+                            },
+                            onGetStartedClick = {
+                                currentScreen = AppNavScreen.CREATE_ACCOUNT
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.DEALS_TUTORIAL -> {
+                        TutorialScreen(
+                            pages = DealsTutorialPages,
+                            showAuthButtons = false,
+                            onGetStartedClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCloseClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
+
                     AppNavScreen.COVER -> {
                         HomeScreen(
                             onCartClick = {
@@ -44,6 +77,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onProfileClick = {
                                 currentScreen = AppNavScreen.LOGIN
+                            },
+                            onTutorialClick = {
+                                currentScreen = AppNavScreen.COVER_TUTORIAL
                             }
                         )
                     }
@@ -91,22 +127,19 @@ class MainActivity : ComponentActivity() {
                             },
                             onDocumentsClick = {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
-                                // Add custom action for documents if needed, or leave empty
                             },
                             onNotesClick = {
-                                // Add custom action for notes if needed
                             },
                             onMessagesClick = {
-                                // Add custom action for messages if needed
                             },
                             onTrustedContactsClick = {
-                                // Add custom action for contacts if needed
                             },
                             onResourcesClick = {
-                                // Add custom action for resources if needed
                             },
                             onSafetyPlanClick = {
-                                // Add custom action for safety plan if needed
+                            },
+                            onTutorialClick = {
+                                currentScreen = AppNavScreen.DEALS_TUTORIAL
                             }
                         )
                     }
