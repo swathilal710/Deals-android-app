@@ -4,11 +4,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
@@ -20,17 +32,6 @@ import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.notes.NotesScreen
 import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -42,7 +43,7 @@ enum class AppNavScreen {
     DOCUMENT_UPLOAD,
     NOTES,
     RESOURCES,
-    TRUSTED_CONTACTS
+    TRUSTED_CONTACTS,
     ALERTS
 }
 
@@ -149,15 +150,22 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.NOTES
                             },
                             onMessagesClick = {
+                                // Handle messages click
                             },
                             onTrustedContactsClick = {
+                                currentScreen = AppNavScreen.TRUSTED_CONTACTS
                             },
                             onResourcesClick = {
+                                currentScreen = AppNavScreen.RESOURCES
                             },
                             onSafetyPlanClick = {
+                                // Handle safety plan click
                             },
                             onAlertsClick = {
                                 currentScreen = AppNavScreen.ALERTS
+                            }
+                        )
+                    }
 
                     AppNavScreen.NOTES -> {
                         NotesScreen(
@@ -179,6 +187,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppNavScreen.TRUSTED_CONTACTS -> {
+                        // Assuming TrustedContactsScreen exists in your project UI package
                         TrustedContactsScreen(
                             onBack = {
                                 currentScreen = AppNavScreen.SECURE_APP
@@ -189,9 +198,9 @@ class MainActivity : ComponentActivity() {
                             onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
                             },
-                            onTutorialClick = {
-                                currentScreen = AppNavScreen.DEALS_TUTORIAL
-                            }
+                            //onTutorialClick = {
+                            //    currentScreen = AppNavScreen.DEALS_TUTORIAL
+                            //}
                         )
                     }
 
@@ -225,3 +234,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
