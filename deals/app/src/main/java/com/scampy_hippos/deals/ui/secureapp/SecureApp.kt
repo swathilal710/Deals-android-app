@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
+import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
 
@@ -285,8 +286,7 @@ fun LocationScreen(
 fun ResourcesScreen(
     onBack: () -> Unit
 ) {
-    SimpleSecureScreen(
-        title = "Resources",
+    CanadaResourcesScreen(
         onBack = onBack
     )
 }

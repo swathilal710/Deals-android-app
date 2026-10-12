@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="AppInsightsSettings">
+    <option name="selectedTabId" value="Android vitals" />
     <option name="tabSettings">
       <map>
         <entry key="Firebase Crashlytics">
@@ -9,9 +10,9 @@
               <option name="connection">
                 <ConnectionSetting>
                   <option name="appId" value="com.scampy_hippos.deals" />
-                  <option name="mobileSdkAppId" value="1:1234567890:android:abcdef123456" />
-                  <option name="projectId" value="deals-app-placeholder" />
-                  <option name="projectNumber" value="1234567890" />
+                  <option name="mobileSdkAppId" value="1:603748586679:android:af56762b63f21fbc9ba932" />
+                  <option name="projectId" value="hippos-deals" />
+                  <option name="projectNumber" value="603748586679" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
@@ -22,6 +23,5 @@
         </entry>
       </map>
     </option>
-    <option name="selectedTabId" value="Android vitals" />
   </component>
 </project>

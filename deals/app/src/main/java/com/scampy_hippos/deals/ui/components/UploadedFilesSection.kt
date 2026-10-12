@@ -7,7 +7,9 @@ import android.graphics.pdf.PdfRenderer
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.widget.MediaController
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,22 +38,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,6 +86,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -82,6 +95,7 @@ import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.FileFilter
 import com.scampy_hippos.deals.viewmodel.UploadedFilesViewModel
@@ -101,9 +115,12 @@ fun UploadedFilesSection(
     val filter by viewModel.selectedFilter.collectAsState()
     val totalCount by viewModel.totalCount.collectAsState()
     val photoCount by viewModel.photoCount.collectAsState()
+    val videoCount by viewModel.videoCount.collectAsState()
     val docCount by viewModel.documentCount.collectAsState()
+    val noteCount by viewModel.noteCount.collectAsState()
 
     var activePreviewFile by remember { mutableStateOf<UploadedFile?>(null) }
+    var activeCommentFile by remember { mutableStateOf<UploadedFile?>(null) }
 
     Surface(
         modifier = modifier
@@ -156,26 +173,46 @@ fun UploadedFilesSection(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Filter Chips
-            Row(
+            // Filter Chips (All, Photos, Videos, Docs, Notes)
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                FilterChip(
-                    selected = filter == FileFilter.ALL,
-                    onClick = { viewModel.setFilter(FileFilter.ALL) },
-                    label = { Text("All ($totalCount)") }
-                )
-                FilterChip(
-                    selected = filter == FileFilter.PHOTOS,
-                    onClick = { viewModel.setFilter(FileFilter.PHOTOS) },
-                    label = { Text("Photos ($photoCount)") }
-                )
-                FilterChip(
-                    selected = filter == FileFilter.DOCUMENTS,
-                    onClick = { viewModel.setFilter(FileFilter.DOCUMENTS) },
-                    label = { Text("Docs ($docCount)") }
-                )
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.ALL,
+                        onClick = { viewModel.setFilter(FileFilter.ALL) },
+                        label = { Text("All ($totalCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.PHOTOS,
+                        onClick = { viewModel.setFilter(FileFilter.PHOTOS) },
+                        label = { Text("Photos ($photoCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.VIDEOS,
+                        onClick = { viewModel.setFilter(FileFilter.VIDEOS) },
+                        label = { Text("Videos ($videoCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.DOCUMENTS,
+                        onClick = { viewModel.setFilter(FileFilter.DOCUMENTS) },
+                        label = { Text("Docs ($docCount)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = filter == FileFilter.NOTES,
+                        onClick = { viewModel.setFilter(FileFilter.NOTES) },
+                        label = { Text("Notes ($noteCount)") }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -192,19 +229,19 @@ fun UploadedFilesSection(
                         Icon(
                             imageVector = Icons.Default.UploadFile,
                             contentDescription = "No Uploads",
-                            tint = MaterialTheme.colorScheme.outline,
+                            tint = Navy.copy(alpha = 0.6f),
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (totalCount == 0) "No uploaded files yet." else "No items match filter.",
+                            text = if (totalCount == 0) "No uploaded items yet." else "No items match filter.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Navy
                         )
                         Text(
-                            text = "Upload photos or documents above to view them here.",
+                            text = "Upload photos, videos, documents, or write notes above to view them here.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = Navy.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -218,6 +255,9 @@ fun UploadedFilesSection(
                             file = file,
                             onPreview = {
                                 activePreviewFile = file
+                            },
+                            onAddComment = {
+                                activeCommentFile = file
                             },
                             onDelete = {
                                 viewModel.deleteFile(file.id)
@@ -234,15 +274,18 @@ fun UploadedFilesSection(
                     horizontalArrangement = Arrangement.End
                 ) {
                     OutlinedButton(
-                        onClick = { viewModel.clearAllHistory() }
+                        onClick = { viewModel.clearAllHistory() },
+                        border = BorderStroke(1.dp, Navy),
+                        shape = RoundedCornerShape(35.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = "Clear History",
+                            tint = Navy,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Clear History")
+                        Text("Clear History", color = Navy)
                     }
                 }
             }
@@ -253,7 +296,23 @@ fun UploadedFilesSection(
     activePreviewFile?.let { file ->
         InAppFilePreviewDialog(
             file = file,
-            onDismiss = { activePreviewFile = null }
+            onDismiss = { activePreviewFile = null },
+            onUpdateComment = { id, comment ->
+                viewModel.updateComment(id, comment)
+            }
+        )
+    }
+
+    // Add / Edit Comment Modal Dialog
+    activeCommentFile?.let { file ->
+        CommentDialog(
+            file = file,
+            onDismiss = { activeCommentFile = null },
+            onSaveComment = { newComment ->
+                viewModel.updateComment(file.id, newComment)
+                activeCommentFile = null
+                Toast.makeText(context, "Comment updated!", Toast.LENGTH_SHORT).show()
+            }
         )
     }
 }
@@ -262,82 +321,244 @@ fun UploadedFilesSection(
 fun UploadedFileCard(
     file: UploadedFile,
     onPreview: () -> Unit,
+    onAddComment: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
     val formattedTime = dateFormat.format(Date(file.timestamp))
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onPreview),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = RoundedCornerShape(16.dp),
+        color = White.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, Navy.copy(alpha = 0.2f))
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(12.dp)
         ) {
-            // Thumbnail / Icon
-            if (file.category == FileCategory.PHOTO) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                ) {
-                    AsyncImage(
-                        model = file.localUriString ?: file.downloadUrl,
-                        contentDescription = file.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Thumbnail / Icon
+                when {
+                    file.category == FileCategory.PHOTO -> {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, Navy.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                        ) {
+                            AsyncImage(
+                                model = file.localUriString ?: file.downloadUrl,
+                                contentDescription = file.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    file.category == FileCategory.NOTE -> {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PaleLavenderCard.copy(alpha = 0.9f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EditNote,
+                                contentDescription = "Written Note",
+                                tint = Navy,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    else -> {
+                        DocumentTypeBadge(fileType = file.documentType)
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // File Info
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = file.name,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Navy
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Created: $formattedTime ${if (file.formattedSize.isNotEmpty()) "• ${file.formattedSize}" else ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Navy.copy(alpha = 0.7f)
                     )
                 }
-            } else {
-                DocumentTypeBadge(fileType = file.documentType)
+
+                // Comment Button
+                IconButton(onClick = onAddComment) {
+                    Icon(
+                        imageVector = if (file.userComment != null) Icons.Default.Comment else Icons.Default.AddComment,
+                        contentDescription = "Add Comment",
+                        tint = Navy,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // In-App Preview Button
+                IconButton(onClick = onPreview) {
+                    Icon(
+                        imageVector = Icons.Default.Visibility,
+                        contentDescription = "Preview in App",
+                        tint = Navy,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Delete Button
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete File",
+                        tint = Color(0xFFD32F2F),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            // Display Direct Written Note Content
+            file.noteContent?.let { textContent ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    color = PaleLavenderCard.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = textContent,
+                        style = MaterialTheme.typography.bodySmall.copy(color = Navy),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
-            // File Info
-            Column(modifier = Modifier.weight(1f)) {
+            // Display User Comment on Upload
+            file.userComment?.let { comment ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    color = White.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Navy.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "💬 $comment",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = Navy
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CommentDialog(
+    file: UploadedFile,
+    onDismiss: () -> Unit,
+    onSaveComment: (String) -> Unit
+) {
+    var commentText by remember { mutableStateOf(file.userComment ?: "") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Add Comment on Upload",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Navy
+                        )
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Text(
-                    text = file.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "$formattedTime ${if (file.formattedSize.isNotEmpty()) "• ${file.formattedSize}" else ""}",
+                    text = "File: ${file.name}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Navy.copy(alpha = 0.7f)
                 )
-            }
 
-            // In-App Preview Button
-            IconButton(onClick = onPreview) {
-                Icon(
-                    imageVector = Icons.Default.Visibility,
-                    contentDescription = "Preview in App",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                Spacer(modifier = Modifier.height(12.dp))
 
-            // Delete Button
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete File",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp)
+                OutlinedTextField(
+                    value = commentText,
+                    onValueChange = { commentText = it },
+                    label = { Text("Write your comment/notes here...") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Navy,
+                        unfocusedBorderColor = Navy.copy(alpha = 0.4f)
+                    )
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.padding(end = 8.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text("Cancel")
+                    }
+
+                    Button(
+                        onClick = { onSaveComment(commentText) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text("Save Comment")
+                    }
+                }
             }
         }
     }
@@ -346,9 +567,15 @@ fun UploadedFileCard(
 @Composable
 fun InAppFilePreviewDialog(
     file: UploadedFile,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onUpdateComment: (String, String) -> Unit
 ) {
     val context = LocalContext.current
+    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
+    val formattedTime = dateFormat.format(Date(file.timestamp))
+
+    var commentText by remember { mutableStateOf(file.userComment ?: "") }
+    var isEditingComment by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -387,7 +614,7 @@ fun InAppFilePreviewDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (file.formattedSize.isNotEmpty()) file.formattedSize else file.category.name,
+                                text = "Created: $formattedTime ${if (file.formattedSize.isNotEmpty()) "• ${file.formattedSize}" else ""}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -402,7 +629,7 @@ fun InAppFilePreviewDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // In-App Content Viewer Body
                 Box(
@@ -415,7 +642,42 @@ fun InAppFilePreviewDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        // 1. Photo Viewer
+                        // Direct Written Note Viewer
+                        file.category == FileCategory.NOTE || file.noteContent != null -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(20.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = Navy
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Written Note • $formattedTime",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = file.noteContent ?: "No note text.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        // Video Player (Camera Roll & Gallery Videos)
+                        file.category == FileCategory.VIDEO || file.documentType == DocumentType.VIDEO -> {
+                            InAppVideoPlayer(file = file)
+                        }
+
+                        // Photo Viewer
                         file.category == FileCategory.PHOTO || file.documentType == DocumentType.PHOTO -> {
                             AsyncImage(
                                 model = file.localUriString ?: file.downloadUrl,
@@ -425,29 +687,92 @@ fun InAppFilePreviewDialog(
                             )
                         }
 
-                        // 2. Audio Player (MP3)
+                        // Audio Player (MP3)
                         file.documentType == DocumentType.AUDIO -> {
                             InAppAudioPlayer(file = file)
                         }
 
-                        // 3. Text Viewer (TXT)
+                        // Text Viewer (TXT)
                         file.documentType == DocumentType.TXT -> {
                             InAppTextViewer(file = file)
                         }
 
-                        // 4. In-App PDF Page Viewer
+                        // In-App PDF Page Viewer
                         file.documentType == DocumentType.PDF -> {
                             InAppPdfViewer(file = file)
                         }
 
-                        // 5. Document Summary / Other
+                        // Document Summary / Other
                         else -> {
                             InAppDocumentSummary(file = file)
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // In-App Comments Bar inside Preview Modal
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "💬 Comments / Notes on Upload:",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            IconButton(
+                                onClick = { isEditingComment = !isEditingComment },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AddComment,
+                                    contentDescription = "Edit Comment",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        if (isEditingComment) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = commentText,
+                                onValueChange = { commentText = it },
+                                placeholder = { Text("Add comment...") },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Button(
+                                onClick = {
+                                    onUpdateComment(file.id, commentText)
+                                    isEditingComment = false
+                                    Toast.makeText(context, "Comment saved!", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("Save Comment", fontSize = 12.sp)
+                            }
+                        } else {
+                            Text(
+                                text = if (file.userComment.isNullOrBlank()) "No comments added yet. Tap + to add a comment." else file.userComment ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Footer Actions
                 Row(
@@ -486,6 +811,35 @@ fun InAppFilePreviewDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun InAppVideoPlayer(file: UploadedFile) {
+    val targetUri = remember(file) {
+        file.localUriString?.let { Uri.parse(it) } ?: Uri.parse(file.downloadUrl)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    setVideoURI(targetUri)
+                    val mediaController = MediaController(ctx)
+                    mediaController.setAnchorView(this)
+                    setMediaController(mediaController)
+                    start()
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -727,10 +1081,10 @@ fun InAppTextViewer(file: UploadedFile) {
                 }
                 textContent = text ?: "Empty text file."
             } else {
-                textContent = "Text content stored locally on device."
+                textContent = file.noteContent ?: "Text content stored locally on device."
             }
         } catch (_: Exception) {
-            textContent = "Text file preview: ${file.name}\nSize: ${file.formattedSize}"
+            textContent = file.noteContent ?: "Text file preview: ${file.name}\nSize: ${file.formattedSize}"
         }
     }
 

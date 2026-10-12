@@ -16,5 +16,6 @@ data class PhotoItem(
     val uploadUrl: String? = null,
     val progress: Float = 0f,
     val status: UploadStatus = UploadStatus.IDLE,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val timestamp: Long = System.currentTimeMillis()
 )

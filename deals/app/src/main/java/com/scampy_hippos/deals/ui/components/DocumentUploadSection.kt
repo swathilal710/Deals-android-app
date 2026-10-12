@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.TextSnippet
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -275,7 +276,7 @@ fun DocumentListItem(
                 Text(
                     text = documentItem.name,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = Navy
                     ),
                     maxLines = 1,
@@ -338,6 +339,7 @@ fun DocumentListItem(
 @Composable
 fun DocumentTypeBadge(fileType: DocumentType) {
     val (icon, bgColor, tintColor) = when (fileType) {
+        DocumentType.VIDEO -> Triple(Icons.Default.VideoLibrary, Color(0xFFEDE7F6), Color(0xFF512DA8))
         DocumentType.PDF -> Triple(Icons.Default.PictureAsPdf, Color(0xFFFFEBEE), Color(0xFFD32F2F))
         DocumentType.TXT -> Triple(Icons.Default.TextSnippet, Color(0xFFE3F2FD), Color(0xFF1976D2))
         DocumentType.AUDIO -> Triple(Icons.Default.AudioFile, Color(0xFFFFF3E0), Color(0xFFE65100))
@@ -347,7 +349,7 @@ fun DocumentTypeBadge(fileType: DocumentType) {
 
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(bgColor),
         contentAlignment = Alignment.Center
@@ -356,7 +358,7 @@ fun DocumentTypeBadge(fileType: DocumentType) {
             imageVector = icon,
             contentDescription = fileType.name,
             tint = tintColor,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
