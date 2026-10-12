@@ -20,6 +20,8 @@ import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.resources.ResourcesScreen
+import androidx.activity.viewModels
+import com.scampy_hippos.deals.viewmodel.LoginViewModel
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -35,6 +37,7 @@ enum class AppNavScreen {
 
 class MainActivity : ComponentActivity() {
     private val authRepository = AuthRepository()
+    val loginViewModel: LoginViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +92,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppNavScreen.LOGIN -> {
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            loginViewModel.resetState()
+                        }
                         LoginScreen(
                             authRepository = authRepository,
                             onCreateAccount = {
@@ -130,6 +136,10 @@ class MainActivity : ComponentActivity() {
                             onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
                             },
+                            //onLogoutClick = {
+                            //    loginViewModel.logout()
+                            //    currentScreen = AppNavScreen.COVER
+                            //},
                             onDocumentsClick = {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
