@@ -71,4 +71,16 @@ class LoginViewModel(
     fun resetState() {
         _uiState.value = LoginUiState()
     }
+    fun logout() {
+        // 1. Tell Firebase to destroy the session token
+        authRepository.logoutUser()
+
+        // 2. Clear out the UI state completely and reset isLoggedIn to FALSE
+        _uiState.value = LoginUiState(
+            isLoggedIn = false,
+            userRole = null,
+            error = null,
+            isLoading = false
+        )
+    }
 }

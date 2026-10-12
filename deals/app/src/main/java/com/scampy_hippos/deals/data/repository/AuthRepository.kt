@@ -188,4 +188,12 @@ class AuthRepository {
                 onResult(UserRole.USER, e.localizedMessage)
             }
     }
+
+    /**
+     * Signs out the current user from Firebase Authentication.
+     */
+    fun logoutUser() {
+        auth.signOut()
+    }
+    fun getCurrentUser() = auth.currentUser
 }

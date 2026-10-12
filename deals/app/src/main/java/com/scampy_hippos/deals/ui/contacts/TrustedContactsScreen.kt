@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
@@ -35,13 +34,18 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,11 +57,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ContactStatus
 import com.scampy_hippos.deals.ui.theme.ExitPink
 import com.scampy_hippos.deals.ui.theme.Green
 import com.scampy_hippos.deals.ui.theme.MintBackground
@@ -65,17 +76,13 @@ import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.SoftBlue
-
-data class ContactItem(
-    val id: String,
-    val initials: String,
-    val name: String,
-    val phone: String,
-    val isTrusted: Boolean
-)
+import com.scampy_hippos.deals.viewmodel.SocialUiState
+import com.scampy_hippos.deals.viewmodel.SocialViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun TrustedContactsScreen(
+    viewModel: SocialViewModel = viewModel(),
     onBack: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onCallClick: () -> Unit = {},
@@ -83,9 +90,19 @@ fun TrustedContactsScreen(
     onAddContactClick: () -> Unit = {},
     onExitToCover: () -> Unit = {}
 ) {
-    val allContacts = remember {
-        emptyList<ContactItem>()
+    val currentUserId = Firebase.auth.currentUser?.uid ?: ""
+
+    LaunchedEffect(currentUserId) {
+        if (currentUserId.isNotBlank()) {
+            viewModel.startListeningForContacts(currentUserId)
+        }
     }
+
+    val allContacts by viewModel.contacts.collectAsState()
+    val socialUiState by viewModel.uiState.collectAsState()
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var addUsernameText by remember { mutableStateOf("") }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
@@ -93,25 +110,102 @@ fun TrustedContactsScreen(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
+    // Auto-dismiss status messages after 3 seconds
+    LaunchedEffect(socialUiState) {
+        if (socialUiState is SocialUiState.Success || socialUiState is SocialUiState.Error) {
+            delay(3500L)
+            viewModel.resetUiState()
+        }
+    }
+
     val filteredContacts = allContacts.filter { contact ->
-        val matchesSearch = contact.name.contains(searchQuery, ignoreCase = true) ||
-                contact.phone.contains(searchQuery)
+        val matchesSearch = contact.username.contains(searchQuery, ignoreCase = true) ||
+                contact.name.contains(searchQuery, ignoreCase = true)
         val matchesFilter = when (selectedFilter) {
             "Trusted" -> contact.isTrusted
-            "Pending" -> !contact.isTrusted
+            "Pending" -> contact.isPending
             else -> true
         }
         matchesSearch && matchesFilter
     }
 
     val trustedCount = allContacts.count { it.isTrusted }
-    val pendingCount = allContacts.count { !it.isTrusted }
+    val pendingCount = allContacts.count { it.isPending }
 
     val bgSageGreen = MintBackground
     val cardBgColor = Navy.copy(alpha = 0.3f)
     val headerBgColor = ExitPink.copy(alpha = 0.25f)
     val textNavy = Navy
     val textSubNavy = Navy
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAddDialog = false
+                addUsernameText = ""
+                viewModel.resetUiState()
+            },
+            title = {
+                Text(
+                    text = "Add Contact by Username",
+                    fontWeight = FontWeight.Bold,
+                    color = textNavy
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Enter username to send a contact request:",
+                        fontSize = 14.sp,
+                        color = textSubNavy
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = addUsernameText,
+                        onValueChange = { addUsernameText = it },
+                        placeholder = { Text("Username") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    when (val state = socialUiState) {
+                        is SocialUiState.Loading -> {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally))
+                        }
+                        is SocialUiState.Success -> {
+                            Text(text = state.message, color = Green, fontSize = 13.sp)
+                        }
+                        is SocialUiState.Error -> {
+                            Text(text = state.errorMessage, color = ExitPink, fontSize = 13.sp)
+                        }
+                        else -> {}
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.addContactByUsername(addUsernameText, currentUserId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                ) {
+                    Text("Add", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showAddDialog = false
+                        addUsernameText = ""
+                        viewModel.resetUiState()
+                    }
+                ) {
+                    Text("Cancel", color = textNavy)
+                }
+            }
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -169,7 +263,10 @@ fun TrustedContactsScreen(
                         .size(42.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(ExitPink)
-                        .clickable { onAddContactClick() },
+                        .clickable {
+                            onAddContactClick()
+                            showAddDialog = true
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -215,11 +312,42 @@ fun TrustedContactsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // On-screen status feedback banner
+            if (!showAddDialog) {
+                when (val state = socialUiState) {
+                    is SocialUiState.Success -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Green.copy(alpha = 0.9f))
+                                .padding(vertical = 8.dp, horizontal = 14.dp)
+                        ) {
+                            Text(text = state.message, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    is SocialUiState.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ExitPink.copy(alpha = 0.9f))
+                                .padding(vertical = 8.dp, horizontal = 14.dp)
+                        ) {
+                            Text(text = state.errorMessage, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    else -> {}
+                }
+            }
+
             // Search Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search contacts...", color = Color.Gray, fontSize = 14.sp) },
+                placeholder = { Text("Search by username...", color = Color.Gray, fontSize = 14.sp) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -319,7 +447,7 @@ fun TrustedContactsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Tap the + button above to add contacts",
+                                    text = "Tap the + button above to add contacts by username",
                                     fontSize = 13.sp,
                                     color = textSubNavy
                                 )
@@ -333,7 +461,12 @@ fun TrustedContactsScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(filteredContacts, key = { it.id }) { contact ->
-                                ContactRowItem(contact)
+                                ContactRowItem(
+                                    contact = contact,
+                                    onAcceptClick = {
+                                        viewModel.acceptRequest(currentUserId = currentUserId, friendId = contact.id)
+                                    }
+                                )
                             }
                         }
 
@@ -465,7 +598,10 @@ private fun FilterPill(
 }
 
 @Composable
-private fun ContactRowItem(contact: ContactItem) {
+private fun ContactRowItem(
+    contact: ContactItem,
+    onAcceptClick: () -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -492,64 +628,96 @@ private fun ContactRowItem(contact: ContactItem) {
 
             Column {
                 Text(
-                    text = contact.name,
+                    text = contact.name.ifBlank { contact.username },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Navy
                 )
                 Text(
-                    text = contact.phone,
+                    text = "@${contact.username}",
                     fontSize = 12.sp,
                     color = Navy.copy(alpha = 0.7f)
                 )
             }
         }
 
-        // Status Badge
-        if (contact.isTrusted) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Green.copy(alpha = 0.5f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Trusted",
-                        tint = Green,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Trusted",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Green
-                    )
+        // Status Badge / Action
+        when (contact.status) {
+            ContactStatus.TRUSTED -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Green.copy(alpha = 0.5f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Trusted",
+                            tint = Green,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Trusted",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Green
+                        )
+                    }
                 }
             }
-        } else {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(ExitPink.copy(alpha = 0.3f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AccessTime,
-                        contentDescription = "Pending",
-                        tint = ExitPink,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Pending",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ExitPink
-                    )
+
+            ContactStatus.PENDING_RECEIVED -> {
+                // Active Accept button for inbound friend requests
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Green)
+                        .clickable { onAcceptClick() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Accept",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Accept",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            ContactStatus.PENDING_SENT -> {
+                // Outbound sent request badge
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ExitPink.copy(alpha = 0.25f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = "Pending Sent",
+                            tint = ExitPink,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Pending",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ExitPink
+                        )
+                    }
                 }
             }
         }
