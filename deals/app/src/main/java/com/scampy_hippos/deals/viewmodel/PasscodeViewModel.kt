@@ -24,15 +24,14 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun checkInitialState() {
-        // Must use viewModelScope because passcodeManager methods are suspend functions
         viewModelScope.launch {
             val isSet = passcodeManager.isPasscodeSet()
             _uiState.update { it.copy(isPasscodeSet = isSet) }
 
-            // Safe lookup checks for active lockout restrictions
-            val checkLockout = passcodeManager.verifyPasscode("")
-            if (checkLockout is PasscodeManager.VerificationResult.LockedOut) {
-                startLockoutCountdown(checkLockout.remainingMs)
+            // FIXED: Using the safe standalone check to prevent accidental failed attempts on startup
+            val remainingMs = passcodeManager.getRemainingLockoutTime()
+            if (remainingMs > 0) {
+                startLockoutCountdown(remainingMs)
             }
         }
     }
@@ -59,6 +58,18 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
 
         _uiState.update {
             it.copy(currentInput = it.currentInput.dropLast(1), errorMessage = null)
+        }
+    }
+
+    /**
+     * FIXED: Explicit hook to satisfy "needs to be deleted if the account is logged out from."
+     * Call this when your app registers a user logout event.
+     */
+    fun clearAndResetOnLogout() {
+        viewModelScope.launch {
+            passcodeManager.clearPasscode()
+            lockoutTimer?.cancel()
+            _uiState.value = PasscodeUiState() // Fully drops state values back to defaults
         }
     }
 
@@ -128,3 +139,4 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         lockoutTimer?.cancel()
     }
 }
+
