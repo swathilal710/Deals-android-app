@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,7 +135,6 @@ fun DocumentUploadScreen(
 
     val prefs = remember { context.getSharedPreferences("document_folders_prefs", Context.MODE_PRIVATE) }
 
-    var selectedFilter by remember { mutableStateOf("") }
     var showFullGallerySection by remember { mutableStateOf(false) }
 
     var folderList: List<String> by remember {
@@ -236,7 +237,6 @@ fun DocumentUploadScreen(
 
             val permanentPath = saveUriToInternalStorage(context, it, safeName)
 
-            // Explicitly classify based on true MIME type rather than user-entered name extensions
             val isImage = mimeType.contains("image", ignoreCase = true)
             val docType = when {
                 isImage -> DocumentType.PHOTO
@@ -530,39 +530,27 @@ fun DocumentUploadScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                FilterChipItem(
+                                UploadActionButton(
                                     label = "Photo",
                                     icon = Icons.Outlined.Image,
-                                    isSelected = selectedFilter == "Photo",
-                                    onClick = {
-                                        selectedFilter = "Photo"
-                                        photoPickerLauncher.launch("image/*")
-                                    }
+                                    onClick = { photoPickerLauncher.launch("image/*") }
                                 )
 
                                 Spacer(modifier = Modifier.width(10.dp))
 
-                                FilterChipItem(
+                                UploadActionButton(
                                     label = "Document",
                                     icon = Icons.Outlined.Description,
-                                    isSelected = selectedFilter == "Document",
-                                    onClick = {
-                                        selectedFilter = "Document"
-                                        documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain", "audio/*", "video/*", "*/*"))
-                                    }
+                                    onClick = { documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain", "audio/*", "video/*", "*/*")) }
                                 )
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            FilterChipItem(
+                            UploadActionButton(
                                 label = "All files",
                                 icon = Icons.Outlined.CloudUpload,
-                                isSelected = selectedFilter == "All",
-                                onClick = {
-                                    selectedFilter = "All"
-                                    documentPickerLauncher.launch(arrayOf("*/*"))
-                                }
+                                onClick = { documentPickerLauncher.launch(arrayOf("*/*")) }
                             )
                         }
                     }
@@ -1424,18 +1412,24 @@ private fun FileCardItem(
 }
 
 @Composable
-private fun FilterChipItem(
+private fun UploadActionButton(
     label: String,
     icon: ImageVector,
-    isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
     Surface(
         modifier = Modifier
             .shadow(elevation = 3.dp, shape = RoundedCornerShape(12.dp))
-            .clickable { onClick() },
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) AccentPurple else ChipGreen
+        color = if (isPressed) AccentPurple else ChipGreen
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1445,14 +1439,14 @@ private fun FilterChipItem(
                 imageVector = icon,
                 contentDescription = label,
                 modifier = Modifier.size(18.dp),
-                tint = if (isSelected) Color.White else Navy
+                tint = if (isPressed) Color.White else Navy
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isSelected) Color.White else Navy
+                color = if (isPressed) Color.White else Navy
             )
         }
     }
