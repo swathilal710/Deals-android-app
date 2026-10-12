@@ -235,16 +235,20 @@ fun DocumentUploadScreen(
             val nameWithoutExt = safeName.substringBeforeLast('.')
 
             val permanentPath = saveUriToInternalStorage(context, it, safeName)
+
+            // Explicitly classify based on true MIME type rather than user-entered name extensions
+            val isImage = mimeType.contains("image", ignoreCase = true)
             val docType = when {
+                isImage -> DocumentType.PHOTO
                 mimeType.contains("pdf", ignoreCase = true) -> DocumentType.PDF
                 mimeType.contains("text", ignoreCase = true) -> DocumentType.TXT
                 mimeType.contains("audio", ignoreCase = true) -> DocumentType.AUDIO
-                mimeType.contains("video", ignoreCase = true) -> DocumentType.OTHER
                 else -> DocumentType.OTHER
             }
+            val cat = if (isImage) FileCategory.PHOTO else FileCategory.DOCUMENT
 
             pendingUri = if (permanentPath != null) File(permanentPath).toUri() else it
-            pendingCategory = FileCategory.DOCUMENT
+            pendingCategory = cat
             pendingDocType = docType
             pendingFileName = nameWithoutExt
             showRenameDialog = true
@@ -862,10 +866,10 @@ fun DocumentUploadScreen(
                                 } else {
                                     selectedCategories.any { cat ->
                                         when (cat) {
-                                            FileTypeCategory.PHOTOS -> file.category == FileCategory.PHOTO || file.documentType == DocumentType.PHOTO || file.name.endsWith(".jpg", ignoreCase = true) || file.name.endsWith(".png", ignoreCase = true) || file.name.endsWith(".jpeg", ignoreCase = true)
-                                            FileTypeCategory.DOCUMENTS -> file.documentType == DocumentType.PDF || file.documentType == DocumentType.TXT || file.name.endsWith(".pdf", ignoreCase = true) || file.name.endsWith(".txt", ignoreCase = true) || file.name.endsWith(".docx", ignoreCase = true)
-                                            FileTypeCategory.AUDIO -> file.documentType == DocumentType.AUDIO || file.name.endsWith(".mp3", ignoreCase = true) || file.name.endsWith(".m4a", ignoreCase = true) || file.name.endsWith(".wav", ignoreCase = true)
-                                            FileTypeCategory.VIDEO -> file.documentType == DocumentType.OTHER && (file.name.endsWith(".mp4", ignoreCase = true) || file.name.endsWith(".mov", ignoreCase = true) || file.name.endsWith(".avi", ignoreCase = true))
+                                            FileTypeCategory.PHOTOS -> file.category == FileCategory.PHOTO || file.documentType == DocumentType.PHOTO
+                                            FileTypeCategory.DOCUMENTS -> file.documentType == DocumentType.PDF || file.documentType == DocumentType.TXT
+                                            FileTypeCategory.AUDIO -> file.documentType == DocumentType.AUDIO
+                                            FileTypeCategory.VIDEO -> file.documentType == DocumentType.OTHER && !file.name.endsWith(".pdf", ignoreCase = true) && !file.name.endsWith(".txt", ignoreCase = true)
                                         }
                                     }
                                 }
