@@ -26,7 +26,14 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
     private fun checkInitialState() {
         viewModelScope.launch {
             val isSet = passcodeManager.isPasscodeSet()
-            _uiState.update { it.copy(isPasscodeSet = isSet) }
+            val skipped = passcodeManager.hasSkippedPasscode()
+            _uiState.update {
+                it.copy(
+                    isPasscodeSet = isSet,
+                    hasSkipped = skipped,
+                    showSkipPrompt = !isSet && skipped
+                )
+            }
 
             // FIXED: Using the safe standalone check to prevent accidental failed attempts on startup
             val remainingMs = passcodeManager.getRemainingLockoutTime()
@@ -34,6 +41,19 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 startLockoutCountdown(remainingMs)
             }
         }
+    }
+
+    fun skipPasscode() {
+        _uiState.update {
+            it.copy(
+                isSkipSuccess = true,
+                currentInput = ""
+            )
+        }
+    }
+
+    fun resetSkipState() {
+        _uiState.update { it.copy(isSkipSuccess = false) }
     }
 
     /**
@@ -68,6 +88,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
     fun clearAndResetOnLogout() {
         viewModelScope.launch {
             passcodeManager.clearPasscode()
+            passcodeManager.setSkippedPasscode(false)
             lockoutTimer?.cancel()
             _uiState.value = PasscodeUiState() // Fully drops state values back to defaults
         }
@@ -79,6 +100,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 // SCENARIO A: Setup / Creation Mode
                 val registered = passcodeManager.savePasscode(passcode)
                 if (registered) {
+                    passcodeManager.setSkippedPasscode(false)
                     _uiState.update {
                         it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true)
                     }
@@ -139,10 +161,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         lockoutTimer?.cancel()
     }
     fun onQuickExitTriggered() {
-        // 1. Clear the volatile, memory-based attempt counter inside the manager
         passcodeManager.clearFailedAttemptsMemory()
-
-        // 2. Clear out any text they typed and remove any leftover "Incorrect Passcode" errors
         _uiState.update {
             it.copy(
                 currentInput = "",
@@ -151,4 +170,3 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         }
     }
 }
-

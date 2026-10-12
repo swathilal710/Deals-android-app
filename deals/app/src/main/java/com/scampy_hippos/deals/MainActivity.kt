@@ -9,10 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
@@ -29,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -36,6 +41,7 @@ enum class AppNavScreen {
     COVER,
     LOGIN,
     CREATE_ACCOUNT,
+    PASSCODE,
     SECURE_APP,
     DOCUMENT_UPLOAD,
     ALERTS
@@ -85,7 +91,7 @@ class MainActivity : ComponentActivity() {
                     AppNavScreen.COVER -> {
                         HomeScreen(
                             onCartClick = {
-                                // Handle cart action or navigation
+                                currentScreen = AppNavScreen.PASSCODE
                             },
                             onProfileClick = {
                                 currentScreen = AppNavScreen.LOGIN
@@ -105,10 +111,10 @@ class MainActivity : ComponentActivity() {
                             onForgotPassword = {
                             },
                             onBypass = {
-                                currentScreen = AppNavScreen.SECURE_APP
+                                currentScreen = AppNavScreen.PASSCODE
                             },
                             onLoginSuccess = { _ ->
-                                currentScreen = AppNavScreen.SECURE_APP
+                                currentScreen = AppNavScreen.PASSCODE
                             }
                         )
                     }
@@ -117,6 +123,17 @@ class MainActivity : ComponentActivity() {
                         CreateAccountScreen(
                             onBack = {
                                 currentScreen = AppNavScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppNavScreen.PASSCODE -> {
+                        PasscodeLoginScreen(
+                            onSuccess = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onSkip = {
+                                currentScreen = AppNavScreen.COVER
                             }
                         )
                     }
@@ -152,10 +169,15 @@ class MainActivity : ComponentActivity() {
                             },
                             onAlertsClick = {
                                 currentScreen = AppNavScreen.ALERTS
-
                             },
                             onTutorialClick = {
                                 currentScreen = AppNavScreen.DEALS_TUTORIAL
+                            },
+                            onLogoutClick = {
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    PasscodeManager(applicationContext).clearPasscode()
+                                }
+                                currentScreen = AppNavScreen.LOGIN
                             }
                         )
                     }

@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -37,6 +38,7 @@ class PasscodeManager(
     companion object {
         private val KEY_HASHED_PASSCODE = stringPreferencesKey("hashed_passcode")
         private val KEY_LOCKOUT_TIMESTAMP = longPreferencesKey("lockout_timestamp")
+        private val KEY_HAS_SKIPPED = booleanPreferencesKey("has_skipped_passcode")
 
         private const val MAX_ATTEMPTS = 5
         private const val LOCKOUT_DURATION_MS = 30_000L // 30 seconds
@@ -115,6 +117,16 @@ class PasscodeManager(
     suspend fun clearPasscode() = withContext(cryptoDispatcher) {
         failedAttemptsMemory = 0
         appContext.dataStore.edit { it.clear() }
+    }
+
+    suspend fun hasSkippedPasscode(): Boolean = withContext(cryptoDispatcher) {
+        return@withContext appContext.dataStore.data.map { it[KEY_HAS_SKIPPED] ?: false }.first()
+    }
+
+    suspend fun setSkippedPasscode(skipped: Boolean) = withContext(cryptoDispatcher) {
+        appContext.dataStore.edit { preferences ->
+            preferences[KEY_HAS_SKIPPED] = skipped
+        }
     }
 
     private suspend fun getSecureString(key: Preferences.Key<String>): String? {

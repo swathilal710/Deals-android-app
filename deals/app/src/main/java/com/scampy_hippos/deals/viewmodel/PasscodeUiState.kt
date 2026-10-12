@@ -6,5 +6,8 @@ data class PasscodeUiState(
     val errorMessage: String? = null,
     val isLockedOut: Boolean = false,
     val lockoutRemainingSeconds: Long = 0L,
-    val isVerificationSuccess: Boolean = false
+    val isVerificationSuccess: Boolean = false,
+    val hasSkipped: Boolean = false,
+    val showSkipPrompt: Boolean = false,
+    val isSkipSuccess: Boolean = false
 )
