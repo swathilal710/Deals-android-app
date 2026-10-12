@@ -63,9 +63,10 @@ import com.scampy_hippos.deals.ui.coverapp.CoverTutorialHighlight
 import com.scampy_hippos.deals.ui.coverapp.CoverTutorialPreview
 import com.scampy_hippos.deals.ui.coverapp.DealsTutorialHighlight
 import com.scampy_hippos.deals.ui.coverapp.DealsTutorialPreview
+//import com.scampy_hippos.deals.ui.theme.ExitPink
 
 // ============================================================================
-// DATA MODELS
+// DATA TYPES
 // ============================================================================
 
 data class TutorialPageData(
@@ -77,7 +78,7 @@ data class TutorialPageData(
     val dealsHighlight: DealsTutorialHighlight? = null
 )
 
-// Default Cover Grocery Tutorial Pages
+//Cover Grocery Tutorial Pages
 val CoverTutorialPages = listOf(
     TutorialPageData(
         title = "All the Best Deals",
@@ -102,11 +103,11 @@ val CoverTutorialPages = listOf(
     )
 )
 
-// DEALS Secure Tutorial Pages
+//DEALS Secure Tutorial Pages
 val DealsTutorialPages = listOf(
     TutorialPageData(
         title = "Secure Documents",
-        description = "Safely upload, view, and store sensitive document files and photos protected inside your vault.",
+        description = "Safely upload, view, and store sensitive document files and photos directly into the app.",
         icon = Icons.Default.Description,
         categoryBadge = "Feature 1",
         dealsHighlight = DealsTutorialHighlight.DOCUMENTS
@@ -119,10 +120,18 @@ val DealsTutorialPages = listOf(
         dealsHighlight = DealsTutorialHighlight.CONTACTS
     ),
     TutorialPageData(
+        title = "Alerts/Notifications",
+        //might change description later
+        description = "Keep up with any alerts or notifications.",
+        icon = Icons.Default.People,
+        categoryBadge = "Feature 3",
+        dealsHighlight = DealsTutorialHighlight.ALERTS
+    ),
+    TutorialPageData(
         title = "Movable Quick Exit",
         description = "Tap or drag the floating quick-exit button anytime to immediately return to the cover app.",
         icon = Icons.AutoMirrored.Filled.ExitToApp,
-        categoryBadge = "Feature 3",
+        categoryBadge = "Feature 4",
         dealsHighlight = DealsTutorialHighlight.QUICK_EXIT
     )
 )
@@ -135,7 +144,7 @@ val DealsTutorialPages = listOf(
 @Composable
 fun TutorialScreen(
     pages: List<TutorialPageData> = CoverTutorialPages,
-    showAuthButtons: Boolean = true,
+    showAuthButtons: Boolean = true,    //Cover: true, DEALS: false
     onLoginClick: () -> Unit = {},
     onGetStartedClick: () -> Unit = {},
     onCloseClick: (() -> Unit)? = null
@@ -144,33 +153,56 @@ fun TutorialScreen(
     val totalPages = pages.size
     val isLastPage = currentPage == totalPages - 1
 
-    // Theme palette adaptive per tutorial type:
-    // Cover Grocery Tutorial: Fresh Light Sage / Pale Mint theme
-    // DEALS Secure Tutorial: Calming Soft Slate Blue theme
-    val backgroundColor = if (showAuthButtons) PaleMint else SoftBlue
-    val contentTextColor = if (showAuthButtons) Navy else White
-    val descriptionTextColor = if (showAuthButtons) Navy.copy(alpha = 0.85f) else White.copy(alpha = 0.85f)
-    val closeButtonBg = if (showAuthButtons) Navy.copy(alpha = 0.12f) else White.copy(alpha = 0.2f)
-    val closeButtonIconTint = if (showAuthButtons) Navy else White
+    //Theme Palette for Tutorial Screens
+    //Cover Grocery Tutorial: Pale Mint theme
+    //DEALS Secure Tutorial: Soft Blue
+    val backgroundColor =
+        if (showAuthButtons) PaleMint
+        else SoftBlue
+    val contentTextColor =
+        if (showAuthButtons) Navy
+        else White
+    val descriptionTextColor =
+        if (showAuthButtons) Navy.copy(alpha = 0.85f)
+        else White.copy(alpha = 0.85f)
+    val closeButtonBg =
+        if (showAuthButtons) Navy.copy(alpha = 0.25f)
+        //if (showAuthButtons) ExitPink.copy(alpha = 0.20f)
+        else White.copy(alpha = 0.2f)
+    val closeButtonIconTint =
+        if (showAuthButtons) Navy
+        else White
 
-    val secondaryBtnTextColor = if (showAuthButtons) Navy.copy(alpha = 0.85f) else White.copy(alpha = 0.85f)
-    val primaryBtnContainer = if (showAuthButtons) Navy else PaleMint
-    val primaryBtnContent = if (showAuthButtons) White else Navy
+    val secondaryBtnTextColor =
+        if (showAuthButtons) Navy.copy(alpha = 0.85f)
+        else White.copy(alpha = 0.85f)
+    val primaryBtnContainer =
+        if (showAuthButtons) Navy
+        else PaleMint
+    val primaryBtnContent =
+        if (showAuthButtons) White
+        else Navy
 
-    val dotSelectedColor = if (showAuthButtons) Navy else PaleMint
-    val dotUnselectedColor = if (showAuthButtons) Navy.copy(alpha = 0.25f) else White.copy(alpha = 0.35f)
+    val dotSelectedColor =
+        if (showAuthButtons) Navy
+        else PaleMint
+    val dotUnselectedColor =
+        if (showAuthButtons) Navy.copy(alpha = 0.25f)
+        else White.copy(alpha = 0.35f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(backgroundColor)
-            .padding(horizontal = 24.dp, vertical = 36.dp)
+            .padding(horizontal = 24.dp, vertical = 50.dp)
     ) {
         //Top-left Back Arrow Button
         IconButton(
             onClick = {
+                //Handle back button click: if not on first page, decrement currentPage
                 if (currentPage > 0) {
                     currentPage--
+                    //else close tutorial
                 } else {
                     onCloseClick?.invoke()
                 }
@@ -206,25 +238,30 @@ fun TutorialScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 28.dp, bottom = 12.dp),
+                .padding(top = 28.dp, bottom = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+            //page animation
             AnimatedContent(
                 targetState = currentPage,
                 transitionSpec = {
+                    //animation: slide in from right for new page, slide out to left
                     if (targetState > initialState) {
                         (slideInHorizontally { width -> width } + fadeIn()) togetherWith
                                 (slideOutHorizontally { width -> -width } + fadeOut())
+                        //else: slide in from left for new page, slide out to right
                     } else {
                         (slideInHorizontally { width -> -width } + fadeIn()) togetherWith
                                 (slideOutHorizontally { width -> width } + fadeOut())
                     }
                 },
+
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 label = "TutorialPageTransition"
+                //page indicator: 0-based index of current page
             ) { pageIndex ->
                 val page = pages[pageIndex]
                 TutorialPageItem(
@@ -254,6 +291,7 @@ fun TutorialScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    //if not on last page, show skip and next buttons
                     if (!isLastPage) {
                         TextButton(
                             onClick = { currentPage = totalPages - 1 }
@@ -261,7 +299,7 @@ fun TutorialScreen(
                             Text(
                                 text = "Skip",
                                 color = secondaryBtnTextColor,
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -272,7 +310,7 @@ fun TutorialScreen(
                                     currentPage++
                                 }
                             },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryBtnContainer,
                                 contentColor = primaryBtnContent
@@ -280,10 +318,11 @@ fun TutorialScreen(
                         ) {
                             Text(
                                 text = "Next",
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                        //else: show login and get started(create account) buttons
                     } else if (showAuthButtons) {
                         TextButton(
                             onClick = onLoginClick
@@ -296,6 +335,7 @@ fun TutorialScreen(
                             )
                         }
 
+                        //Create Account Button
                         Button(
                             onClick = onGetStartedClick,
                             shape = RoundedCornerShape(18.dp),
@@ -307,10 +347,12 @@ fun TutorialScreen(
                         ) {
                             Text(
                                 text = "Get started",
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                        //if on last page, show back and get started buttons
+                        //no skip for last page
                     } else {
                         TextButton(
                             onClick = {
@@ -320,17 +362,19 @@ fun TutorialScreen(
                             Text(
                                 text = "Back",
                                 color = secondaryBtnTextColor,
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
+
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         Button(
                             onClick = {
                                 onGetStartedClick()
                                 onCloseClick?.invoke()
                             },
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(20.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryBtnContainer,
                                 contentColor = primaryBtnContent
@@ -339,7 +383,7 @@ fun TutorialScreen(
                         ) {
                             Text(
                                 text = "Got it",
-                                fontSize = 16.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -363,25 +407,28 @@ private fun TutorialPageItem(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            //horizontal column padding for icon
             .padding(horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        //Icon, Title, Description
         if (page.coverHighlight != null) {
             CoverTutorialPreview(
                 highlight = page.coverHighlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(400.dp)
+                    .height(350.dp)
             )
         } else if (page.dealsHighlight != null) {
             DealsTutorialPreview(
                 highlight = page.dealsHighlight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(500.dp)
+                    .height(450.dp)
             )
         } else {
+            //
             Box(
                 modifier = Modifier
                     .size(200.dp)
@@ -421,7 +468,7 @@ private fun TutorialPageItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(30.dp))
 
         // Title
         Text(
@@ -432,7 +479,7 @@ private fun TutorialPageItem(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        //Spacer(modifier = Modifier.height(10.dp))
 
         // Description
         Text(
@@ -447,6 +494,7 @@ private fun TutorialPageItem(
 }
 
 @Composable
+//Description: Page Indicator Dots
 private fun PageIndicatorDots(
     totalPages: Int,
     currentPage: Int,
@@ -457,7 +505,9 @@ private fun PageIndicatorDots(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        for (i in 0 until totalPages) {
+        //for each page, draw a dot
+        //if current page, draw selected dot, else unselected
+        for (i in 0 until totalPages) { //if (i < totalPages): draw all dots
             val isSelected = i == currentPage
             Box(
                 modifier = Modifier

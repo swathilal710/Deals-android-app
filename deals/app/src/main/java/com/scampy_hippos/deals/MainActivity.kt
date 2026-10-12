@@ -16,11 +16,21 @@ import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
-import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.notes.NotesScreen
 import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -33,6 +43,7 @@ enum class AppNavScreen {
     NOTES,
     RESOURCES,
     TRUSTED_CONTACTS
+    ALERTS
 }
 
 class MainActivity : ComponentActivity() {
@@ -97,12 +108,11 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.CREATE_ACCOUNT
                             },
                             onForgotPassword = {
-                                currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
                             onBypass = {
                                 currentScreen = AppNavScreen.SECURE_APP
                             },
-                            onLoginSuccess = {
+                            onLoginSuccess = { _ ->
                                 currentScreen = AppNavScreen.SECURE_APP
                             }
                         )
@@ -141,18 +151,13 @@ class MainActivity : ComponentActivity() {
                             onMessagesClick = {
                             },
                             onTrustedContactsClick = {
-                                currentScreen = AppNavScreen.TRUSTED_CONTACTS
                             },
                             onResourcesClick = {
-                                currentScreen = AppNavScreen.RESOURCES
                             },
                             onSafetyPlanClick = {
                             },
-                            onTutorialClick = {
-                                currentScreen = AppNavScreen.DEALS_TUTORIAL
-                            }
-                        )
-                    }
+                            onAlertsClick = {
+                                currentScreen = AppNavScreen.ALERTS
 
                     AppNavScreen.NOTES -> {
                         NotesScreen(
@@ -183,8 +188,37 @@ class MainActivity : ComponentActivity() {
                             },
                             onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
+                            },
+                            onTutorialClick = {
+                                currentScreen = AppNavScreen.DEALS_TUTORIAL
                             }
                         )
+                    }
+
+                    AppNavScreen.ALERTS -> {
+                        Surface(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = "Alerts Screen",
+                                        style = MaterialTheme.typography.headlineMedium
+                                    )
+                                    Button(
+                                        onClick = { currentScreen = AppNavScreen.SECURE_APP }
+                                    ) {
+                                        Text("Back to Security")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
