@@ -18,6 +18,8 @@ import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
+import com.scampy_hippos.deals.ui.notes.NotesScreen
+import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,9 @@ enum class AppNavScreen {
     CREATE_ACCOUNT,
     SECURE_APP,
     DOCUMENT_UPLOAD,
+    NOTES,
+    RESOURCES,
+    TRUSTED_CONTACTS
     ALERTS
 }
 
@@ -141,6 +146,7 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
                             onNotesClick = {
+                                currentScreen = AppNavScreen.NOTES
                             },
                             onMessagesClick = {
                             },
@@ -153,6 +159,35 @@ class MainActivity : ComponentActivity() {
                             onAlertsClick = {
                                 currentScreen = AppNavScreen.ALERTS
 
+                    AppNavScreen.NOTES -> {
+                        NotesScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onCoverBack = {
+                                currentScreen = AppNavScreen.COVER
+                            }
+                        )
+                    }
+
+                    AppNavScreen.RESOURCES -> {
+                        CanadaResourcesScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
+                        )
+                    }
+
+                    AppNavScreen.TRUSTED_CONTACTS -> {
+                        TrustedContactsScreen(
+                            onBack = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onHomeClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            },
+                            onExitToCover = {
+                                currentScreen = AppNavScreen.COVER
                             },
                             onTutorialClick = {
                                 currentScreen = AppNavScreen.DEALS_TUTORIAL
