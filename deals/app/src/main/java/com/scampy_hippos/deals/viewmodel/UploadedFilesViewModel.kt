@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.repository.UploadedFileRepository
@@ -17,7 +18,9 @@ import kotlinx.coroutines.launch
 enum class FileFilter {
     ALL,
     PHOTOS,
-    DOCUMENTS
+    VIDEOS,
+    DOCUMENTS,
+    NOTES
 }
 
 class UploadedFilesViewModel @JvmOverloads constructor(
@@ -35,7 +38,9 @@ class UploadedFilesViewModel @JvmOverloads constructor(
         when (filter) {
             FileFilter.ALL -> files
             FileFilter.PHOTOS -> files.filter { it.category == FileCategory.PHOTO }
-            FileFilter.DOCUMENTS -> files.filter { it.category == FileCategory.DOCUMENT }
+            FileFilter.VIDEOS -> files.filter { it.category == FileCategory.VIDEO || it.documentType == DocumentType.VIDEO }
+            FileFilter.DOCUMENTS -> files.filter { it.category == FileCategory.DOCUMENT && it.documentType != DocumentType.VIDEO }
+            FileFilter.NOTES -> files.filter { it.category == FileCategory.NOTE }
         }
     }.stateIn(
         scope = viewModelScope,
@@ -51,12 +56,26 @@ class UploadedFilesViewModel @JvmOverloads constructor(
         files.count { it.category == FileCategory.PHOTO }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val videoCount: StateFlow<Int> = repository.allUploadedFiles.combine(MutableStateFlow(Unit)) { files, _ ->
+        files.count { it.category == FileCategory.VIDEO || it.documentType == DocumentType.VIDEO }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     val documentCount: StateFlow<Int> = repository.allUploadedFiles.combine(MutableStateFlow(Unit)) { files, _ ->
-        files.count { it.category == FileCategory.DOCUMENT }
+        files.count { it.category == FileCategory.DOCUMENT && it.documentType != DocumentType.VIDEO }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val noteCount: StateFlow<Int> = repository.allUploadedFiles.combine(MutableStateFlow(Unit)) { files, _ ->
+        files.count { it.category == FileCategory.NOTE }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun setFilter(filter: FileFilter) {
         _selectedFilter.value = filter
+    }
+
+    fun updateComment(id: String, comment: String) {
+        viewModelScope.launch {
+            repository.updateComment(id, comment.ifBlank { null })
+        }
     }
 
     fun deleteFile(id: String) {

@@ -24,6 +24,10 @@ class UploadedFileRepository(context: Context? = null) {
         uploadedFileDao?.insertFile(file)
     }
 
+    suspend fun updateComment(id: String, comment: String?) {
+        uploadedFileDao?.updateComment(id, comment)
+    }
+
     suspend fun deleteFile(id: String) {
         uploadedFileDao?.deleteFile(id)
     }

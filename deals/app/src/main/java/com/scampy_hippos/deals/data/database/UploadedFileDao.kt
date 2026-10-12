@@ -16,6 +16,9 @@ interface UploadedFileDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFile(file: UploadedFile)
 
+    @Query("UPDATE uploaded_files SET userComment = :comment WHERE id = :id")
+    suspend fun updateComment(id: String, comment: String?)
+
     @Query("DELETE FROM uploaded_files WHERE id = :id")
     suspend fun deleteFile(id: String)
 

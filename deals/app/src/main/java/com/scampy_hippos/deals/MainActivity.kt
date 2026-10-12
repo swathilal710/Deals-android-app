@@ -91,11 +91,12 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppNavScreen.CREATE_ACCOUNT
                             },
                             onForgotPassword = {
+                                currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
                             onBypass = {
                                 currentScreen = AppNavScreen.SECURE_APP
                             },
-                            onLoginSuccess = { role ->
+                            onLoginSuccess = {
                                 currentScreen = AppNavScreen.SECURE_APP
                             }
                         )

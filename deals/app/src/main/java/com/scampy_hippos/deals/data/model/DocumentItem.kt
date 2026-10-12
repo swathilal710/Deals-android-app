@@ -8,6 +8,7 @@ enum class DocumentType {
     TXT,
     AUDIO,
     PHOTO,
+    VIDEO,
     OTHER;
 
     companion object {
@@ -16,6 +17,7 @@ enum class DocumentType {
             val ext = name.substringAfterLast('.', "").lowercase()
 
             return when {
+                mime.contains("video") || ext in listOf("mp4", "mkv", "mov", "avi", "3gp", "webm") -> VIDEO
                 mime.contains("pdf") || ext == "pdf" -> PDF
                 mime.contains("text") || mime.contains("plain") || ext == "txt" -> TXT
                 mime.contains("audio") || mime.contains("mpeg") || mime.contains("mp3") || ext == "mp3" -> AUDIO
@@ -36,5 +38,6 @@ data class DocumentItem(
     val uploadUrl: String? = null,
     val progress: Float = 0f,
     val status: UploadStatus = UploadStatus.IDLE,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val timestamp: Long = System.currentTimeMillis()
 )

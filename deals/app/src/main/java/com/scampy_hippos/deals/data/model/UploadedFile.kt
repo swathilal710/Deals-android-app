@@ -6,7 +6,9 @@ import java.util.UUID
 
 enum class FileCategory {
     PHOTO,
-    DOCUMENT
+    DOCUMENT,
+    NOTE,
+    VIDEO
 }
 
 @Entity(tableName = "uploaded_files")
@@ -15,6 +17,8 @@ data class UploadedFile(
     val name: String,
     val downloadUrl: String,
     val localUriString: String? = null,
+    val noteContent: String? = null,
+    val userComment: String? = null,
     val category: FileCategory,
     val documentType: DocumentType = DocumentType.OTHER,
     val formattedSize: String = "",

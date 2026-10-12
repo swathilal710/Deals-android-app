@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.components
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,33 +25,54 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.scampy_hippos.deals.data.model.DocumentType
+import com.scampy_hippos.deals.data.model.FileCategory
+import com.scampy_hippos.deals.data.model.UploadedFile
+import com.scampy_hippos.deals.data.repository.UploadedFileRepository
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.DocumentUploadViewModel
 import com.scampy_hippos.deals.viewmodel.PhotoUploadViewModel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,8 +80,12 @@ fun UnifiedUploadSection(
     modifier: Modifier = Modifier,
     photoViewModel: PhotoUploadViewModel = viewModel(),
     docViewModel: DocumentUploadViewModel = viewModel(),
-    title: String = "Upload Photos & Documents"
+    title: String = "Upload Media, Documents & Notes"
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val fileRepo = remember { UploadedFileRepository(context) }
+
     val photos by photoViewModel.photos.collectAsState()
     val photoUiState by photoViewModel.uiState.collectAsState()
 
@@ -68,12 +95,26 @@ fun UnifiedUploadSection(
     val isUploading = photoUiState.isUploading || docUiState.isUploading
     val hasSelectedItems = photos.isNotEmpty() || documents.isNotEmpty()
 
+    // Note Composition State
+    var showNoteComposer by remember { mutableStateOf(false) }
+    var noteTitle by remember { mutableStateOf("") }
+    var noteBody by remember { mutableStateOf("") }
+
     // Photo Picker
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) {
             photoViewModel.addPhotoUris(uris)
+        }
+    }
+
+    // Video Picker (Camera Roll / Gallery Videos)
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            docViewModel.addDocumentUris(uris)
         }
     }
 
@@ -126,7 +167,7 @@ fun UnifiedUploadSection(
                             )
                         )
                         Text(
-                            text = "Photos, PDFs, Text files, MP3s, etc.",
+                            text = "Photos, Videos, PDFs, MP3s & Notes",
                             style = MaterialTheme.typography.bodySmall,
                             color = Navy.copy(alpha = 0.7f)
                         )
@@ -144,79 +185,171 @@ fun UnifiedUploadSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Add Buttons Row (Photo & Document Pickers)
-            Row(
+            // Add Action Buttons Row (Photos, Videos, Docs, Note)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Add Photos Tile Button
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(White.copy(alpha = 0.65f))
-                        .border(1.dp, Navy.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                        .clickable {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.PhotoLibrary,
-                            contentDescription = "Add Photos",
-                            tint = Navy,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "+ Photos",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Navy,
-                            fontWeight = FontWeight.Bold
+                // Add Photos Button
+                AddActionTile(
+                    icon = Icons.Default.PhotoLibrary,
+                    label = "+ Photos",
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     }
-                }
+                )
 
-                // Add Documents Tile Button
-                Box(
+                // Add Videos Button (Camera Roll Videos)
+                AddActionTile(
+                    icon = Icons.Default.VideoLibrary,
+                    label = "+ Video",
+                    onClick = {
+                        videoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                        )
+                    }
+                )
+
+                // Add Documents Button
+                AddActionTile(
+                    icon = Icons.Default.FolderOpen,
+                    label = "+ Docs",
+                    onClick = {
+                        documentPickerLauncher.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "video/*",
+                                "text/plain",
+                                "audio/*",
+                                "application/msword",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "*/*"
+                            )
+                        )
+                    }
+                )
+
+                // Write Note Button
+                AddActionTile(
+                    icon = Icons.Default.EditNote,
+                    label = "+ Note",
+                    onClick = {
+                        showNoteComposer = !showNoteComposer
+                    }
+                )
+            }
+
+            // In-App Direct Note Composition Box
+            AnimatedVisibility(visible = showNoteComposer) {
+                Surface(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(White.copy(alpha = 0.65f))
-                        .border(1.dp, Navy.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                        .clickable {
-                            documentPickerLauncher.launch(
-                                arrayOf(
-                                    "application/pdf",
-                                    "text/plain",
-                                    "audio/*",
-                                    "application/msword",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                    "*/*"
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = White.copy(alpha = 0.75f),
+                    border = BorderStroke(1.dp, Navy.copy(alpha = 0.3f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.NoteAdd,
+                                contentDescription = "Write Note",
+                                tint = Navy,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Write Custom Note",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Navy
                                 )
                             )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = "Add Documents",
-                            tint = Navy,
-                            modifier = Modifier.size(20.dp)
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = noteTitle,
+                            onValueChange = { noteTitle = it },
+                            label = { Text("Note Title (e.g., Shopping Details)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Navy,
+                                unfocusedBorderColor = Navy.copy(alpha = 0.4f)
+                            )
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "+ Documents",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Navy,
-                            fontWeight = FontWeight.Bold
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = noteBody,
+                            onValueChange = { noteBody = it },
+                            label = { Text("Write note content here...") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(120.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Navy,
+                                unfocusedBorderColor = Navy.copy(alpha = 0.4f)
+                            )
                         )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Button(
+                                onClick = {
+                                    if (noteBody.isBlank()) {
+                                        Toast.makeText(context, "Please enter note text", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+
+                                    val now = System.currentTimeMillis()
+                                    val timeString = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(now))
+                                    val displayTitle = if (noteTitle.isNotBlank()) noteTitle.trim() else "Note • $timeString"
+
+                                    // Store natively as FileCategory.NOTE with noteContent (not converted to txt file!)
+                                    val uploadedNote = UploadedFile(
+                                        name = displayTitle,
+                                        downloadUrl = "https://example.com/notes/${UUID.randomUUID()}",
+                                        localUriString = null,
+                                        noteContent = noteBody.trim(),
+                                        category = FileCategory.NOTE,
+                                        documentType = DocumentType.TXT,
+                                        formattedSize = "${noteBody.trim().length} chars",
+                                        timestamp = now
+                                    )
+
+                                    scope.launch {
+                                        fileRepo.saveUploadedFile(uploadedNote)
+                                    }
+
+                                    Toast.makeText(context, "Written note saved successfully!", Toast.LENGTH_SHORT).show()
+                                    noteTitle = ""
+                                    noteBody = ""
+                                    showNoteComposer = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Save,
+                                    contentDescription = "Save Note",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Save Note")
+                            }
+                        }
                     }
                 }
             }
@@ -247,10 +380,10 @@ fun UnifiedUploadSection(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Selected Documents List
+            // Selected Documents & Videos List
             if (documents.isNotEmpty()) {
                 Text(
-                    text = "Selected Documents:",
+                    text = "Selected Videos & Documents:",
                     style = MaterialTheme.typography.labelMedium,
                     color = Navy,
                     fontWeight = FontWeight.Bold
@@ -342,6 +475,44 @@ fun UnifiedUploadSection(
                     Text(if (isUploading) "Uploading..." else "Upload All Files")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AddActionTile(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(46.dp)
+            .padding(horizontal = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(White.copy(alpha = 0.65f))
+            .border(1.dp, Navy.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Navy,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Navy,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
