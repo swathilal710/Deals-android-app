@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -43,6 +44,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,7 +99,8 @@ fun DealsSecurityScreen(
     onSafetyPlanClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
-    onTutorialClick: () -> Unit = {}
+    onTutorialClick: () -> Unit = {},
+    onLogoutClick: () -> Unit = {}
 ) {
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
@@ -191,17 +194,40 @@ fun DealsSecurityScreen(
                     )
                 }
 
-                //Profile button
-                Box(
-                    modifier = Modifier.size(42.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Profile",
-                        tint = Navy,
-                        modifier = Modifier.size(35.dp)
-                    )
+                // Profile / Logout Menu Button in top right
+                var isProfileMenuExpanded by remember { mutableStateOf(false) }
+
+                Box {
+                    IconButton(
+                        onClick = { isProfileMenuExpanded = true },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Profile",
+                            tint = Navy,
+                            modifier = Modifier.size(35.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = isProfileMenuExpanded,
+                        onDismissRequest = { isProfileMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Log Out") },
+                            onClick = {
+                                isProfileMenuExpanded = false
+                                onLogoutClick()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = "Log Out"
+                                )
+                            }
+                        )
+                    }
                 }
             }
 

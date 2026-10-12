@@ -136,10 +136,10 @@ class MainActivity : ComponentActivity() {
                             onExitToCover = {
                                 currentScreen = AppNavScreen.COVER
                             },
-                            //onLogoutClick = {
-                            //    loginViewModel.logout()
-                            //    currentScreen = AppNavScreen.COVER
-                            //},
+                            onLogoutClick = {
+                                loginViewModel.logout()
+                                currentScreen = AppNavScreen.COVER
+                            },
                             onDocumentsClick = {
                                 currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                             },
