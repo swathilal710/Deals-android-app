@@ -29,9 +29,14 @@ import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.scampy_hippos.deals.viewmodel.PasscodeViewModel
+import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
+import com.scampy_hippos.deals.ui.notes.NotesScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -43,13 +48,20 @@ enum class AppNavScreen {
     SECURE_APP,
     DOCUMENT_UPLOAD,
     ALERTS,
-    TRUSTED_CONTACTS
+    TRUSTED_CONTACTS,
+    RESOURCES,
+    NOTES
 }
 
 @Composable
 fun DealsApp() {
     val authRepository = remember { AuthRepository() }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    // Shared ViewModel instance to clear UI cache alongside database values
+    val passcodeViewModel: PasscodeViewModel = viewModel()
+
     var currentScreen by remember {
         mutableStateOf(AppNavScreen.COVER_TUTORIAL)
     }
@@ -124,6 +136,7 @@ fun DealsApp() {
 
         AppNavScreen.PASSCODE -> {
             PasscodeLoginScreen(
+                passcodeViewModel = passcodeViewModel,
                 onSuccess = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
@@ -153,6 +166,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                 },
                 onNotesClick = {
+                    currentScreen = AppNavScreen.NOTES
                 },
                 onMessagesClick = {
                 },
@@ -160,6 +174,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.TRUSTED_CONTACTS
                 },
                 onResourcesClick = {
+                    currentScreen = AppNavScreen.RESOURCES
                 },
                 onSafetyPlanClick = {
                 },
@@ -170,10 +185,12 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.DEALS_TUTORIAL
                 },
                 onLogoutClick = {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    // Synchronously schedules disk wipe and UI model state reset before navigation
+                    scope.launch {
                         PasscodeManager(context).clearPasscode()
+                        passcodeViewModel.clearAndResetOnLogout()
+                        currentScreen = AppNavScreen.LOGIN
                     }
-                    currentScreen = AppNavScreen.LOGIN
                 }
             )
         }
@@ -214,5 +231,24 @@ fun DealsApp() {
                 }
             )
         }
+
+        AppNavScreen.NOTES -> {
+            NotesScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                }
+            )
+        }
+
+        AppNavScreen.RESOURCES -> {
+            CanadaResourcesScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                }
+            )
+        }
     }
 }
+
+
+
