@@ -38,22 +38,31 @@ class LoginViewModel(
                 val userId = FirebaseAuth.getInstance().currentUser?.uid
                 if (userId != null) {
                     authRepository.getUserRole(userId) { role, roleError ->
-                        _uiState.value = LoginUiState(
-                            isLoggedIn = true,
-                            userRole = role,
-                            error = roleError
+                        // FIX: Use postValue for background thread callbacks
+                        _uiState.postValue(
+                            LoginUiState(
+                                isLoggedIn = true,
+                                userRole = role,
+                                error = roleError
+                            )
                         )
                     }
                 } else {
-                    _uiState.value = LoginUiState(
-                        isLoggedIn = true,
-                        userRole = UserRole.USER
+                    // FIX: Use postValue here as well
+                    _uiState.postValue(
+                        LoginUiState(
+                            isLoggedIn = true,
+                            userRole = UserRole.USER
+                        )
                     )
                 }
             } else {
-                _uiState.value = LoginUiState(
-                    isLoading = false,
-                    error = errorMessage ?: "Login failed. Please try again."
+                // FIX: Use postValue to push the actual error message safely to the UI
+                _uiState.postValue(
+                    LoginUiState(
+                        isLoading = false,
+                        error = errorMessage ?: "Login failed. Please try again."
+                    )
                 )
             }
         }
@@ -61,5 +70,17 @@ class LoginViewModel(
 
     fun resetState() {
         _uiState.value = LoginUiState()
+    }
+    fun logout() {
+        // 1. Tell Firebase to destroy the session token
+        authRepository.logoutUser()
+
+        // 2. Clear out the UI state completely and reset isLoggedIn to FALSE
+        _uiState.value = LoginUiState(
+            isLoggedIn = false,
+            userRole = null,
+            error = null,
+            isLoading = false
+        )
     }
 }

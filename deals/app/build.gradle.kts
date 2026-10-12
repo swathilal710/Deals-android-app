@@ -87,4 +87,12 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-}
+    
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
+    //Glide for products
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    //For splash screen
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    }
+

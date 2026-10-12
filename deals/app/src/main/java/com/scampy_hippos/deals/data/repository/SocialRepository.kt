@@ -1,0 +1,265 @@
+package com.scampy_hippos.deals.data.repository
+
+import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ContactStatus
+
+class SocialRepository {
+    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
+
+    fun findUserByUsername(username: String, onResult: (Boolean, Map<String, Any>?, String?) -> Unit) {
+        val normalizedInput = username.trim().lowercase()
+
+        // Look up the unique username record first
+        firestore.collection("usernames").document(normalizedInput).get()
+            .addOnSuccessListener { usernameDoc ->
+                if (usernameDoc.exists()) {
+                    val targetUid = usernameDoc.getString("uid")
+
+                    if (targetUid != null) {
+                        // Extract the full user profile details using the fetched UID link
+                        firestore.collection("users").document(targetUid).get()
+                            .addOnSuccessListener { userDoc ->
+                                if (userDoc.exists() && userDoc.data != null) {
+                                    onResult(true, userDoc.data, null)
+                                } else {
+                                    onResult(false, null, "User profile record was empty.")
+                                }
+                            }
+                            .addOnFailureListener { e ->
+                                onResult(false, null, "Profile retrieval failed: ${e.localizedMessage}")
+                            }
+                    } else {
+                        onResult(false, null, "Target record is corrupted or missing a UID index link.")
+                    }
+                } else {
+                    onResult(false, null, "No user discovered with the name '$username'.")
+                }
+            }
+            .addOnFailureListener { e ->
+                onResult(false, null, "Database search failed: ${e.localizedMessage}")
+            }
+    }
+
+    fun sendFriendRequest(senderId: String, receiverId: String, onResult: (Boolean, String?) -> Unit) {
+        val batch = firestore.batch()
+
+        // 1. Update sender's outbound request list
+        val senderRef = firestore.collection("users").document(senderId)
+            .collection("friend_requests").document(receiverId)
+        batch.set(senderRef, mapOf("status" to "sent"))
+
+        // 2. Update receiver's inbound request list
+        val receiverRef = firestore.collection("users").document(receiverId)
+            .collection("friend_requests").document(senderId)
+        batch.set(receiverRef, mapOf("status" to "received"))
+
+        // Commit both writes together
+        batch.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
+    fun acceptFriendRequest(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or contact ID.")
+            return
+        }
+
+        val batch = firestore.batch()
+
+        // 1. Local references (User B accepting the request)
+        val myRequestRef = firestore.collection("users").document(currentUserId)
+            .collection("friend_requests").document(friendId)
+        val myFriendRef = firestore.collection("users").document(currentUserId)
+            .collection("friends").document(friendId)
+
+        // 2. Remote reference (User A who originally sent the request)
+        val theirRequestRef = firestore.collection("users").document(friendId)
+            .collection("friend_requests").document(currentUserId)
+
+        // Remove B's inbound request and create B's active friend entry
+        batch.delete(myRequestRef)
+        batch.set(myFriendRef, mapOf("status" to "active"))
+
+        // Update A's request status to "accepted" so A's app learns B accepted in real time
+        batch.set(theirRequestRef, mapOf("status" to "accepted"))
+
+        batch.commit()
+            .addOnSuccessListener {
+                Log.d("SocialRepository", "Friend request accepted and signaling status written for sender.")
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                Log.e("SocialRepository", "Batch accept write failed: ${e.message}. Performing local update fallback...")
+                val fallbackBatch = firestore.batch()
+                fallbackBatch.delete(myRequestRef)
+                fallbackBatch.set(myFriendRef, mapOf("status" to "active"))
+
+                fallbackBatch.commit()
+                    .addOnSuccessListener {
+                        Log.d("SocialRepository", "Fallback accept succeeded locally.")
+                        onResult(true, null)
+                    }
+                    .addOnFailureListener { fallbackErr ->
+                        Log.e("SocialRepository", "Fallback accept failed: ${fallbackErr.message}")
+                        onResult(false, fallbackErr.localizedMessage)
+                    }
+            }
+    }
+
+    fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
+        firestore.collection("users").document(currentUserId)
+            .collection("friend_requests")
+            .whereEqualTo("status", "received")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+
+                // Extract the Document IDs (which correspond to the sender UIDs)
+                val senderIds = snapshot.documents.map { it.id }
+                onUpdate(senderIds)
+            }
+    }
+
+    fun listenToContacts(currentUserId: String, onUpdate: (List<ContactItem>) -> Unit) {
+        if (currentUserId.isBlank()) {
+            onUpdate(emptyList())
+            return
+        }
+
+        val friendsRef = firestore.collection("users").document(currentUserId).collection("friends")
+        val requestsRef = firestore.collection("users").document(currentUserId).collection("friend_requests")
+
+        var friendsList = listOf<ContactItem>()
+        var requestsList = listOf<ContactItem>()
+
+        fun publishCombined() {
+            onUpdate((friendsList + requestsList).distinctBy { it.id })
+        }
+
+        friendsRef.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) return@addSnapshotListener
+            val friendIds = snapshot.documents.map { it.id }
+            if (friendIds.isEmpty()) {
+                friendsList = emptyList()
+                publishCombined()
+                return@addSnapshotListener
+            }
+
+            var count = 0
+            val items = mutableListOf<ContactItem>()
+            for (friendId in friendIds) {
+                firestore.collection("users").document(friendId).get().addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        val username = doc.getString("username") ?: friendId
+                        val name = doc.getString("name") ?: ""
+                        val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+                        items.add(
+                            ContactItem(
+                                id = friendId,
+                                username = username,
+                                name = name,
+                                initials = initials,
+                                status = ContactStatus.TRUSTED
+                            )
+                        )
+                    }
+                    count++
+                    if (count == friendIds.size) {
+                        friendsList = items
+                        publishCombined()
+                    }
+                }.addOnFailureListener {
+                    count++
+                    if (count == friendIds.size) {
+                        friendsList = items
+                        publishCombined()
+                    }
+                }
+            }
+        }
+
+        requestsRef.addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) return@addSnapshotListener
+            val reqDocs = snapshot.documents
+            if (reqDocs.isEmpty()) {
+                requestsList = emptyList()
+                publishCombined()
+                return@addSnapshotListener
+            }
+
+            var count = 0
+            val items = mutableListOf<ContactItem>()
+            for (doc in reqDocs) {
+                val reqId = doc.id
+                val reqStatus = doc.getString("status")
+
+                firestore.collection("users").document(reqId).get().addOnSuccessListener { userDoc ->
+                    if (userDoc.exists()) {
+                        val username = userDoc.getString("username") ?: reqId
+                        val name = userDoc.getString("name") ?: ""
+                        val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+
+                        when (reqStatus) {
+                            "accepted" -> {
+                                // Target user accepted our request!
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.TRUSTED
+                                    )
+                                )
+                                // Promote locally to friends and cleanup request
+                                firestore.collection("users").document(currentUserId)
+                                    .collection("friends").document(reqId)
+                                    .set(mapOf("status" to "active"))
+                                firestore.collection("users").document(currentUserId)
+                                    .collection("friend_requests").document(reqId)
+                                    .delete()
+                            }
+                            "received" -> {
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.PENDING_RECEIVED
+                                    )
+                                )
+                            }
+                            else -> { // "sent"
+                                items.add(
+                                    ContactItem(
+                                        id = reqId,
+                                        username = username,
+                                        name = name,
+                                        initials = initials,
+                                        status = ContactStatus.PENDING_SENT
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    count++
+                    if (count == reqDocs.size) {
+                        requestsList = items
+                        publishCombined()
+                    }
+                }.addOnFailureListener {
+                    count++
+                    if (count == reqDocs.size) {
+                        requestsList = items
+                        publishCombined()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -60,6 +60,8 @@ import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.PhotoUploadViewModel
 
+import androidx.compose.ui.tooling.preview.Preview
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhotoUploadSection(

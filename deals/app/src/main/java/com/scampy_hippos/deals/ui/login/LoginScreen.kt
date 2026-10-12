@@ -122,7 +122,12 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Email/Username") },
+                        label = {
+                            Text(
+                                text = "Email/Username",
+                                color = Color.Black
+                            )
+                                },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp)
                     )
@@ -132,7 +137,13 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password") },
+                        label = {
+                            Text(
+                                text = "Password",
+                                color = Color.Black
+                            )
+                        },
+
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
                         visualTransformation = if (passwordVisible) {
