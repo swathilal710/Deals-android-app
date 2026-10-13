@@ -1,8 +1,8 @@
 package com.scampy_hippos.deals.ui.coverapp
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,20 +33,21 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Home
-//import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Notifications
-//import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-//import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -71,25 +72,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.ui.contacts.NavItem
 import com.scampy_hippos.deals.ui.theme.Black
-import com.scampy_hippos.deals.ui.theme.ExitPink
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
+import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.ui.theme.TileBlue
 import com.scampy_hippos.deals.ui.theme.White
 
+private val LavenderHeader = Color(0xFFE2D5F8)
+private val SoftPurple = Color(0xFFE5CEF7)
 
-//Each tile has a label, icon, and click callback.
+// Each tile has a label, icon, and click callback.
 private data class SecurityFeature(
     val title: String,
     val icon: ImageVector,
     val onClick: () -> Unit,
 )
 
-//accepts callbacks for all features/interactions
+// Accepts callbacks for all features/interactions
 @Composable
 fun DealsSecurityScreen(
     onDocumentsClick: () -> Unit = {},
@@ -121,214 +124,203 @@ fun DealsSecurityScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SoftBlue.copy(alpha = 0.60f))
+            .background(Color.White)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 60.dp,
-                    bottom = 75.dp
-                )
-        ) {
-            //Header
-            Row(
+        Column(modifier = Modifier.fillMaxSize()) {
+
+            // Header Bar matching DocumentUploadScreen, NotesScreen, and CanadaResourcesScreen
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .height(110.dp)
+                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
+                color = LavenderHeader,
+                shape = RoundedCornerShape(bottomEnd = 120.dp)
             ) {
-                Box {
-                    Button(
-                        onClick = { isMenuExpanded = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ExitPink
-                        ),
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Menu",
-                            tint = White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = isMenuExpanded,
-                        onDismissRequest = { isMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("DEALS Tutorial") },
-                            onClick = {
-                                isMenuExpanded = false
-                                onTutorialClick()
-                            }
-                        )
-
-                    }
-                }
-
-                Box(
+                Row(
                     modifier = Modifier
-                        .background(
-                            color = Lavender.copy(alpha = 0.30f),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = Color.White.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(horizontal = 20.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "DEALS",
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Black,
-                        color = White,
-                        letterSpacing = 0.5.sp
-                    )
-                }
-
-                // Profile / Logout Menu Button in top right
-                var isProfileMenuExpanded by remember { mutableStateOf(false) }
-
-                Box {
-                    IconButton(
-                        onClick = { isProfileMenuExpanded = true },
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = "Profile",
-                            tint = Navy,
-                            modifier = Modifier.size(35.dp)
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = isProfileMenuExpanded,
-                        onDismissRequest = { isProfileMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Log Out") },
-                            onClick = {
-                                isProfileMenuExpanded = false
-                                onLogoutClick()
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = "Log Out"
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
-            //Space reserved for future AI Search Bar component under DEALS header
-            Spacer(modifier = Modifier.height(100.dp))
-
-            //6 tiles
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(
-                    horizontal = 4.dp,
-                    vertical = 8.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                items(
-                    items = features,
-                    key = { it.title }
-                ) { feature ->
-                    Button(
-                        onClick = feature.onClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp),
-                        shape = RoundedCornerShape(25.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TileBlue,
-                            contentColor = Color.Black
-                        ),
-                        contentPadding = PaddingValues(8.dp)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                    Box {
+                        IconButton(
+                            onClick = { isMenuExpanded = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .shadow(12.dp, RoundedCornerShape(14.dp))
+                                .background(Purple, RoundedCornerShape(14.dp))
                         ) {
                             Icon(
-                                imageVector = feature.icon,
-                                contentDescription = feature.title,
-                                tint = Color.Black,
-                                modifier = Modifier.size(48.dp)
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Menu",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
                             )
+                        }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                        DropdownMenu(
+                            expanded = isMenuExpanded,
+                            onDismissRequest = { isMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("DEALS Tutorial") },
+                                onClick = {
+                                    isMenuExpanded = false
+                                    onTutorialClick()
+                                }
+                            )
+                        }
+                    }
 
-                            Text(
-                                text = feature.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Black,
-                                lineHeight = 16.sp
+                    Text(
+                        text = "DEALS",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Navy,
+                        letterSpacing = 0.5.sp
+                    )
+
+                    // Profile / Logout Menu Button in top right
+                    var isProfileMenuExpanded by remember { mutableStateOf(false) }
+
+                    Box {
+                        IconButton(
+                            onClick = { isProfileMenuExpanded = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .shadow(12.dp, CircleShape)
+                                .background(SoftPurple, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "Profile",
+                                tint = Navy,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = isProfileMenuExpanded,
+                            onDismissRequest = { isProfileMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Log Out") },
+                                onClick = {
+                                    isProfileMenuExpanded = false
+                                    onLogoutClick()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = "Log Out"
+                                    )
+                                }
                             )
                         }
                     }
                 }
             }
+
+            // 6 Security Feature Tiles Grid
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(
+                    items = features,
+                    key = { it.title }
+                ) { feature ->
+                    Card(
+                        onClick = feature.onClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = PaleMint)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .background(White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = feature.icon,
+                                    contentDescription = feature.title,
+                                    tint = Navy,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = feature.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Navy,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(80.dp))
         }
 
-        //Movable Exit Button
-        Button(
+        // Movable Quick Exit Button
+        FloatingActionButton(
             onClick = onExitToCover,
+            containerColor = Purple,
+            contentColor = Color.White,
+            shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
-                .padding(end = 24.dp, bottom = 130.dp)
+                .padding(end = 24.dp, bottom = 100.dp)
                 .size(56.dp)
+                .shadow(elevation = 8.dp, shape = CircleShape)
                 .pointerInput(Unit) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         offsetX += dragAmount.x
                         offsetY += dragAmount.y
                     }
-                },
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = ExitPink),
-            contentPadding = PaddingValues(0.dp)
+                }
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Exit",
+                contentDescription = "Quick Exit to Cover",
                 tint = Color.White,
                 modifier = Modifier.size(28.dp)
             )
         }
 
-        //Bottom Navigation Bar
+        // Bottom Navigation Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .clip(RoundedCornerShape(24.dp))
-                .background(MintBackground.copy(alpha = 0.50f))
-                .padding(vertical = 15.dp, horizontal = 16.dp)
+                .background(MintBackground)
+                .padding(vertical = 12.dp, horizontal = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -357,24 +349,24 @@ fun DealsSecurityScreen(
                     onClick = onTrustedContactsClick
                 )
 
-                // Alerts
+                // Profile
                 NavItem(
-                    icon = Icons.Default.Notifications,
-                    label = "Alerts",
+                    icon = Icons.Default.Person,
+                    label = "Profile",
                     isSelected = false,
                     unselectedColor = Navy.copy(alpha = 0.7f),
                     selectedColor = Navy,
                     selectedContainerColor = PaleLavenderCard,
-                    onClick = onAlertsClick
+                    onClick = {}
                 )
 
-                // Home (Selected: Highlight)
+                // Home
                 NavItem(
                     icon = Icons.Default.Home,
                     label = "Home",
                     isSelected = true,
-                    unselectedColor = Black.copy(alpha = 0.7f),
-                    selectedColor = Black,
+                    unselectedColor = Navy.copy(alpha = 0.7f),
+                    selectedColor = Navy,
                     selectedContainerColor = PaleLavenderCard,
                     onClick = onHomeClick
                 )
@@ -397,9 +389,8 @@ fun DealsScreenPreview() {
 enum class DealsTutorialHighlight {
     DOCUMENTS,
     CONTACTS,
-    //24/7RESOURCES
-    QUICK_EXIT,
-    ALERTS
+    ALERTS,
+    QUICK_EXIT
 }
 
 @Composable
@@ -430,45 +421,40 @@ fun DealsTutorialPreview(
                 DealsHeaderRowPreview()
             }
 
-            // 2. Center Feature Tiles Grid (All 6 DEALS tiles)
+            // 2. Center Feature Tiles Grid (All 6 actual DEALS tiles)
             DealsTilesGridPreview(
                 highlightedTitle = if (highlight == DealsTutorialHighlight.DOCUMENTS) "Documents" else null
             )
 
             // 3. Bottom Navigation Bar
-            val isContactsHighlighted = (highlight == DealsTutorialHighlight.CONTACTS)
-            val isAlertsHighlighted = (highlight == DealsTutorialHighlight.ALERTS)
-            val isAnyNavHighlighted = isContactsHighlighted || isAlertsHighlighted
-
+            val isNavHighlighted = (highlight == DealsTutorialHighlight.CONTACTS)
             DealsPreviewSpotlight(
-                highlighted = isAnyNavHighlighted,
+                highlighted = isNavHighlighted,
                 badgeText = "TAP HERE",
                 badgeAlignment = Alignment.TopStart,
-                badgeOffsetX = if (isContactsHighlighted) 80.dp else 160.dp,
+                badgeOffsetX = 72.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val selectedTab = if (isContactsHighlighted) "Contacts" else if (isAlertsHighlighted) "Alerts" else "Home"
-                DealsBottomNavPreview(selectedTab = selectedTab)
+                DealsBottomNavPreview(selectedTab = if (isNavHighlighted) "Contacts" else "Home")
             }
         }
 
-        // 4.Movable Exit Button
+        // 4. Floating Movable Exit Button
         val isExitHighlighted = (highlight == DealsTutorialHighlight.QUICK_EXIT)
         DealsPreviewSpotlight(
             highlighted = isExitHighlighted,
             badgeText = "DRAG OR TAP",
             badgeAlignment = Alignment.TopEnd,
-            //
-            badgeOffsetX = (-4).dp,
-            badgeOffsetY = (-30).dp,
+            badgeOffsetX = (-2).dp,
+            badgeOffsetY = (-6).dp,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(y = (-65).dp)
+                .offset(y = (-45).dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .background(ExitPink, CircleShape),
+                    .background(Purple, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -557,7 +543,7 @@ private fun DealsPreviewSpotlight(
     badgeAlignment: Alignment = Alignment.TopEnd,
     badgeOffsetX: Dp = (-4).dp,
     badgeOffsetY: Dp = (-6).dp,
-    @SuppressLint("ModifierParameter") modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
@@ -626,7 +612,7 @@ private fun DealsHeaderRowPreview() {
         Box(
             modifier = Modifier
                 .size(30.dp)
-                .background(ExitPink, RoundedCornerShape(8.dp)),
+                .background(Purple, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Default.Menu, contentDescription = null, tint = White, modifier = Modifier.size(16.dp))
@@ -644,8 +630,6 @@ private fun DealsHeaderRowPreview() {
     }
 }
 
-
-
 @Composable
 private fun DealsBottomNavPreview(selectedTab: String) {
     Box(
@@ -662,7 +646,7 @@ private fun DealsBottomNavPreview(selectedTab: String) {
         ) {
             NavTabItemPreview(icon = Icons.Default.Phone, label = "Call", isSelected = selectedTab == "Call")
             NavTabItemPreview(icon = Icons.Default.People, label = "Contacts", isSelected = selectedTab == "Contacts")
-            NavTabItemPreview(icon = Icons.Default.Notifications, label = "Alerts", isSelected = selectedTab == "Alerts")
+            NavTabItemPreview(icon = Icons.Default.Person, label = "Profile", isSelected = selectedTab == "Profile")
             NavTabItemPreview(icon = Icons.Default.Home, label = "Home", isSelected = selectedTab == "Home")
         }
     }

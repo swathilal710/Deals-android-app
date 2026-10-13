@@ -194,6 +194,33 @@ private fun TopAppBarRow(
             }
         }
 
+        // Hippo Mascot App Logo & Title
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .shadow(8.dp, CircleShape)
+                    .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.hippo_mascot),
+                    contentDescription = "DEALS Hippo Logo",
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "DEALS",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Black,
+                color = Navy
+            )
+        }
+
         IconButton(
             onClick = { },
             modifier = Modifier
