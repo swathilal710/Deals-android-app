@@ -15,7 +15,9 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val authRepository: AuthRepository = AuthRepository()
+    // FIX: Remove the default "= AuthRepository()" initialization to ensure it strictly
+    // relies on the shared, authenticated state container provided by DealsApp.
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableLiveData(LoginUiState())
@@ -38,7 +40,6 @@ class LoginViewModel(
                 val userId = FirebaseAuth.getInstance().currentUser?.uid
                 if (userId != null) {
                     authRepository.getUserRole(userId) { role, roleError ->
-                        // FIX: Use postValue for background thread callbacks
                         _uiState.postValue(
                             LoginUiState(
                                 isLoggedIn = true,
@@ -48,7 +49,6 @@ class LoginViewModel(
                         )
                     }
                 } else {
-                    // FIX: Use postValue here as well
                     _uiState.postValue(
                         LoginUiState(
                             isLoggedIn = true,
@@ -57,7 +57,6 @@ class LoginViewModel(
                     )
                 }
             } else {
-                // FIX: Use postValue to push the actual error message safely to the UI
                 _uiState.postValue(
                     LoginUiState(
                         isLoading = false,
@@ -71,11 +70,9 @@ class LoginViewModel(
     fun resetState() {
         _uiState.value = LoginUiState()
     }
-    fun logout() {
-        // 1. Tell Firebase to destroy the session token
-        authRepository.logoutUser()
 
-        // 2. Clear out the UI state completely and reset isLoggedIn to FALSE
+    fun logout() {
+        authRepository.logoutUser()
         _uiState.value = LoginUiState(
             isLoggedIn = false,
             userRole = null,

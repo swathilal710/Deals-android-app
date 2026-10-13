@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,12 +32,14 @@ import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.viewmodel.PasscodeViewModel
+import com.scampy_hippos.deals.viewmodel.LoginViewModel // Added missing ViewModel import
 import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import com.scampy_hippos.deals.ui.notes.NotesScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.ViewModel
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -59,13 +62,10 @@ fun DealsApp() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Shared ViewModel instance to clear UI cache alongside database values
-    val passcodeViewModel: PasscodeViewModel = viewModel()
-
     var currentScreen by remember {
         mutableStateOf(AppNavScreen.COVER_TUTORIAL)
     }
-
+    var isLoggingOut by remember { mutableStateOf(false) }
     when (currentScreen) {
         AppNavScreen.COVER_TUTORIAL -> {
             TutorialScreen(
@@ -110,21 +110,41 @@ fun DealsApp() {
         }
 
         AppNavScreen.LOGIN -> {
+            println("NAV_DEBUG: Entered LOGIN branch in DealsApp")
+            val localLoginViewModel: LoginViewModel = viewModel(
+                factory = remember {
+                    object : androidx.lifecycle.ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            return LoginViewModel(authRepository) as T
+                        }
+                    }
+                }
+            )
+
             LoginScreen(
                 authRepository = authRepository,
-                onCreateAccount = {
-                    currentScreen = AppNavScreen.CREATE_ACCOUNT
-                },
-                onForgotPassword = {
-                },
+                loginViewModel = localLoginViewModel,
+                onCreateAccount = { currentScreen = AppNavScreen.CREATE_ACCOUNT },
+                onForgotPassword = {},
                 onBypass = {
+                    println("NAV_DEBUG: LoginScreen triggered onBypass!")
                     currentScreen = AppNavScreen.PASSCODE
                 },
-                onLoginSuccess = { _ ->
-                    currentScreen = AppNavScreen.PASSCODE
+                onLoginSuccess = { userRole ->
+                    // 2. Intercept and block the redirection loop if a logout action is currently running
+                    if (isLoggingOut) {
+                        println("NAV_DEBUG: Blocked an automated onLoginSuccess loop during logout!")
+                        // Safely reset the lock once the initial UI rendering frame clears out
+                        isLoggingOut = false
+                    } else {
+                        println("NAV_DEBUG: LoginScreen triggered legitimate onLoginSuccess!")
+                        currentScreen = AppNavScreen.PASSCODE
+                    }
                 }
             )
         }
+
 
         AppNavScreen.CREATE_ACCOUNT -> {
             CreateAccountScreen(
@@ -135,8 +155,12 @@ fun DealsApp() {
         }
 
         AppNavScreen.PASSCODE -> {
+            println("NAV_DEBUG: Entered PASSCODE branch in DealsApp")
+            // Local instantiation ensures passcode attempt states and indicators are empty
+            val localPasscodeViewModel: PasscodeViewModel = viewModel()
+
             PasscodeLoginScreen(
-                passcodeViewModel = passcodeViewModel,
+                passcodeViewModel = localPasscodeViewModel,
                 onSuccess = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
@@ -159,37 +183,30 @@ fun DealsApp() {
 
         AppNavScreen.SECURE_APP -> {
             DealsSecurityScreen(
-                onExitToCover = {
-                    currentScreen = AppNavScreen.COVER
-                },
-                onDocumentsClick = {
-                    currentScreen = AppNavScreen.DOCUMENT_UPLOAD
-                },
-                onNotesClick = {
-                    currentScreen = AppNavScreen.NOTES
-                },
-                onMessagesClick = {
-                },
-                onTrustedContactsClick = {
-                    currentScreen = AppNavScreen.TRUSTED_CONTACTS
-                },
-                onResourcesClick = {
-                    currentScreen = AppNavScreen.RESOURCES
-                },
-                onSafetyPlanClick = {
-                },
-                onAlertsClick = {
-                    currentScreen = AppNavScreen.ALERTS
-                },
-                onTutorialClick = {
-                    currentScreen = AppNavScreen.DEALS_TUTORIAL
-                },
+                onExitToCover = { currentScreen = AppNavScreen.COVER },
+                onDocumentsClick = { currentScreen = AppNavScreen.DOCUMENT_UPLOAD },
+                onNotesClick = { currentScreen = AppNavScreen.NOTES },
+                onMessagesClick = {},
+                onTrustedContactsClick = { currentScreen = AppNavScreen.TRUSTED_CONTACTS },
+                onResourcesClick = { currentScreen = AppNavScreen.RESOURCES },
+                onSafetyPlanClick = {},
+                onAlertsClick = { currentScreen = AppNavScreen.ALERTS },
+                onTutorialClick = { currentScreen = AppNavScreen.DEALS_TUTORIAL },
                 onLogoutClick = {
-                    // Synchronously schedules disk wipe and UI model state reset before navigation
+                    // 3. Activate the navigation transition lock immediately
+                    isLoggingOut = true
+
                     scope.launch {
-                        PasscodeManager(context).clearPasscode()
-                        passcodeViewModel.clearAndResetOnLogout()
-                        currentScreen = AppNavScreen.LOGIN
+                        val manager = PasscodeManager(context)
+                        manager.clearPasscode()
+                        manager.setSkippedPasscode(false)
+                        manager.clearFailedAttemptsMemory()
+
+                        authRepository.logoutUser()
+
+                        withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            currentScreen = AppNavScreen.LOGIN
+                        }
                     }
                 }
             )
@@ -249,6 +266,3 @@ fun DealsApp() {
         }
     }
 }
-
-
-
