@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -335,11 +336,15 @@ fun NotesScreen(
                             OutlinedTextField(
                                 value = noteTitleInput,
                                 onValueChange = { noteTitleInput = it },
-                                label = { Text("Note Title (e.g. Shopping List)") },
+                                label = { Text("Note Title (e.g. Shopping List)", color = Navy) }, // Add color = Navy here
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Navy,
+                                    unfocusedTextColor = Navy,
+                                    focusedLabelColor = Navy,
+                                    unfocusedLabelColor = Navy.copy(alpha = 0.6f),
                                     focusedBorderColor = Navy,
                                     unfocusedBorderColor = Navy.copy(alpha = 0.4f),
                                     focusedContainerColor = Color.White,
@@ -352,12 +357,16 @@ fun NotesScreen(
                             OutlinedTextField(
                                 value = noteBodyInput,
                                 onValueChange = { noteBodyInput = it },
-                                label = { Text("Write note details here...") },
+                                label = { Text("Write note details here...", color = Navy) }, // Add color = Navy here
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(120.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Navy,
+                                    unfocusedTextColor = Navy,
+                                    focusedLabelColor = Navy,
+                                    unfocusedLabelColor = Navy.copy(alpha = 0.6f),
                                     focusedBorderColor = Navy,
                                     unfocusedBorderColor = Navy.copy(alpha = 0.4f),
                                     focusedContainerColor = Color.White,
@@ -536,6 +545,8 @@ fun NotesScreen(
                                     .height(48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Navy,
+                                    unfocusedTextColor = Navy,
                                     focusedBorderColor = Navy,
                                     unfocusedBorderColor = Navy.copy(alpha = 0.3f),
                                     focusedContainerColor = Color(0xFFF8F8F8),
@@ -855,5 +866,13 @@ private fun NoteRowItem(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 392, heightDp = 800)
+@Composable
+fun NotesScreenPreview() {
+    MaterialTheme {
+        NotesScreen()
     }
 }

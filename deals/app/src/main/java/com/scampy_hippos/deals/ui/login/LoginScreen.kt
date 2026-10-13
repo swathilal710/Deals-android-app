@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +45,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
+import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LoginUiState
@@ -56,8 +59,6 @@ import androidx.lifecycle.MutableLiveData
 
 @Composable
 fun LoginScreen(
-    // Default to null instead of instantiating AuthRepository directly,
-    // which fails during Compose Preview because Firebase is not initialized.
     authRepository: AuthRepository? = null,
     onCreateAccount: () -> Unit,
     onForgotPassword: () -> Unit = {},
@@ -129,14 +130,22 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = {
+                        placeholder = {
                             Text(
                                 text = "Email/Username",
-                                color = Color.Black
+                                color = Navy
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp)
+                        shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        )
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -144,13 +153,12 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = {
+                        placeholder = {
                             Text(
                                 text = "Password",
-                                color = Color.Black
+                                color = Navy
                             )
                         },
-
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
                         visualTransformation = if (passwordVisible) {
@@ -158,6 +166,14 @@ fun LoginScreen(
                         } else {
                             PasswordVisualTransformation()
                         },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        ),
                         trailingIcon = {
                             IconButton(
                                 onClick = { passwordVisible = !passwordVisible }
@@ -172,7 +188,8 @@ fun LoginScreen(
                                         "Hide password"
                                     } else {
                                         "Show password"
-                                    }
+                                    },
+                                    tint = Navy
                                 )
                             }
                         }
@@ -236,8 +253,6 @@ fun LoginScreen(
                     ) {
                         Text("Create New Account")
                     }
-
-                    BypassButton(onBypass = onBypass) // TEMP *********************************************************************************
                 }
             }
         }
@@ -253,21 +268,3 @@ fun LoginScreenPreview() {
         onBypass = {}
     )
 }
-
-
-// TEMPORARY - FOR TESTING PURPOSES *********************************************************************************************
-@Composable
-fun BypassButton(onBypass: () -> Unit) {
-    //Button(
-    //    onClick = onBypass,
-    //    colors = ButtonDefaults.buttonColors(
-    //        containerColor = Purple
-    //    ),
-    //    modifier = Modifier
-    //        .fillMaxWidth()
-    //        .padding(vertical = 8.dp)
-    //) {
-    //    Text("Testing Bypass", color = Color.White)
-    //}
-}
-

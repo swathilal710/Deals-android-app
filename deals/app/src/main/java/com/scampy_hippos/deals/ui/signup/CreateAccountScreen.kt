@@ -23,7 +23,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.repository.UserRole
@@ -55,6 +58,35 @@ fun CreateAccountScreen(
     onAccountCreated: () -> Unit = {},
     registerViewModel: RegisterViewModel = viewModel()
 ) {
+    val registrationResult by registerViewModel.registrationResult.observeAsState()
+
+    CreateAccountScreenContent(
+        onBack = onBack,
+        onAccountCreated = onAccountCreated,
+        registrationResult = registrationResult,
+        onRegister = { email, username, password, confirmPassword, role ->
+            registerViewModel.register(
+                email = email,
+                username = username,
+                password = password,
+                confirmPassword = confirmPassword,
+                role = role
+            )
+        },
+        onResetResult = {
+            registerViewModel.resetRegistrationResult()
+        }
+    )
+}
+
+@Composable
+fun CreateAccountScreenContent(
+    onBack: () -> Unit,
+    onAccountCreated: () -> Unit = {},
+    registrationResult: Pair<Boolean, String?>? = null,
+    onRegister: (String, String, String, String, UserRole) -> Unit = { _, _, _, _, _ -> },
+    onResetResult: () -> Unit = {}
+) {
     var username by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -64,8 +96,6 @@ fun CreateAccountScreen(
 
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
-
-    val registrationResult by registerViewModel.registrationResult.observeAsState()
 
     // Clear fields when registration succeeds
     LaunchedEffect(registrationResult) {
@@ -175,10 +205,20 @@ fun CreateAccountScreen(
                         value = username,
                         onValueChange = { username = it },
                         label = {
-                            Text("Username")
+                            Text("Username", color = Navy)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp)
+                        shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedLabelColor = Navy,
+                            unfocusedLabelColor = Navy.copy(alpha = 0.6f),
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        )
                     )
 
                     Spacer(
@@ -189,10 +229,20 @@ fun CreateAccountScreen(
                         value = email,
                         onValueChange = { email = it },
                         label = {
-                            Text("Email")
+                            Text("Email", color = Navy)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(15.dp)
+                        shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedLabelColor = Navy,
+                            unfocusedLabelColor = Navy.copy(alpha = 0.6f),
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        )
                     )
 
                     Spacer(
@@ -203,7 +253,7 @@ fun CreateAccountScreen(
                         value = password,
                         onValueChange = { password = it },
                         label = {
-                            Text("Password")
+                            Text("Password", color = Navy)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
@@ -212,6 +262,16 @@ fun CreateAccountScreen(
                         } else {
                             PasswordVisualTransformation()
                         },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedLabelColor = Navy,
+                            unfocusedLabelColor = Navy.copy(alpha = 0.6f),
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        ),
                         trailingIcon = {
                             IconButton(
                                 onClick = { passwordVisible = !passwordVisible }
@@ -222,7 +282,8 @@ fun CreateAccountScreen(
                                     } else {
                                         Icons.Filled.Visibility
                                     },
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    tint = Navy
                                 )
                             }
                         }
@@ -236,7 +297,7 @@ fun CreateAccountScreen(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = {
-                            Text("Confirm Password")
+                            Text("Confirm Password", color = Navy)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
@@ -245,6 +306,16 @@ fun CreateAccountScreen(
                         } else {
                             PasswordVisualTransformation()
                         },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedLabelColor = Navy,
+                            unfocusedLabelColor = Navy.copy(alpha = 0.6f),
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        ),
                         trailingIcon = {
                             IconButton(
                                 onClick = { confirmPasswordVisible = !confirmPasswordVisible }
@@ -255,7 +326,8 @@ fun CreateAccountScreen(
                                     } else {
                                         Icons.Filled.Visibility
                                     },
-                                    contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
+                                    contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password",
+                                    tint = Navy
                                 )
                             }
                         }
@@ -267,13 +339,7 @@ fun CreateAccountScreen(
 
                     Button(
                         onClick = {
-                            registerViewModel.register(
-                                email = email,
-                                username = username,
-                                password = password,
-                                confirmPassword = confirmPassword,
-                                role = selectedRole
-                            )
+                            onRegister(email, username, password, confirmPassword, selectedRole)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
@@ -311,7 +377,7 @@ fun CreateAccountScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Button(
                                         onClick = {
-                                            registerViewModel.resetRegistrationResult()
+                                            onResetResult()
                                             onAccountCreated()
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = Navy),
@@ -347,7 +413,7 @@ fun CreateAccountScreen(
 
                         Button(
                             onClick = {
-                                registerViewModel.resetRegistrationResult()
+                                onResetResult()
                                 onBack()
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -364,5 +430,13 @@ fun CreateAccountScreen(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 392, heightDp = 800)
+@Composable
+fun CreateAccountScreenPreview() {
+    MaterialTheme {
+        CreateAccountScreenContent(onBack = {})
     }
 }

@@ -373,7 +373,7 @@ fun CanadaResourcesScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = {
-                    Text("Search for...", color = Navy.copy(alpha = 0.5f))
+                    Text("Search for...", color = Navy)
                 },
                 leadingIcon = {
                     Icon(
