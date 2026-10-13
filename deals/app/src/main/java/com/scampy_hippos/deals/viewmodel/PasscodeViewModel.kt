@@ -43,17 +43,33 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+
+
     fun skipPasscode() {
-        _uiState.update {
-            it.copy(
-                isSkipSuccess = true,
-                currentInput = ""
-            )
+        if (_uiState.value.isPasscodeSet) return
+
+        viewModelScope.launch {
+            passcodeManager.setSkippedPasscode(true)
+
+            _uiState.update {
+                it.copy(
+                    hasSkipped = true,
+                    showSkipPrompt = false,
+                    isSkipSuccess = true,
+                    currentInput = "",
+                    errorMessage = null
+                )
+            }
         }
     }
 
+
     fun resetSkipState() {
         _uiState.update { it.copy(isSkipSuccess = false) }
+    }
+
+    fun resetCreationState() {
+        _uiState.update { it.copy(isCreationSuccess = false, currentInput = "") }
     }
 
     fun resetVerificationState() {
@@ -106,7 +122,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 if (registered) {
                     passcodeManager.setSkippedPasscode(false)
                     _uiState.update {
-                        it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true)
+                        it.copy(isPasscodeSet = true, currentInput = "", isCreationSuccess = true)
                     }
                 } else {
                     _uiState.update {

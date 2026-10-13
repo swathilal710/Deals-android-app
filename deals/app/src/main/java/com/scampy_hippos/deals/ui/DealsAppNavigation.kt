@@ -32,6 +32,8 @@ import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -39,7 +41,8 @@ enum class AppNavScreen {
     COVER,
     LOGIN,
     CREATE_ACCOUNT,
-    PASSCODE,
+    PASSCODE_SETUP,
+    PASSCODE_CART,
     SECURE_APP,
     DOCUMENT_UPLOAD,
     ALERTS,
@@ -50,6 +53,10 @@ enum class AppNavScreen {
 fun DealsApp() {
     val authRepository = remember { AuthRepository() }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val passcodeManager = remember {
+        PasscodeManager(context)
+    }
     var currentScreen by remember {
         mutableStateOf(AppNavScreen.COVER_TUTORIAL)
     }
@@ -86,7 +93,7 @@ fun DealsApp() {
         AppNavScreen.COVER -> {
             HomeScreen(
                 onCartClick = {
-                    currentScreen = AppNavScreen.PASSCODE
+                    currentScreen = AppNavScreen.PASSCODE_CART
                 },
                 onProfileClick = {
                     currentScreen = AppNavScreen.LOGIN
@@ -100,16 +107,18 @@ fun DealsApp() {
         AppNavScreen.LOGIN -> {
             LoginScreen(
                 authRepository = authRepository,
-                onCreateAccount = {
-                    currentScreen = AppNavScreen.CREATE_ACCOUNT
-                },
-                onForgotPassword = {
-                },
-                onBypass = {
-                    currentScreen = AppNavScreen.PASSCODE
-                },
+                onForgotPassword = {},
                 onLoginSuccess = { _ ->
-                    currentScreen = AppNavScreen.PASSCODE
+                    coroutineScope.launch {
+                        val passcodeSet = passcodeManager.isPasscodeSet()
+                        val passcodeSkipped = passcodeManager.hasSkippedPasscode()
+
+                        currentScreen = if (passcodeSet || passcodeSkipped) {
+                            AppNavScreen.COVER
+                        } else {
+                            AppNavScreen.PASSCODE_SETUP
+                        }
+                    }
                 }
             )
         }
@@ -118,20 +127,47 @@ fun DealsApp() {
             CreateAccountScreen(
                 onBack = {
                     currentScreen = AppNavScreen.LOGIN
+                },
+                onAccountCreated = {
+                    currentScreen = AppNavScreen.LOGIN
                 }
             )
         }
 
-        AppNavScreen.PASSCODE -> {
+        AppNavScreen.PASSCODE_SETUP -> {
             PasscodeLoginScreen(
-                onSuccess = {
-                    currentScreen = AppNavScreen.SECURE_APP
+                onCreationSuccess = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onVerificationSuccess = {
+                    currentScreen = AppNavScreen.COVER
                 },
                 onSkip = {
                     currentScreen = AppNavScreen.COVER
                 }
             )
         }
+
+
+        AppNavScreen.PASSCODE_CART -> {
+            PasscodeLoginScreen(
+                isCartEntry = true,
+
+                onCreationSuccess = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+
+                onVerificationSuccess = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+
+                onSkip = {
+                    // Do not allow skipping passcode entry into DEALS.
+                    currentScreen = AppNavScreen.PASSCODE_CART
+                }
+            )
+        }
+
 
         AppNavScreen.DOCUMENT_UPLOAD -> {
             DocumentUploadScreen(

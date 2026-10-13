@@ -46,7 +46,6 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
-import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LoginUiState
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
@@ -59,9 +58,7 @@ fun LoginScreen(
     // Default to null instead of instantiating AuthRepository directly,
     // which fails during Compose Preview because Firebase is not initialized.
     authRepository: AuthRepository? = null,
-    onCreateAccount: () -> Unit,
     onForgotPassword: () -> Unit = {},
-    onBypass: () -> Unit,
     onLoginSuccess: ((UserRole) -> Unit)? = null,
     loginViewModel: LoginViewModel? = if (LocalInspectionMode.current) null else viewModel()
 ) {
@@ -221,23 +218,6 @@ fun LoginScreen(
                             color = Navy
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                        onClick = {
-                            onCreateAccount()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Navy.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Text("Create New Account")
-                    }
-
-                    BypassButton(onBypass = onBypass) // TEMP *********************************************************************************
                 }
             }
         }
@@ -248,26 +228,8 @@ fun LoginScreen(
 @Composable
 fun LoginScreenPreview() {
     LoginScreen(
-        onCreateAccount = {},
-        onForgotPassword = {},
-        onBypass = {}
+        onForgotPassword = {}
     )
 }
 
-
-// TEMPORARY - FOR TESTING PURPOSES *********************************************************************************************
-@Composable
-fun BypassButton(onBypass: () -> Unit) {
-    Button(
-        onClick = onBypass,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Purple
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Text("Testing Bypass", color = Color.White)
-    }
-}
 
