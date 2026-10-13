@@ -1,16 +1,18 @@
+@file:Suppress("SpellCheckingInspection")
+
 package com.scampy_hippos.deals.ui.resources
 
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,17 +30,26 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Snowboarding
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Water
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -59,29 +70,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.core.net.toUri
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
 
-private val LavenderHeader = Color(0xFFE2D5F8)
-private val DarkPurple = Color(0xFF343063)
+private val HeaderColor = Color(0xFFD8BCE3)
+private val ProvinceCardBg = Color(0xFFE2D5F8)
+private val ChipBackground = Color(0xFFE3EDE5)
 private val AccentPurple = Color(0xFFC9A8EE)
-private val SoftPurple = Color(0xFFE5CEF7)
 
 data class ResourceContact(
     val organizationName: String,
     val phoneNumber: String,
     val description: String,
     val isTextAvailable: Boolean = false,
-    val is24_7: Boolean = true,
+    val is24Seven: Boolean = true,
     val websiteUrl: String? = null,
     val articleTitle: String? = null,
     val articleUrl: String? = null,
@@ -92,16 +108,15 @@ data class ResourceContact(
 data class ProvinceResources(
     val provinceName: String,
     val code: String,
-    val emblem: String,
+    val icon: ImageVector,
     val contacts: List<ResourceContact>
 )
 
 val CanadianEmergencyResources = listOf(
-    // 1. Alberta (First)
     ProvinceResources(
         provinceName = "Alberta",
         code = "AB",
-        emblem = "🏔️ Alberta",
+        icon = Icons.Default.Terrain,
         contacts = listOf(
             ResourceContact(
                 organizationName = "24/7 Family Violence Info Line",
@@ -130,21 +145,13 @@ val CanadianEmergencyResources = listOf(
                 phoneNumber = "1-800-387-5437",
                 description = "24/7 provincial crisis line for reporting child safety & intervention concerns.",
                 websiteUrl = "https://www.alberta.ca/child-abuse-prevention"
-            ),
-            ResourceContact(
-                organizationName = "Mental Health Help Line (AHS)",
-                phoneNumber = "1-877-303-2642",
-                description = "24/7 Alberta Health Services crisis counseling and mental health support.",
-                websiteUrl = "https://www.albertahealthservices.ca"
             )
         )
     ),
-
-    // 2. British Columbia
     ProvinceResources(
         provinceName = "British Columbia",
         code = "BC",
-        emblem = "🌲 British Columbia",
+        icon = Icons.Default.Forest,
         contacts = listOf(
             ResourceContact(
                 organizationName = "VictimLinkBC",
@@ -156,202 +163,105 @@ val CanadianEmergencyResources = listOf(
                 articleUrl = "https://www2.gov.bc.ca/gov/content/safety",
                 socialMediaHandle = "@BCGovNews",
                 socialMediaUrl = "https://x.com/BCGovNews"
-            ),
-            ResourceContact(
-                organizationName = "BC Crisis & Shelter Line",
-                phoneNumber = "211",
-                description = "24/7 provincial community helpline and emergency shelter referral.",
-                websiteUrl = "https://bc.211.ca"
-            ),
-            ResourceContact(
-                organizationName = "KUU-US Crisis Line (Indigenous BC)",
-                phoneNumber = "1-800-588-8717",
-                description = "24/7 culturally safe First Nations and Indigenous crisis response in BC.",
-                websiteUrl = "https://www.kuu-uscrisisline.com"
             )
         )
     ),
-
-    // 3. Saskatchewan
     ProvinceResources(
         provinceName = "Saskatchewan",
         code = "SK",
-        emblem = "🌾 Saskatchewan",
+        icon = Icons.Default.Landscape,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Saskatchewan Domestic Violence Helpline",
                 phoneNumber = "211",
                 description = "24/7 PATHS crisis line connecting to women's shelters and safety outreach.",
-                websiteUrl = "https://sk.211.ca",
-                articleTitle = "PATHS Abuse Prevention Resources",
-                articleUrl = "https://pathssk.org",
-                socialMediaHandle = "@PATHS_SK",
-                socialMediaUrl = "https://x.com/PATHS_SK"
-            ),
-            ResourceContact(
-                organizationName = "Mobile Crisis Services",
-                phoneNumber = "306-757-0127",
-                description = "24/7 crisis intervention for emergency shelter, domestic abuse & mental health.",
-                websiteUrl = "http://www.mobilecrisis.ca"
+                websiteUrl = "https://sk.211.ca"
             )
         )
     ),
-
-    // 4. Manitoba
     ProvinceResources(
         provinceName = "Manitoba",
         code = "MB",
-        emblem = "🌾 Manitoba",
+        icon = Icons.Default.NearMe,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Manitoba Domestic Violence Crisis Line",
                 phoneNumber = "1-877-977-0007",
                 description = "24/7 toll-free crisis line connecting to local shelters and crisis responders.",
-                websiteUrl = "https://www.gov.mb.ca/stoptheviolence/",
-                articleTitle = "Manitoba Domestic Violence Protection Orders",
-                articleUrl = "https://www.gov.mb.ca/justice/",
-                socialMediaHandle = "@MBGov",
-                socialMediaUrl = "https://x.com/MBGov"
-            ),
-            ResourceContact(
-                organizationName = "Manitoba Community Services",
-                phoneNumber = "211",
-                description = "24/7 family violence and emergency shelter information line.",
-                websiteUrl = "https://mb.211.ca"
+                websiteUrl = "https://www.gov.mb.ca/stoptheviolence/"
             )
         )
     ),
-
-    // 5. Ontario
     ProvinceResources(
         provinceName = "Ontario",
         code = "ON",
-        emblem = "🍁 Ontario",
+        icon = Icons.Default.LocationCity,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Assaulted Women's Helpline",
                 phoneNumber = "1-866-863-0511",
-                description = "24/7 crisis line for women experiencing abuse in Ontario. TTY: 1-866-863-7868.",
-                websiteUrl = "https://www.awhl.org",
-                articleTitle = "AWHL Crisis Counseling & Safety Planning",
-                articleUrl = "https://www.awhl.org/get-help",
-                socialMediaHandle = "@AWHL_Ontario",
-                socialMediaUrl = "https://x.com/AWHL_Ontario"
-            ),
-            ResourceContact(
-                organizationName = "Talk4Healing (Indigenous Women)",
-                phoneNumber = "1-855-554-4325",
-                description = "24/7 culturally grounded helpline for Indigenous women across Ontario.",
-                isTextAvailable = true,
-                websiteUrl = "https://www.talk4healing.com",
-                socialMediaHandle = "@Talk4Healing",
-                socialMediaUrl = "https://facebook.com/Talk4Healing"
-            ),
-            ResourceContact(
-                organizationName = "Ontario Emergency Services",
-                phoneNumber = "211",
-                description = "24/7 Community and social services helpline.",
-                websiteUrl = "https://211ontario.ca"
+                description = "24/7 crisis line for women experiencing abuse in Ontario.",
+                websiteUrl = "https://www.awhl.org"
             )
         )
     ),
-
-    // 6. Quebec
     ProvinceResources(
         provinceName = "Quebec",
         code = "QC",
-        emblem = "⚜️ Quebec",
+        icon = Icons.Default.Map,
         contacts = listOf(
             ResourceContact(
                 organizationName = "SOS Violence Conjugale",
                 phoneNumber = "1-800-363-9010",
                 description = "24/7 free & confidential domestic violence helpline across Quebec.",
                 isTextAvailable = true,
-                websiteUrl = "https://sosviolenceconjugale.ca",
-                articleTitle = "SOS Conjugal Violence Safety & Legal Guide",
-                articleUrl = "https://sosviolenceconjugale.ca/fr/outils",
-                socialMediaHandle = "@SOSViolenceConjugale",
-                socialMediaUrl = "https://facebook.com/SOSViolenceConjugale"
-            ),
-            ResourceContact(
-                organizationName = "Ligne 1-866-APPELLE (Quebec Suicide Prevention)",
-                phoneNumber = "1-866-277-3553",
-                description = "24/7 province-wide suicide prevention & mental health crisis line.",
-                websiteUrl = "https://suicide.ca"
+                websiteUrl = "https://sosviolenceconjugale.ca"
             )
         )
     ),
-
-    // 7. New Brunswick
     ProvinceResources(
         provinceName = "New Brunswick",
         code = "NB",
-        emblem = "🦞 New Brunswick",
+        icon = Icons.Default.Water,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Chimo Helpline",
                 phoneNumber = "1-800-667-5005",
                 description = "24/7 provincial crisis line providing compassionate support and shelter referral.",
                 websiteUrl = "https://www.chimohelpline.ca"
-            ),
-            ResourceContact(
-                organizationName = "Domestic Violence Outreach NB",
-                phoneNumber = "211",
-                description = "Community outreach and transition house access.",
-                websiteUrl = "https://nb.211.ca"
             )
         )
     ),
-
-    // 8. Nova Scotia
     ProvinceResources(
         provinceName = "Nova Scotia",
         code = "NS",
-        emblem = "🌊 Nova Scotia",
+        icon = Icons.Default.Water,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Transition House Association Crisis Line",
                 phoneNumber = "1-855-225-0220",
                 description = "24/7 domestic violence crisis line for women and children in Nova Scotia.",
-                websiteUrl = "https://thans.ca",
-                articleTitle = "THANS Transition Houses & Safety Services",
-                articleUrl = "https://thans.ca/get-help/"
-            ),
-            ResourceContact(
-                organizationName = "Mental Health Crisis Line NS",
-                phoneNumber = "1-888-429-8167",
-                description = "24/7 mental health and emergency crisis response.",
-                websiteUrl = "https://mha.nshealth.ca"
+                websiteUrl = "https://thans.ca"
             )
         )
     ),
-
-    // 9. Prince Edward Island
     ProvinceResources(
         provinceName = "Prince Edward Island",
         code = "PE",
-        emblem = "🥔 Prince Edward Island",
+        icon = Icons.Default.Landscape,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Island Helpline",
                 phoneNumber = "1-800-218-2018",
                 description = "24/7 bilingual crisis line for mental health and domestic violence support.",
-                websiteUrl = "https://www.princeedwardisland.ca/en/information/health-pei/island-helpline"
-            ),
-            ResourceContact(
-                organizationName = "PEI Family Violence Prevention Services",
-                phoneNumber = "1-800-240-9894",
-                description = "24/7 shelter and family violence outreach services.",
-                websiteUrl = "https://www.fvps.ca"
+                websiteUrl = "https://www.princeedwardisland.ca"
             )
         )
     ),
-
-    // 10. Newfoundland & Labrador
     ProvinceResources(
         provinceName = "Newfoundland & Labrador",
         code = "NL",
-        emblem = "⚓ Newfoundland & Labrador",
+        icon = Icons.Default.Water,
         contacts = listOf(
             ResourceContact(
                 organizationName = "NL Domestic Violence Helpline",
@@ -359,21 +269,13 @@ val CanadianEmergencyResources = listOf(
                 description = "24/7 province-wide domestic violence support line.",
                 isTextAvailable = true,
                 websiteUrl = "https://www.gov.nl.ca/vpi/"
-            ),
-            ResourceContact(
-                organizationName = "HealthLine NL",
-                phoneNumber = "811",
-                description = "24/7 mental health and health consultation.",
-                websiteUrl = "https://811nl.ca"
             )
         )
     ),
-
-    // 11. Yukon
     ProvinceResources(
         provinceName = "Yukon",
         code = "YT",
-        emblem = "🌌 Yukon",
+        icon = Icons.Default.Snowboarding,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Yukon Shelter & Domestic Violence Line",
@@ -383,12 +285,10 @@ val CanadianEmergencyResources = listOf(
             )
         )
     ),
-
-    // 12. Northwest Territories
     ProvinceResources(
         provinceName = "Northwest Territories",
         code = "NT",
-        emblem = "❄️ Northwest Territories",
+        icon = Icons.Default.Terrain,
         contacts = listOf(
             ResourceContact(
                 organizationName = "NWT Crisis Helpline",
@@ -398,12 +298,10 @@ val CanadianEmergencyResources = listOf(
             )
         )
     ),
-
-    // 13. Nunavut
     ProvinceResources(
         provinceName = "Nunavut",
         code = "NU",
-        emblem = "❄️ Nunavut",
+        icon = Icons.Default.Snowboarding,
         contacts = listOf(
             ResourceContact(
                 organizationName = "Kamatsiaqtut Help Line",
@@ -413,48 +311,23 @@ val CanadianEmergencyResources = listOf(
             )
         )
     ),
-
-    // 14. National (Canada-Wide)
     ProvinceResources(
         provinceName = "Canada-Wide National Lines",
         code = "CA",
-        emblem = "🇨🇦 National (All Canada)",
+        icon = Icons.Default.Public,
         contacts = listOf(
             ResourceContact(
                 organizationName = "ShelterSafe Canada",
                 phoneNumber = "211",
                 description = "24/7 map & shelter locator for women escaping domestic violence across Canada.",
-                websiteUrl = "https://www.sheltersafe.ca",
-                articleTitle = "ShelterSafe National Shelter Directory",
-                articleUrl = "https://www.sheltersafe.ca/get-help/",
-                socialMediaHandle = "@ShelterSafeCa",
-                socialMediaUrl = "https://x.com/ShelterSafeCa"
+                websiteUrl = "https://www.sheltersafe.ca"
             ),
             ResourceContact(
                 organizationName = "988 Suicide Crisis Helpline",
                 phoneNumber = "988",
                 description = "24/7 Canada-wide suicide prevention and mental health crisis line.",
                 isTextAvailable = true,
-                websiteUrl = "https://988.ca",
-                articleTitle = "988 Crisis Response & Support Info",
-                articleUrl = "https://988.ca/about",
-                socialMediaHandle = "@988Canada",
-                socialMediaUrl = "https://x.com/988Canada"
-            ),
-            ResourceContact(
-                organizationName = "Kids Help Phone",
-                phoneNumber = "1-800-668-6868",
-                description = "24/7 youth and young adult crisis counseling across Canada. Text 686868.",
-                isTextAvailable = true,
-                websiteUrl = "https://kidshelpphone.ca",
-                socialMediaHandle = "@KidsHelpPhone",
-                socialMediaUrl = "https://facebook.com/KidsHelpPhone"
-            ),
-            ResourceContact(
-                organizationName = "Hope for Wellness Helpline (Indigenous)",
-                phoneNumber = "1-855-242-3310",
-                description = "24/7 culturally grounded counseling for all Indigenous people in Canada.",
-                websiteUrl = "https://www.hopeforwellness.ca"
+                websiteUrl = "https://988.ca"
             )
         )
     )
@@ -464,7 +337,6 @@ val CanadianEmergencyResources = listOf(
 fun CanadaResourcesScreen(
     onBack: () -> Unit = {}
 ) {
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var searchQuery by remember { mutableStateOf("") }
     var selectedProvinceFilter by remember { mutableStateOf<String?>(null) }
@@ -490,141 +362,166 @@ fun CanadaResourcesScreen(
             .fillMaxSize()
             .background(Color.White)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // Header Bar (matching DocumentUploadScreen style)
-            Surface(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 126.dp, bottom = 16.dp)
+        ) {
+            // Search Bar matching reference style
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text("Search for...", color = Navy.copy(alpha = 0.5f))
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = Navy,
+                        modifier = Modifier.size(26.dp)
+                    )
+                },
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
-                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
-                color = LavenderHeader,
-                shape = RoundedCornerShape(bottomEnd = 120.dp)
+                    .height(50.dp)
+                    .shadow(4.dp, RoundedCornerShape(18.dp)),
+                shape = RoundedCornerShape(18.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = { focusManager.clearFocus() }
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = Color(0xFFF8F8F8),
+                    unfocusedContainerColor = Color(0xFFF8F8F8)
+                )
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Province Selector Filter Chips
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 20.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .shadow(12.dp, RoundedCornerShape(14.dp))
-                            .background(Purple, RoundedCornerShape(14.dp))
+                item {
+                    val isSelected = selectedProvinceFilter == null
+                    Surface(
+                        modifier = Modifier.clickable { selectedProvinceFilter = null },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) AccentPurple else ChipBackground
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Secure Home",
-                            tint = Color.White
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = null,
+                                tint = Navy,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "All Canada",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Navy
+                            )
+                        }
                     }
-
-                    Spacer(modifier = Modifier.width(24.dp))
-
-                    Text(
-                        text = "24/7 Resources",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Navy
-                    )
+                }
+                items(CanadianEmergencyResources) { prov ->
+                    val isSelected = selectedProvinceFilter == prov.code
+                    Surface(
+                        modifier = Modifier.clickable {
+                            selectedProvinceFilter = if (selectedProvinceFilter == prov.code) null else prov.code
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) AccentPurple else ChipBackground
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = prov.icon,
+                                contentDescription = null,
+                                tint = Navy,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = prov.provinceName,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Navy
+                            )
+                        }
+                    }
                 }
             }
 
-            // Scrollable Content
-            Column(
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Province Cards
+            filteredResources.forEach { province ->
+                ProvinceResourceCard(province = province)
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            Spacer(modifier = Modifier.height(80.dp))
+        }
+
+        // Header Bar matching doc screen layout exactly
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .zIndex(1f)
+                .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
+            color = HeaderColor,
+            shape = RoundedCornerShape(bottomEnd = 120.dp)
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(start = 20.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                // Search Bar
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search province, line, or keyword...", color = Navy.copy(alpha = 0.5f)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = Navy
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true,
-                    maxLines = 1,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = {
-                            focusManager.clearFocus()
-                        }
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Navy,
-                        unfocusedBorderColor = Navy.copy(alpha = 0.3f),
-                        focusedContainerColor = Color(0xFFF8F8F8),
-                        unfocusedContainerColor = Color(0xFFF8F8F8)
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Province Selector Filter Chips (Starting with Alberta)
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Solid Back Button with proper shadow placement
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .shadow(elevation = 12.dp, shape = RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Purple)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
                 ) {
-                    item {
-                        val isSelected = selectedProvinceFilter == null
-                        Surface(
-                            modifier = Modifier.clickable { selectedProvinceFilter = null },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) AccentPurple else SoftPurple.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = "All Canada",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isSelected) Color.White else Navy,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                    items(CanadianEmergencyResources) { prov ->
-                        val isSelected = selectedProvinceFilter == prov.code
-                        Surface(
-                            modifier = Modifier.clickable {
-                                selectedProvinceFilter = if (selectedProvinceFilter == prov.code) null else prov.code
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) AccentPurple else SoftPurple.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = prov.emblem,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (isSelected) Color.White else Navy,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back to Secure Home",
+                        tint = Color.White
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.width(24.dp))
 
-                // Province Accordion Cards (Sorted starting with Alberta)
-                filteredResources.forEach { province ->
-                    ProvinceResourceCard(province = province)
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                Spacer(modifier = Modifier.height(80.dp))
+                Text(
+                    text = "Resources",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
             }
         }
 
-        // Floating Close Button
+        // Floating Close Button with drop shadow
         FloatingActionButton(
             onClick = onBack,
             containerColor = Purple,
@@ -632,18 +529,20 @@ fun CanadaResourcesScreen(
             shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .zIndex(2f)
                 .padding(20.dp)
                 .size(56.dp)
                 .shadow(elevation = 8.dp, shape = CircleShape)
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Back"
+                contentDescription = "Back to Cover Page"
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProvinceResourceCard(province: ProvinceResources) {
     val context = LocalContext.current
@@ -652,9 +551,9 @@ fun ProvinceResourceCard(province: ProvinceResources) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp)),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F7FD))
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = ProvinceCardBg)
     ) {
         Column(
             modifier = Modifier
@@ -669,14 +568,23 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = province.emblem,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = Navy
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = province.icon,
+                        contentDescription = null,
+                        tint = Navy,
+                        modifier = Modifier.size(20.dp)
                     )
-                )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = province.provinceName,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Navy
+                        )
+                    )
+                }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -701,11 +609,14 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     province.contacts.forEach { contact ->
+                        // White contact card with drop shadow
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(elevation = 3.dp, shape = RoundedCornerShape(16.dp)),
+                            shape = RoundedCornerShape(16.dp),
                             color = Color.White,
-                            border = BorderStroke(1.dp, Navy.copy(alpha = 0.15f))
+                            border = BorderStroke(1.dp, Navy.copy(alpha = 0.08f))
                         ) {
                             Column(
                                 modifier = Modifier
@@ -728,7 +639,7 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                         overflow = TextOverflow.Ellipsis
                                     )
 
-                                    if (contact.is24_7) {
+                                    if (contact.is24Seven) {
                                         Surface(
                                             color = Color(0xFFE8F5E9),
                                             shape = RoundedCornerShape(10.dp)
@@ -749,31 +660,47 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                 Text(
                                     text = contact.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Navy.copy(alpha = 0.8f)
+                                    color = Navy.copy(alpha = 0.75f)
                                 )
 
                                 Spacer(modifier = Modifier.height(10.dp))
 
-                                // Contact Phone & Action Buttons
-                                Row(
+                                // Phone & Action Buttons wrapped cleanly if space is constrained
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    maxItemsInEachRow = 2
                                 ) {
-                                    Text(
-                                        text = "📞 ${contact.phoneNumber}",
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = Navy
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Phone,
+                                            contentDescription = null,
+                                            tint = Navy,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                    )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = contact.phoneNumber,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = Navy
+                                            )
+                                        )
+                                    }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         if (contact.isTextAvailable) {
                                             OutlinedButton(
                                                 onClick = {
                                                     try {
-                                                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${contact.phoneNumber}"))
+                                                        val intent = Intent(Intent.ACTION_SENDTO, "smsto:${contact.phoneNumber}".toUri())
                                                         context.startActivity(intent)
                                                     } catch (_: Exception) {
                                                         Toast.makeText(context, "SMS to ${contact.phoneNumber}", Toast.LENGTH_SHORT).show()
@@ -797,7 +724,7 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                         Button(
                                             onClick = {
                                                 try {
-                                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phoneNumber}"))
+                                                    val intent = Intent(Intent.ACTION_DIAL, "tel:${contact.phoneNumber}".toUri())
                                                     context.startActivity(intent)
                                                 } catch (_: Exception) {
                                                     Toast.makeText(context, "Dialing ${contact.phoneNumber}", Toast.LENGTH_SHORT).show()
@@ -819,7 +746,7 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                     }
                                 }
 
-                                // Additional Web, Article, & Social Media Links
+                                // Additional Links (Web, Article, Social)
                                 if (contact.websiteUrl != null || contact.articleTitle != null || contact.socialMediaHandle != null) {
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Column(
@@ -828,14 +755,13 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                             .padding(top = 4.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        // Website Link
                                         contact.websiteUrl?.let { url ->
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .clickable {
                                                         try {
-                                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                                            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
                                                             context.startActivity(intent)
                                                         } catch (_: Exception) {
                                                             Toast.makeText(context, "Opening website...", Toast.LENGTH_SHORT).show()
@@ -851,13 +777,14 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
-                                                    text = "🌐 Official Website: $url",
+                                                    text = "Official Website: $url",
                                                     style = MaterialTheme.typography.bodySmall.copy(
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = Navy
                                                     ),
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Icon(
@@ -869,7 +796,6 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                             }
                                         }
 
-                                        // Article / Guide Link
                                         contact.articleTitle?.let { title ->
                                             val targetUrl = contact.articleUrl ?: contact.websiteUrl ?: ""
                                             Row(
@@ -878,7 +804,7 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                                     .clickable {
                                                         if (targetUrl.isNotEmpty()) {
                                                             try {
-                                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
+                                                                val intent = Intent(Intent.ACTION_VIEW, targetUrl.toUri())
                                                                 context.startActivity(intent)
                                                             } catch (_: Exception) {
                                                                 Toast.makeText(context, "Opening article...", Toast.LENGTH_SHORT).show()
@@ -888,14 +814,14 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Article,
+                                                    imageVector = Icons.AutoMirrored.Filled.Article,
                                                     contentDescription = "Article",
                                                     tint = Navy,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
-                                                    text = "📖 $title",
+                                                    text = title,
                                                     style = MaterialTheme.typography.bodySmall.copy(
                                                         fontWeight = FontWeight.Medium,
                                                         color = Navy
@@ -906,7 +832,6 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                             }
                                         }
 
-                                        // Social Media Handle Link
                                         contact.socialMediaHandle?.let { handle ->
                                             val socialUrl = contact.socialMediaUrl ?: contact.websiteUrl ?: ""
                                             Row(
@@ -915,7 +840,7 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                                     .clickable {
                                                         if (socialUrl.isNotEmpty()) {
                                                             try {
-                                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(socialUrl))
+                                                                val intent = Intent(Intent.ACTION_VIEW, socialUrl.toUri())
                                                                 context.startActivity(intent)
                                                             } catch (_: Exception) {
                                                                 Toast.makeText(context, "Opening social media...", Toast.LENGTH_SHORT).show()
@@ -926,13 +851,13 @@ fun ProvinceResourceCard(province: ProvinceResources) {
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Public,
-                                                    contentDescription = "Social Media",
+                                                    contentDescription = "Social",
                                                     tint = Navy,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Text(
-                                                    text = "📱 Social: $handle",
+                                                    text = "Social: $handle",
                                                     style = MaterialTheme.typography.bodySmall.copy(
                                                         fontWeight = FontWeight.Medium,
                                                         color = Navy
@@ -951,4 +876,10 @@ fun ProvinceResourceCard(province: ProvinceResources) {
             }
         }
     }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 392, heightDp = 800)
+@Composable
+fun CanadaResourcesScreenPreview() {
+    CanadaResourcesScreen()
 }
