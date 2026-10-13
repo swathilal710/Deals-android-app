@@ -52,6 +52,7 @@ import com.scampy_hippos.deals.viewmodel.RegisterViewModel
 @Composable
 fun CreateAccountScreen(
     onBack: () -> Unit,
+    onAccountCreated: () -> Unit = {},
     registerViewModel: RegisterViewModel = viewModel()
 ) {
     var username by remember { mutableStateOf("") }
@@ -307,12 +308,18 @@ fun CreateAccountScreen(
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "You can now return to login.",
-                                        color = Color(0xFF155724),
-                                        textAlign = TextAlign.Center
-                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            registerViewModel.resetRegistrationResult()
+                                            onAccountCreated()
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                                        shape = RoundedCornerShape(20.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Continue to Login", color = White)
+                                    }
                                 }
                             }
                         } else if (!message.isNullOrBlank()) {
@@ -332,24 +339,27 @@ fun CreateAccountScreen(
                         }
                     }
 
-                    Spacer(
-                        modifier = Modifier.height(12.dp)
-                    )
+                    val isSuccess = registrationResult?.first == true
+                    if (!isSuccess) {
+                        Spacer(
+                            modifier = Modifier.height(12.dp)
+                        )
 
-                    Button(
-                        onClick = {
-                            registerViewModel.resetRegistrationResult()
-                            onBack()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Transparent
-                        )
-                    ) {
-                        Text(
-                            text = "Back to Login",
-                            color = Navy
-                        )
+                        Button(
+                            onClick = {
+                                registerViewModel.resetRegistrationResult()
+                                onBack()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent
+                            )
+                        ) {
+                            Text(
+                                text = "Back to Login",
+                                color = Navy
+                            )
+                        }
                     }
                 }
             }
