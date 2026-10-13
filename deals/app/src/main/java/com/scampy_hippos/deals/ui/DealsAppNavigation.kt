@@ -121,24 +121,14 @@ fun DealsApp() {
 
         // LOGIN
         AppNavScreen.LOGIN -> {
-
             val localLoginViewModel: LoginViewModel = viewModel(
                 factory = remember {
                     object : androidx.lifecycle.ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(
-                            modelClass: Class<T>
-                        ): T {
-                            if (
-                                !modelClass.isAssignableFrom(
-                                    LoginViewModel::class.java
-                                )
-                            ) {
-                                throw IllegalArgumentException(
-                                    "Unknown ViewModel class: ${modelClass.name}"
-                                )
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
                             }
-
                             return LoginViewModel(authRepository) as T
                         }
                     }
@@ -147,34 +137,39 @@ fun DealsApp() {
 
             LoginScreen(
                 authRepository = authRepository,
-                onForgotPassword = {},
                 loginViewModel = localLoginViewModel,
-                onLoginSuccess = { _ ->
-
+                onForgotPassword = {},
+                // 1. ADDED: Handlers for your mandatory click events
+                onCreateAccount = {
+                    currentScreen = AppNavScreen.CREATE_ACCOUNT
+                },
+                onBypass = {
+                    // Handle what happens when bypassing login (e.g., skip to home/cover)
+                    currentScreen = AppNavScreen.COVER
+                },
+                // 2. FIXED: Added 'role ->' to accept the UserRole parameter passed by LoginScreen
+                onLoginSuccess = { role ->
                     if (isLoggingOut) {
                         // Ignore the old login-success state after logout.
                         isLoggingOut = false
                     } else {
                         scope.launch {
-                            val passcodeSet =
-                                passcodeManager.isPasscodeSet()
+                            val passcodeSet = passcodeManager.isPasscodeSet()
+                            val passcodeSkipped = passcodeManager.hasSkippedPasscode()
 
-                            val passcodeSkipped =
-                                passcodeManager.hasSkippedPasscode()
-
-                            currentScreen =
-                                if (passcodeSet || passcodeSkipped) {
-                                    // Returning user
-                                    AppNavScreen.COVER
-                                } else {
-                                    // First-time setup only
-                                    AppNavScreen.PASSCODE_SETUP
-                                }
+                            currentScreen = if (passcodeSet || passcodeSkipped) {
+                                // Returning user
+                                AppNavScreen.SECURE_APP
+                            } else {
+                                // First-time setup only
+                                AppNavScreen.PASSCODE_SETUP
+                            }
                         }
                     }
                 }
             )
         }
+
 
         // CREATE ACCOUNT
         AppNavScreen.CREATE_ACCOUNT -> {
@@ -267,7 +262,7 @@ fun DealsApp() {
                         // across normal logout.
                         authRepository.logoutUser()
 
-                        currentScreen = AppNavScreen.LOGIN
+                        currentScreen = AppNavScreen.COVER
                     }
                 }
             )
