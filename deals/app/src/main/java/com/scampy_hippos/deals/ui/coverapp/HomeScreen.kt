@@ -147,10 +147,9 @@ private fun TopAppBarRow(
                     .size(48.dp)
                     .shadow(12.dp, RoundedCornerShape(14.dp))
                     .background(Purple, RoundedCornerShape(14.dp))
-                    //.clickable { isMenuExpanded = true },
                     .clickable(enabled = interactive) {
-                    isMenuExpanded = true
-                },
+                        isMenuExpanded = true
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -246,7 +245,6 @@ private fun SearchBar(
             focusedContainerColor = Color(0xFFF8F8F8),
             unfocusedContainerColor = Color(0xFFF8F8F8)
         )
-
     )
 }
 
@@ -266,14 +264,14 @@ private fun HeroBanner() {
                 .align(Alignment.BottomCenter)
         )
 
-        // Hero Image - Adjust height/width directly to scale visually
+        // Hero Image
         Image(
             painter = painterResource(id = R.drawable.hero_fruits),
             contentDescription = "Grocery bag",
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .height(230.dp) // <-- Change this height to scale the bag up or down
-                .offset(x = 80.dp, y = 0.dp), // <-- Small positive offset so it sits nicely at the edge
+                .height(230.dp)
+                .offset(x = 80.dp, y = 0.dp),
             contentScale = ContentScale.FillHeight
         )
 
@@ -432,6 +430,7 @@ fun DealCard(
         )
     }
 }
+
 @Composable
 fun DealsBottomBar(
     onCartClick: () -> Unit,
@@ -518,7 +517,7 @@ fun DealsBottomBar(
                 },
                 modifier = Modifier.size(62.dp),
                 shape = CircleShape,
-                containerColor = MintBackground,
+                containerColor = MintBackground.copy(1.0f), // Fully opaque background color[cite: 1]
                 contentColor = White
             ) {
                 Icon(
@@ -562,7 +561,6 @@ fun DealsBottomBar(
     }
 }
 
-
 @Composable
 fun NavigationCircle(
     icon: ImageVector,
@@ -587,10 +585,8 @@ fun NavigationCircle(
     }
 }
 
-
 // ============================================================================
 // COVER TUTORIAL PREVIEW
-// Reuses real homepage components and highlights one feature per page.
 // ============================================================================
 
 @Composable
@@ -609,8 +605,6 @@ fun CoverTutorialPreview(
             )
     ) {
         when (highlight) {
-
-            // PAGE 1: Highlight actual homepage category chips.
             CoverTutorialHighlight.CATEGORIES -> {
                 Column(
                     modifier = Modifier
@@ -664,7 +658,6 @@ fun CoverTutorialPreview(
                 }
             }
 
-            // PAGE 2: Highlight the actual search field.
             CoverTutorialHighlight.SEARCH -> {
                 Column(
                     modifier = Modifier
@@ -712,7 +705,6 @@ fun CoverTutorialPreview(
                 }
             }
 
-            // PAGE 3: Highlight the actual floating cart button.
             CoverTutorialHighlight.CART -> {
                 Column(
                     modifier = Modifier
@@ -751,7 +743,6 @@ fun CoverTutorialPreview(
                         }
                     }
 
-                    // This uses the real bottom bar and cart button.
                     DealsBottomBar(
                         onCartClick = {},
                         onProfileClick = {},
@@ -764,12 +755,6 @@ fun CoverTutorialPreview(
     }
 }
 
-
-// ============================================================================
-// SPOTLIGHT WRAPPER
-// Blurs everything except the selected section.
-// ============================================================================
-
 @Composable
 private fun CoverPreviewSpotlight(
     highlighted: Boolean,
@@ -777,7 +762,6 @@ private fun CoverPreviewSpotlight(
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
-
         Box(
             modifier = Modifier.then(
                 if (highlighted) {
@@ -829,12 +813,6 @@ private fun CoverPreviewSpotlight(
     }
 }
 
-
-// ============================================================================
-// CROPPED VIEWPORT
-// Shows the relevant portion of a real homepage component.
-// ============================================================================
-
 @Composable
 private fun CoverCroppedSection(
     height: androidx.compose.ui.unit.Dp,
@@ -857,9 +835,6 @@ private fun CoverCroppedSection(
         )
     }
 }
-// ============================================================================
-// PREVIEW
-// ============================================================================
 
 @Preview(showBackground = true)
 @Composable
