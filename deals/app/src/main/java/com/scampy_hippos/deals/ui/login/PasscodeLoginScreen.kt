@@ -33,6 +33,7 @@ fun PasscodeLoginScreen(
 
     LaunchedEffect(uiState.isVerificationSuccess) {
         if (uiState.isVerificationSuccess) {
+            passcodeViewModel?.resetVerificationState()
             onSuccess()
         }
     }
@@ -47,7 +48,7 @@ fun PasscodeLoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SoftBlue.copy(alpha = 0.85f)),
+            .background(White.copy(alpha = 0.25f)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -61,7 +62,7 @@ fun PasscodeLoginScreen(
             Box(
                 modifier = Modifier
                     .background(
-                        color = Lavender.copy(alpha = 0.4f),
+                        color = MintBackground,
                         shape = RoundedCornerShape(24.dp)
                     )
                     .border(
@@ -98,7 +99,7 @@ fun PasscodeLoginScreen(
                             )
                             .border(
                                 width = 2.dp,
-                                color = if (isFilled) Navy else White,
+                                color = if (isFilled) Navy else Black,
                                 shape = CircleShape
                             )
                     )

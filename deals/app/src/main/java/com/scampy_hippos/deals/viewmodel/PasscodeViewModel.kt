@@ -56,6 +56,10 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(isSkipSuccess = false) }
     }
 
+    fun resetVerificationState() {
+        _uiState.update { it.copy(isVerificationSuccess = false, currentInput = "") }
+    }
+
     /**
      * Call this backend method whenever a digit key (0-9) is clicked in your UI.
      */
