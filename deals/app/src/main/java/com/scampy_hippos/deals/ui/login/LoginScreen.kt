@@ -69,7 +69,7 @@ fun LoginScreen(
     val uiState by (loginViewModel?.uiState ?: MutableLiveData(LoginUiState())).observeAsState(LoginUiState())
 
     LaunchedEffect(uiState.isLoggedIn) {
-        if (uiState.isLoggedIn) {
+        if (uiState.isLoggedIn && !uiState.isLoading) {
             onLoginSuccess?.invoke(uiState.userRole ?: UserRole.USER)
         }
     }
