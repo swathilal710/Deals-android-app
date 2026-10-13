@@ -111,10 +111,10 @@ fun DealsSecurityScreen(
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
         SecurityFeature("Notes", Icons.Default.EditNote, onNotesClick),
-        SecurityFeature("Messages", Icons.AutoMirrored.Filled.Message, onMessagesClick),
-        SecurityFeature("Funds", Icons.Default.AccountBalance, onFundsClick),
+        //SecurityFeature("Messages", Icons.AutoMirrored.Filled.Message, onMessagesClick),
+        //SecurityFeature("Funds", Icons.Default.AccountBalance, onFundsClick),
         SecurityFeature("24/7 Resources", Icons.Default.HealthAndSafety, onResourcesClick),
-        SecurityFeature("Safety Net", Icons.Default.PersonPin, onSafetyPlanClick)
+        //SecurityFeature("Safety Net", Icons.Default.PersonPin, onSafetyPlanClick)
     )
 
     var offsetX by remember { mutableFloatStateOf(0f) }
@@ -473,10 +473,10 @@ private fun DealsTilesGridPreview(highlightedTitle: String?) {
     val tiles = listOf(
         Triple("Documents", Icons.Default.Description, "Documents"),
         Triple("Notes", Icons.Default.EditNote, "Notes"),
-        Triple("Messages", Icons.AutoMirrored.Filled.Message, "Messages"),
-        Triple("Funds", Icons.Default.AccountBalance, "Funds"),
+        //Triple("Messages", Icons.AutoMirrored.Filled.Message, "Messages"),
+        //Triple("Funds", Icons.Default.AccountBalance, "Funds"),
         Triple("24/7 Resources", Icons.Default.HealthAndSafety, "24/7 Resources"),
-        Triple("Safety Net", Icons.Default.PersonPin, "Safety Net")
+        //Triple("Safety Net", Icons.Default.PersonPin, "Safety Net")
     )
 
     Column(

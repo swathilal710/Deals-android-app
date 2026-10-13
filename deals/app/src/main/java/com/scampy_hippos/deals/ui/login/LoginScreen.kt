@@ -258,16 +258,16 @@ fun LoginScreenPreview() {
 // TEMPORARY - FOR TESTING PURPOSES *********************************************************************************************
 @Composable
 fun BypassButton(onBypass: () -> Unit) {
-    Button(
-        onClick = onBypass,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Purple
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Text("Testing Bypass", color = Color.White)
-    }
+    //Button(
+    //    onClick = onBypass,
+    //    colors = ButtonDefaults.buttonColors(
+    //        containerColor = Purple
+    //    ),
+    //    modifier = Modifier
+    //        .fillMaxWidth()
+    //        .padding(vertical = 8.dp)
+    //) {
+    //    Text("Testing Bypass", color = Color.White)
+    //}
 }
 
