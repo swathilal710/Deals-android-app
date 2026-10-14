@@ -23,6 +23,10 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         checkInitialState()
     }
 
+    fun refreshState() {
+        checkInitialState()
+    }
+
     private fun checkInitialState() {
         viewModelScope.launch {
             val isSet = passcodeManager.isPasscodeSet()

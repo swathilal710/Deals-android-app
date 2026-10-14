@@ -34,6 +34,10 @@ fun PasscodeLoginScreen(
     val uiState by passcodeViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(PasscodeUiState()) }
 
+    LaunchedEffect(Unit) {
+        passcodeViewModel?.refreshState()
+    }
+
     LaunchedEffect(uiState.isCreationSuccess) {
         if (uiState.isCreationSuccess) {
             passcodeViewModel?.resetCreationState()

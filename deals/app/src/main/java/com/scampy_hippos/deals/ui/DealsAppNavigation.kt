@@ -68,10 +68,6 @@ fun DealsApp() {
         mutableStateOf(AppNavScreen.COVER_TUTORIAL)
     }
 
-    var isLoggingOut by remember {
-        mutableStateOf(false)
-    }
-
     when (currentScreen) {
 
         // COVER TUTORIAL
@@ -108,10 +104,22 @@ fun DealsApp() {
         AppNavScreen.COVER -> {
             HomeScreen(
                 onCartClick = {
-                    currentScreen = AppNavScreen.PASSCODE_CART
+                    scope.launch {
+                        currentScreen = if (passcodeManager.isPasscodeSet()) {
+                            AppNavScreen.PASSCODE_CART
+                        } else {
+                            AppNavScreen.LOGIN
+                        }
+                    }
                 },
                 onProfileClick = {
-                    currentScreen = AppNavScreen.LOGIN
+                    scope.launch {
+                        currentScreen = if (passcodeManager.isPasscodeSet()) {
+                            AppNavScreen.PASSCODE_CART
+                        } else {
+                            AppNavScreen.LOGIN
+                        }
+                    }
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -129,7 +137,8 @@ fun DealsApp() {
                             if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
                                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
                             }
-                            return LoginViewModel(authRepository) as T
+                            // Pass passcodeManager alongside authRepository here:
+                            return LoginViewModel(authRepository, passcodeManager) as T
                         }
                     }
                 }
@@ -149,21 +158,16 @@ fun DealsApp() {
                 },
                 // 2. FIXED: Added 'role ->' to accept the UserRole parameter passed by LoginScreen
                 onLoginSuccess = { role ->
-                    if (isLoggingOut) {
-                        // Ignore the old login-success state after logout.
-                        isLoggingOut = false
-                    } else {
-                        scope.launch {
-                            val passcodeSet = passcodeManager.isPasscodeSet()
-                            val passcodeSkipped = passcodeManager.hasSkippedPasscode()
+                    scope.launch {
+                        val passcodeSet = passcodeManager.isPasscodeSet()
+                        val passcodeSkipped = passcodeManager.hasSkippedPasscode()
 
-                            currentScreen = if (passcodeSet || passcodeSkipped) {
-                                // Returning user
-                                AppNavScreen.SECURE_APP
-                            } else {
-                                // First-time setup only
-                                AppNavScreen.PASSCODE_SETUP
-                            }
+                        currentScreen = if (passcodeSet || passcodeSkipped) {
+                            // Returning user
+                            AppNavScreen.PASSCODE_CART
+                        } else {
+                            // First-time setup only
+                            AppNavScreen.PASSCODE_SETUP
                         }
                     }
                 }
@@ -188,13 +192,13 @@ fun DealsApp() {
         AppNavScreen.PASSCODE_SETUP -> {
             PasscodeLoginScreen(
                 onCreationSuccess = {
-                    currentScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.SECURE_APP
                 },
                 onVerificationSuccess = {
-                    currentScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
-                    currentScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.SECURE_APP
                 }
             )
         }
@@ -255,11 +259,8 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.DEALS_TUTORIAL
                 },
                 onLogoutClick = {
-                    isLoggingOut = true
-
                     scope.launch {
-                        // Preserve the passcode and skip decision
-                        // across normal logout.
+                        passcodeManager.clearPasscode()
                         authRepository.logoutUser()
 
                         currentScreen = AppNavScreen.COVER

@@ -177,12 +177,14 @@ class PasscodeManager(
             return String(decryptedBytes, StandardCharsets.UTF_8)
         }
     }
+
     suspend fun getRemainingLockoutTime(): Long {
         val preferences = appContext.dataStore.data.first()
         val lockoutTime = preferences[KEY_LOCKOUT_TIMESTAMP] ?: 0L
         val currentTime = System.currentTimeMillis()
         return if (lockoutTime > 0 && currentTime < lockoutTime) lockoutTime - currentTime else 0L
     }
+
     fun clearFailedAttemptsMemory() {
         failedAttemptsMemory = 0
     }

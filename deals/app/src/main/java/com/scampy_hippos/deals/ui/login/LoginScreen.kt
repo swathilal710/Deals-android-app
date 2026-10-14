@@ -75,6 +75,7 @@ fun LoginScreen(
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn && !uiState.isLoading) {
             onLoginSuccess?.invoke(uiState.userRole ?: UserRole.USER)
+            loginViewModel?.resetState()
         }
     }
 
