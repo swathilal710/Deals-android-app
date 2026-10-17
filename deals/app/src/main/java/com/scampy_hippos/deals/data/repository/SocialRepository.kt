@@ -262,4 +262,77 @@ class SocialRepository {
             }
         }
     }
+    /**
+     * Saves or updates a personal, private note about a friend.
+     * The note document ID matches the friend's UID for clean 1:1 lookups.
+     */
+    fun saveNoteForFriend(currentUserId: String, friendId: String, noteContent: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or friend ID.")
+            return
+        }
+
+        val noteData = mapOf(
+            "friendId" to friendId,
+            "content" to noteContent.trim(),
+            "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+        )
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .set(noteData)
+            .addOnSuccessListener {
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, e.localizedMessage)
+            }
+    }
+
+    /**
+     * Fetches a single private note for a specific friend profile view.
+     * Returns null if no note has been created yet.
+     */
+    fun getNoteForFriend(currentUserId: String, friendId: String, onResult: (Boolean, String?, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, null, "Invalid user session or friend ID.")
+            return
+        }
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .get()
+            .addOnSuccessListener { doc ->
+                if (doc.exists()) {
+                    val content = doc.getString("content")
+                    onResult(true, content, null)
+                } else {
+                    onResult(true, null, null) // Success, but no note exists yet
+                }
+            }
+            .addOnFailureListener { e ->
+                onResult(false, null, e.localizedMessage)
+            }
+    }
+
+    /**
+     * Deletes a private note if a user clears out the text field or removes it.
+     */
+    fun deleteNoteForFriend(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or friend ID.")
+            return
+        }
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .delete()
+            .addOnSuccessListener {
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, e.localizedMessage)
+            }
+    }
+
 }
