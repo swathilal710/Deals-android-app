@@ -8,6 +8,7 @@ import com.scampy_hippos.deals.data.repository.SocialRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 // UI state tracker for finding/adding a user
 sealed class SocialUiState {
@@ -33,6 +34,10 @@ class SocialViewModel(
     // Real-time stream of incoming request user UIDs
     private val _incomingRequests = MutableStateFlow<List<String>>(emptyList())
     val incomingRequests: StateFlow<List<String>> = _incomingRequests.asStateFlow()
+
+    // Tracks the private note input state, loading states, and error handling
+    private val _noteUiState = MutableStateFlow(FriendNoteUiState())
+    val noteUiState: StateFlow<FriendNoteUiState> = _noteUiState.asStateFlow()
 
     /**
      * Start listening for real-time contacts (friends & requests).
@@ -145,5 +150,103 @@ class SocialViewModel(
      */
     fun resetUiState() {
         _uiState.value = SocialUiState.Idle
+    }
+
+    /* =====================================================================================
+     * Private Friend Notes Operations
+     * ===================================================================================== */
+
+    /**
+     * Call this when navigating into a specific friend's details/profile view.
+     */
+    fun loadNoteForFriend(friendId: String, currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: ""
+        if (uid.isBlank() || friendId.isBlank()) {
+            _noteUiState.update { it.copy(errorMessage = "Invalid user session or friend profile reference.") }
+            return
+        }
+
+        _noteUiState.update { it.copy(isLoading = true, errorMessage = null, isSaveSuccess = false) }
+
+        repository.getNoteForFriend(uid, friendId) { success, content, error ->
+            if (success) {
+                _noteUiState.update {
+                    it.copy(
+                        noteText = content ?: "",
+                        isLoading = false
+                    )
+                }
+            } else {
+                _noteUiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = error ?: "Failed to retrieve saved notes."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Updates the local notes input string representation as the user types text.
+     */
+    fun onNoteTextChanged(newText: String) {
+        _noteUiState.update {
+            it.copy(
+                noteText = newText,
+                isSaveSuccess = false
+            )
+        }
+    }
+
+    /**
+     * Commits the current state notes string to Firestore. Automatically converts completely
+     * blank notes into a safe document deletion invocation for clean database upkeep.
+     */
+    fun saveNote(friendId: String, currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: ""
+        if (uid.isBlank() || friendId.isBlank()) {
+            _noteUiState.update { it.copy(errorMessage = "Failed to save. Verification error.") }
+            return
+        }
+
+        val currentText = _noteUiState.value.noteText.trim()
+        _noteUiState.update { it.copy(isSaving = true, errorMessage = null) }
+
+        if (currentText.isEmpty()) {
+            repository.deleteNoteForFriend(uid, friendId) { success, error ->
+                handleNoteSaveResult(success, error, "")
+            }
+        } else {
+            repository.saveNoteForFriend(uid, friendId, currentText) { success, error ->
+                handleNoteSaveResult(success, error, currentText)
+            }
+        }
+    }
+
+    private fun handleNoteSaveResult(success: Boolean, error: String?, updatedText: String) {
+        if (success) {
+            _noteUiState.update {
+                it.copy(
+                    noteText = updatedText,
+                    isSaving = false,
+                    isSaveSuccess = true
+                )
+            }
+        } else {
+            _noteUiState.update {
+                it.copy(
+                    isSaving = false,
+                    errorMessage = error ?: "An error occurred while saving your note change."
+                )
+            }
+        }
+    }
+
+    /**
+     * Dismisses active error tags from the Note layout interface.
+     */
+    fun clearNoteError() {
+        _noteUiState.update { it.copy(errorMessage = null) }
     }
 }
