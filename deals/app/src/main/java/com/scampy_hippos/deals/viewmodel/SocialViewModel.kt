@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.scampy_hippos.deals.data.model.ContactStatus
 
 // UI state tracker for finding/adding a user
 sealed class SocialUiState {
@@ -248,5 +249,42 @@ class SocialViewModel(
      */
     fun clearNoteError() {
         _noteUiState.update { it.copy(errorMessage = null) }
+    }
+    private val _isSafeToStay = MutableStateFlow(true)
+    val isSafeToStay: StateFlow<Boolean> = _isSafeToStay.asStateFlow()
+
+    /**
+     * Toggles the "safe to stay" status and pushes the update to a specific friend.
+     */
+    fun toggleMySafeStatus(currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: ""
+        if (uid.isBlank()) {
+            _uiState.value = SocialUiState.Error("Must be logged in to modify safety status.")
+            return
+        }
+
+        // 1. Gather all currently active trusted friend IDs from your existing contact stream
+        val activeFriendIds = _contacts.value
+            .filter { it.status == ContactStatus.TRUSTED }
+            .map { it.id }
+
+        // 2. Look at the current state of a friend to determine the opposite switch target (simulate toggle action)
+        // If your own status is tracked elsewhere, replace this with your preference source.
+        // For now, we will look at whether any active friend is currently displaying true/false to reverse it.
+        val currentStatusValue = _contacts.value.firstOrNull { it.isTrusted }?.isSafeToStay ?: true
+        val targetSafeState = !currentStatusValue
+
+        _uiState.value = SocialUiState.Loading
+
+        // 3. Fire the bulk repository command
+        repository.updateMySafeStatusForFriends(uid, activeFriendIds, targetSafeState) { success, error ->
+            if (success) {
+                _uiState.value = SocialUiState.Success("Safety status updated successfully.")
+                // Refresh contacts list to synchronize local view changes immediately
+                startListeningForContacts(uid)
+            } else {
+                _uiState.value = SocialUiState.Error(error ?: "Failed to sync safety toggle across contacts.")
+            }
+        }
     }
 }
