@@ -10,5 +10,6 @@ data class PasscodeUiState(
     val isVerificationSuccess: Boolean = false,
     val hasSkipped: Boolean = false,
     val showSkipPrompt: Boolean = false,
-    val isSkipSuccess: Boolean = false
+    val isSkipSuccess: Boolean = false,
+    val attemptsAlertMessage: String? = null
 )

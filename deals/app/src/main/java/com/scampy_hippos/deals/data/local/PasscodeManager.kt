@@ -185,6 +185,17 @@ class PasscodeManager(
         return if (lockoutTime > 0 && currentTime < lockoutTime) lockoutTime - currentTime else 0L
     }
 
+    /**
+     * Exposes the current volatile failed attempts total count to the ViewModel layer.
+     */
+    fun getFailedAttemptsCount(): Int {
+        return failedAttemptsMemory
+    }
+
+    /**
+     * Clear active volatile failed attempts historical counters completely.
+     * Fulfills Requirement: Wiped automatically on a "quick exit" or after successful notice readout.
+     */
     fun clearFailedAttemptsMemory() {
         failedAttemptsMemory = 0
     }
