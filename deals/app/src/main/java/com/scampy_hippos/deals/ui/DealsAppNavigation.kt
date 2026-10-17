@@ -1,4 +1,3 @@
-
 package com.scampy_hippos.deals.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
@@ -64,8 +64,20 @@ fun DealsApp() {
         PasscodeManager(context)
     }
 
+    // Initialize the OnboardingManager to read first-time access state
+    val onboardingManager = remember {
+        OnboardingManager(context)
+    }
+
+    // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
-        mutableStateOf(AppNavScreen.COVER_TUTORIAL)
+        mutableStateOf(
+            if (onboardingManager.isFirstTimeLaunch()) {
+                AppNavScreen.COVER_TUTORIAL
+            } else {
+                AppNavScreen.COVER
+            }
+        )
     }
 
     when (currentScreen) {
@@ -75,12 +87,15 @@ fun DealsApp() {
             TutorialScreen(
                 pages = CoverTutorialPages,
                 onLoginClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.LOGIN
                 },
                 onGetStartedClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.CREATE_ACCOUNT
                 },
                 onCloseClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.COVER
                 }
             )
