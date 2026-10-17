@@ -6,7 +6,9 @@ import android.location.Location
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestore
 import com.scampy_hippos.deals.data.network.LocationPayload
 import kotlin.coroutines.resume
 import kotlinx.coroutines.channels.awaitClose
@@ -18,7 +20,7 @@ class LocationRepository(context: Context) {
 
     // Initialize API clients for hardware and cloud
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-    private val firestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
 
     /**
      * Captures the precise coordinates directly from device hardware.

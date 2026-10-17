@@ -17,9 +17,36 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
     private val locationRepository = LocationRepository(application.applicationContext)
     private val firebaseAuth = FirebaseAuth.getInstance()
 
-    // NEW - Data pipeline storage state for tracking an external contact
+    // Data pipeline storage state for tracking an external contact
     private val _trackedUserLocation = MutableStateFlow<LocationPayload?>(null)
     val trackedUserLocation: StateFlow<LocationPayload?> = _trackedUserLocation.asStateFlow()
+
+    // Holds the dynamic tracking time string status (e.g., "Live", "Last seen 3 minutes ago")
+    private val _locationTimeStatus = MutableStateFlow("Offline")
+    val locationTimeStatus: StateFlow<String> = _locationTimeStatus.asStateFlow()
+
+    init {
+        // Starts our clock loop engine automatically when the ViewModel is created
+        startTimeTrackerTicker()
+    }
+
+    /**
+     * TIMER TICKER ENGINE: Runs indefinitely in the background.
+     * Forces an update calculation check every 30 seconds to refresh the elapsed minutes string.
+     */
+    private fun startTimeTrackerTicker() {
+        viewModelScope.launch {
+            while (true) {
+                val payload = _trackedUserLocation.value
+                if (payload != null) {
+                    _locationTimeStatus.value = payload.getMinutesAgoStatus()
+                } else {
+                    _locationTimeStatus.value = "Offline"
+                }
+                delay(30000) // Wakes up every 30 seconds to maintain low battery overhead
+            }
+        }
+    }
 
     /**
      * Call this function to start a loop that continuously sends
@@ -49,7 +76,7 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * NEW - RECIPIENT LISTENER MANAGEMENT:
+     * RECIPIENT LISTENER MANAGEMENT:
      * Connects the backend listener loop to track a chosen user (e.g., your trusted contact).
      * Automatically captures the incoming data stream and pushes it into the state pipe.
      */
@@ -58,12 +85,14 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
             println("BACKEND: Attaching consumer data-stream for user: $friendUserId")
 
             locationRepository.listenToUserLocation(friendUserId).collect { incomingPayload ->
-                // Every time the friend updates their document, this collector triggers
                 println("BACKEND CONSUMER: Received fresh coordinates -> Lat: ${incomingPayload?.latitude}, Lng: ${incomingPayload?.longitude}")
 
-                // Exposes the coordinates downstream safely
                 _trackedUserLocation.value = incomingPayload
+
+                // Instantly update status string the split-second a fresh network packet lands
+                _locationTimeStatus.value = incomingPayload?.getMinutesAgoStatus() ?: "Offline"
             }
         }
     }
 }
+

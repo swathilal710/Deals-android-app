@@ -17,4 +17,14 @@ data class LocationPayload(
 
     // Unix timestamp capturing exactly when the coordinates were recorded
     val timestamp: Long = System.currentTimeMillis()
-)
+){fun getMinutesAgoStatus(): String {
+    val diffMillis = System.currentTimeMillis() - timestamp
+    val diffMinutes = (diffMillis / 60_000).toInt()
+
+    return when {
+        diffMinutes < 1 -> "Live"
+        diffMinutes == 1 -> "Last seen 1 minute ago"
+        else -> "Last seen $diffMinutes minutes ago"
+    }
+}
+}
