@@ -47,8 +47,6 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-
-
     fun skipPasscode() {
         if (_uiState.value.isPasscodeSet) return
 
@@ -66,7 +64,6 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
-
 
     fun resetSkipState() {
         _uiState.update { it.copy(isSkipSuccess = false) }
@@ -137,7 +134,27 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 // SCENARIO B: Verification / Unlock Mode
                 when (val result = passcodeManager.verifyPasscode(passcode)) {
                     is PasscodeManager.VerificationResult.Success -> {
-                        _uiState.update { it.copy(isVerificationSuccess = true, currentInput = "") }
+                        // 1. Check if there are any stored failed attempts from an intruder guessing pins
+                        // Assuming getFailedAttemptsCount() is available on your PasscodeManager.
+                        // If your signature matches another pattern, fetch it via your preferred local storage lookup here.
+                        val failedCount = passcodeManager.getFailedAttemptsCount()
+
+                        val alertMsg = if (failedCount > 0) {
+                            "Security Notice: There were $failedCount unsuccessful attempts to unlock the secure vault since your last login."
+                        } else {
+                            null
+                        }
+
+                        // 2. Clear out the historical memory counter immediately so it resets for next time
+                        passcodeManager.clearFailedAttemptsMemory()
+
+                        _uiState.update {
+                            it.copy(
+                                isVerificationSuccess = true,
+                                currentInput = "",
+                                attemptsAlertMessage = alertMsg
+                            )
+                        }
                     }
                     is PasscodeManager.VerificationResult.InvalidPasscode -> {
                         _uiState.update {
@@ -184,13 +201,23 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         lockoutTimer?.cancel()
     }
+
     fun onQuickExitTriggered() {
         passcodeManager.clearFailedAttemptsMemory()
         _uiState.update {
             it.copy(
                 currentInput = "",
-                errorMessage = null
+                errorMessage = null,
+                attemptsAlertMessage = null
             )
         }
+    }
+
+    /**
+     * Clear active security notification messages from the screen.
+     * Call this when the user clicks 'Dismiss' or 'OK' on the warning interface.
+     */
+    fun clearAlertMessage() {
+        _uiState.update { it.copy(attemptsAlertMessage = null) }
     }
 }
