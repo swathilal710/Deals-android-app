@@ -7,9 +7,7 @@ plugins {
 
 android {
     namespace = "com.scampy_hippos.deals"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.scampy_hippos.deals"
@@ -31,6 +29,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -75,7 +74,7 @@ dependencies {
     // 5. Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.firestore)  // This handles your location database now!
     implementation(libs.firebase.storage)
 
     // 6. Testing
@@ -87,12 +86,17 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    
-    implementation(libs.androidx.compose.material.icons.core)
-    implementation(libs.androidx.compose.material.icons.extended)
-    //Glide for products
+
+    // Glide for products
     implementation("com.github.bumptech.glide:glide:4.16.0")
-    //For splash screen
+
+    // For splash screen
     implementation("androidx.core:core-splashscreen:1.0.1")
-    }
+
+    // For location features
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.accompanist:accompanist-permissions:0.34.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+}
+
 
