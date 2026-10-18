@@ -97,6 +97,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+
+    //For notifications
+    implementation(platform("com.google.firebase:firebase-bom:33.1.0")) // Use the latest BOM version
+    implementation("com.google.firebase:firebase-messaging")
 }
 
 

@@ -142,8 +142,8 @@ class SocialRepository {
 
         friendsRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null) return@addSnapshotListener
-            val friendIds = snapshot.documents.map { it.id }
-            if (friendIds.isEmpty()) {
+            val friendDocs = snapshot.documents
+            if (friendDocs.isEmpty()) {
                 friendsList = emptyList()
                 publishCombined()
                 return@addSnapshotListener
@@ -151,30 +151,37 @@ class SocialRepository {
 
             var count = 0
             val items = mutableListOf<ContactItem>()
-            for (friendId in friendIds) {
+            for (friendDoc in friendDocs) {
+                val friendId = friendDoc.id
+
+                // 1. Read the real-time status flag written by your friend from the friendship document
+                val friendSafeStatus = friendDoc.getBoolean("isSafeToStay") ?: true
+
                 firestore.collection("users").document(friendId).get().addOnSuccessListener { doc ->
                     if (doc.exists()) {
                         val username = doc.getString("username") ?: friendId
                         val name = doc.getString("name") ?: ""
                         val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+
                         items.add(
                             ContactItem(
                                 id = friendId,
                                 username = username,
                                 name = name,
                                 initials = initials,
-                                status = ContactStatus.TRUSTED
+                                status = ContactStatus.TRUSTED,
+                                isSafeToStay = friendSafeStatus // 2. Pass it safely into your UI model mapping
                             )
                         )
                     }
                     count++
-                    if (count == friendIds.size) {
+                    if (count == friendDocs.size) {
                         friendsList = items
                         publishCombined()
                     }
                 }.addOnFailureListener {
                     count++
-                    if (count == friendIds.size) {
+                    if (count == friendDocs.size) {
                         friendsList = items
                         publishCombined()
                     }
@@ -212,13 +219,14 @@ class SocialRepository {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.TRUSTED
+                                        status = ContactStatus.TRUSTED,
+                                        isSafeToStay = true // Pending requests default to true initially
                                     )
                                 )
                                 // Promote locally to friends and cleanup request
                                 firestore.collection("users").document(currentUserId)
                                     .collection("friends").document(reqId)
-                                    .set(mapOf("status" to "active"))
+                                    .set(mapOf("status" to "active", "isSafeToStay" to true))
                                 firestore.collection("users").document(currentUserId)
                                     .collection("friend_requests").document(reqId)
                                     .delete()
@@ -230,7 +238,8 @@ class SocialRepository {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.PENDING_RECEIVED
+                                        status = ContactStatus.PENDING_RECEIVED,
+                                        isSafeToStay = true
                                     )
                                 )
                             }
@@ -241,7 +250,8 @@ class SocialRepository {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.PENDING_SENT
+                                        status = ContactStatus.PENDING_SENT,
+                                        isSafeToStay = true
                                     )
                                 )
                             }
@@ -262,6 +272,7 @@ class SocialRepository {
             }
         }
     }
+
     /**
      * Saves or updates a personal, private note about a friend.
      * The note document ID matches the friend's UID for clean 1:1 lookups.
@@ -334,5 +345,44 @@ class SocialRepository {
                 onResult(false, e.localizedMessage)
             }
     }
+    fun updateSafeStatusForFriend(currentUserId: String, friendId: String, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or friend ID.")
+            return
+        }
 
+        // Write directly into the friend's subcollection folder under our ID node
+        firestore.collection("users").document(friendId)
+            .collection("friends").document(currentUserId)
+            .update("isSafeToStay", isSafe)
+            .addOnSuccessListener {
+                onResult(true, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, e.localizedMessage)
+            }
+    }
+    fun updateMySafeStatusForFriends(currentUserId: String, friendIds: List<String>, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank()) {
+            onResult(false, "Invalid user session.")
+            return
+        }
+        if (friendIds.isEmpty()) {
+            onResult(true, null) // No friends to update yet, succeed silently
+            return
+        }
+
+        val batch = firestore.batch()
+
+        // Loop through each friend ID and apply the update to our folder inside their subcollection
+        for (friendId in friendIds) {
+            val friendRef = firestore.collection("users").document(friendId)
+                .collection("friends").document(currentUserId)
+            batch.update(friendRef, "isSafeToStay", isSafe)
+        }
+
+        batch.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
 }
