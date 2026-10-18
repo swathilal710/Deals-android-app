@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,19 +121,25 @@ fun DealsApp() {
             HomeScreen(
                 onCartClick = {
                     scope.launch {
-                        currentScreen = if (passcodeManager.isPasscodeSet()) {
-                            AppNavScreen.PASSCODE_CART
-                        } else {
-                            AppNavScreen.LOGIN
+                        val isLoggedIn = authRepository.getCurrentUser() != null
+                        val isPasscodeSet = passcodeManager.isPasscodeSet()
+
+                        currentScreen = when {
+                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
+                            isLoggedIn -> AppNavScreen.SECURE_APP
+                            else -> AppNavScreen.LOGIN
                         }
                     }
                 },
                 onProfileClick = {
                     scope.launch {
-                        currentScreen = if (passcodeManager.isPasscodeSet()) {
-                            AppNavScreen.PASSCODE_CART
-                        } else {
-                            AppNavScreen.LOGIN
+                        val isLoggedIn = authRepository.getCurrentUser() != null
+                        val isPasscodeSet = passcodeManager.isPasscodeSet()
+
+                        currentScreen = when {
+                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
+                            isLoggedIn -> AppNavScreen.SECURE_APP
+                            else -> AppNavScreen.LOGIN
                         }
                     }
                 },
@@ -144,6 +151,17 @@ fun DealsApp() {
 
         // LOGIN
         AppNavScreen.LOGIN -> {
+            LaunchedEffect(Unit) {
+                if (authRepository.getCurrentUser() != null) {
+                    val passcodeSet = passcodeManager.isPasscodeSet()
+                    currentScreen = if (passcodeSet) {
+                        AppNavScreen.PASSCODE_CART
+                    } else {
+                        AppNavScreen.SECURE_APP
+                    }
+                }
+            }
+
             val localLoginViewModel: LoginViewModel = viewModel(
                 factory = remember {
                     object : androidx.lifecycle.ViewModelProvider.Factory {
