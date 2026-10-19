@@ -101,6 +101,11 @@ dependencies {
     //For notifications
     implementation(platform("com.google.firebase:firebase-bom:33.1.0")) // Use the latest BOM version
     implementation("com.google.firebase:firebase-messaging")
+
+    // Retrofit for API calls
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    // Gson Converter to parse JSON responses
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
 }
 
 
