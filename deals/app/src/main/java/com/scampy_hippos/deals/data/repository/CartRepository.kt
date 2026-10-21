@@ -1,152 +1,177 @@
 package com.scampy_hippos.deals.data.repository
 
-import android.content.Context
-import com.scampy_hippos.deals.data.database.CartDao
-import com.scampy_hippos.deals.data.database.FavouriteDao
-import com.scampy_hippos.deals.data.model.FavouriteItem
-import com.scampy_hippos.deals.data.model.ProductItem
+import com.scampy_hippos.deals.data.database.CartItemDao
+import com.scampy_hippos.deals.data.database.FavoriteRecipeDao
+import com.scampy_hippos.deals.data.database.PantryItemDao
+import com.scampy_hippos.deals.data.model.CartItemEntity
+import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
+import com.scampy_hippos.deals.data.model.Meal
+import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.remote.RetrofitClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 class CartRepository(
-    private val context: Context,
-    private val cartDao: CartDao,
-    private val favouriteDao: FavouriteDao
+    private val favoriteRecipeDao: FavoriteRecipeDao,
+    private val cartItemDao: CartItemDao,
+    private val pantryItemDao: PantryItemDao
 ) {
+    private val apiService = RetrofitClient.apiService
 
-    // --- ROOM DATABASE OPERATIONS ---
-
-    /**
-     * Observes the list of items currently added to the shopping cart.
-     * Room automatically updates this Flow whenever the database changes.
-     */
-    val cartItems: Flow<List<ProductItem>> = cartDao.getCartItems()
+    // ==========================================
+    // 1. RECIPE NETWORK OPERATIONS
+    // ==========================================
 
     /**
-     * Adds an item to the shopping cart or updates it if it exists.
+     * Searches for online recipes matching a keyword string via the Retrofit client.
      */
-    suspend fun addItemToCart(productItem: ProductItem) {
-        withContext(Dispatchers.IO) {
-            cartDao.insertOrUpdateItem(productItem)
-        }
-    }
-
-    /**
-     * Removes an item from the shopping cart.
-     */
-    suspend fun removeItemFromCart(productItem: ProductItem) {
-        withContext(Dispatchers.IO) {
-            cartDao.removeCartItem(productItem)
-        }
-    }
-
-    // --- CSV PARSING OPERATIONS WITH AUTO-CATEGORIZATION ---
-
-    /**
-     * Reads the products catalog from your local assets CSV file.
-     * Dispatchers.IO pushes the heavy file reading onto a safe background thread.
-     */
-    suspend fun loadCatalogFromCsv(fileName: String = "data.csv"): List<ProductItem> {
+    suspend fun searchRecipes(keyword: String): List<Meal>? {
         return withContext(Dispatchers.IO) {
-            val productList = mutableListOf<ProductItem>()
-            try {
-                context.assets.open(fileName).bufferedReader().useLines { lines ->
-                    // Drop the header line: productImage, brand, title, description, packageSizing, uom, pricing
-                    lines.drop(1).forEach { line ->
-                        val columns = line.split(",")
-                        if (columns.size >= 6) {
-                            // Extract and clean the title string
-                            val titleText = columns[2].trim()
+            apiService.searchRecipes(keyword).meals
+        }
+    }
 
-                            // Automatically calculate the item's category based on its title text
-                            val calculatedCategory = determineCategory(titleText)
+    // ==========================================
+    // 2. FAVORITE RECIPES DATABASE OPERATIONS
+    // ==========================================
 
-                            productList.add(
-                                ProductItem(
-                                    productImage = columns[0].trim(),
-                                    brand = columns[1].trim(),
-                                    title = titleText,
-                                    description = columns[3].trim(),
-                                    packageSizing = columns[4].trim(),
-                                    uom = columns[5].trim(),
-                                    pricing = columns.getOrNull(6)?.trim() ?: "",
-                                    category = calculatedCategory // Assigning the computed category string
-                                )
-                            )
-                        }
-                    }
-                }
-            } catch (e: IOException) {
-                e.printStackTrace()
+    /**
+     * Real-time stream tracking every recipe the user has saved as a favorite.
+     */
+    val allFavoriteRecipes: Flow<List<FavoriteRecipeEntity>> = favoriteRecipeDao.getAllFavorites()
+
+    /**
+     * Observes whether an individual recipe has already been favorited by its unique string id.
+     */
+    fun checkIsFavorite(mealId: String): Flow<Boolean> {
+        return favoriteRecipeDao.isRecipeFavorite(mealId)
+    }
+
+    /**
+     * Saves a full formatted recipe object into your Room database.
+     */
+    suspend fun saveToFavorites(recipe: FavoriteRecipeEntity) {
+        withContext(Dispatchers.IO) {
+            favoriteRecipeDao.insertFavorite(recipe)
+        }
+    }
+
+    /**
+     * Removes a recipe from the local favorites table using its unique id.
+     */
+    suspend fun removeFromFavorites(mealId: String) {
+        withContext(Dispatchers.IO) {
+            favoriteRecipeDao.deleteFavoriteById(mealId)
+        }
+    }
+
+    // ==========================================
+    // 3. SHOPPING CART ITEM OPERATIONS
+    // ==========================================
+
+    /**
+     * Observes the dynamic checklist of ingredients added into the shopping cart table.
+     */
+    val cartItems: Flow<List<CartItemEntity>> = cartItemDao.getCartItems()
+
+    /**
+     * Inserts or updates an individual ingredient line item into the shopping cart.
+     */
+    suspend fun addItemToCart(cartItem: CartItemEntity) {
+        withContext(Dispatchers.IO) {
+            cartItemDao.insertSingleCartItem(cartItem)
+        }
+    }
+
+    /**
+     * Takes an ingredient collection from a favorite recipe and unpacks them cleanly
+     * to save the whole batch to the database at once.
+     */
+    suspend fun addIngredientsToCart(recipe: FavoriteRecipeEntity) {
+        withContext(Dispatchers.IO) {
+            val itemsToInsert = recipe.ingredients.map { ingredient ->
+                CartItemEntity(
+                    ingredientName = ingredient.name,
+                    measure = ingredient.measure,
+                    sourceMealTitle = recipe.title,
+                    isChecked = false
+                )
             }
-            productList
+            if (itemsToInsert.isNotEmpty()) {
+                cartItemDao.insertCartItems(itemsToInsert)
+            }
         }
     }
 
     /**
-     * Smart text matcher that handles mixed titles (like "milk chocolate")
-     * and maps keywords to their structural categories automatically.
+     * Updates an item's current state (e.g., toggling its checkmark selection in the UI).
      */
-    private fun determineCategory(title: String): String {
-        val lowerTitle = title.lowercase()
-
-        return when {
-            // 1. SNACKS / CANDY EXCLUSIONS (Catches words like "milk chocolate" before the dairy checker sees it)
-            lowerTitle.contains("chocolate") || lowerTitle.contains("candy") ||
-                    lowerTitle.contains("chips") || lowerTitle.contains("cookie") -> "Groceries"
-
-            // 2. ALTERNATIVE MILKS EXCLUSIONS
-            lowerTitle.contains("almond milk") || lowerTitle.contains("coconut milk") -> "Groceries"
-
-            // 3. DAIRY RULES
-            lowerTitle.contains("milk") || lowerTitle.contains("cheese") ||
-                    lowerTitle.contains("yogurt") || lowerTitle.contains("butter") ||
-                    lowerTitle.contains("cream") -> "Dairy"
-
-            // 4. PRODUCE RULES
-            lowerTitle.contains("apple") || lowerTitle.contains("banana") ||
-                    lowerTitle.contains("salad") || lowerTitle.contains("tomato") ||
-                    lowerTitle.contains("berry") || lowerTitle.contains("potato") -> "Produce"
-
-            // 5. MEAT & SEAFOOD RULES
-            lowerTitle.contains("chicken") || lowerTitle.contains("beef") ||
-                    lowerTitle.contains("pork") || lowerTitle.contains("salmon") ||
-                    lowerTitle.contains("steak") || lowerTitle.contains("bacon") -> "Meat & Seafood"
-
-            // 6. GENERAL PANTRY / GROCERIES CATCH-ALL
-            lowerTitle.contains("bread") || lowerTitle.contains("cereal") ||
-                    lowerTitle.contains("pasta") || lowerTitle.contains("rice") ||
-                    lowerTitle.contains("sauce") -> "Groceries"
-
-            // Fallback for items that don't match anything above
-            else -> "Other"
-        }
-    }
-
-    // --- FAVORITES DATABASE OPERATIONS ---
-
-    /**
-     * Observes the list of items saved to user Favourites.
-     */
-    val favoriteItems: Flow<List<FavouriteItem>> = favouriteDao.getFavouriteItems()
-
-    /**
-     * Saves a FavouriteItem object to the Room database table.
-     */
-    suspend fun addItemToFavorites(item: FavouriteItem) {
+    suspend fun updateCartItem(cartItem: CartItemEntity) {
         withContext(Dispatchers.IO) {
-            favouriteDao.insertFavourite(item)
+            cartItemDao.updateCartItem(cartItem)
         }
     }
 
     /**
-     * Deletes a FavouriteItem object from the Room database table.
+     * Removes a specific item entry cleanly from your shopping cart checklist table.
      */
-    suspend fun removeItemFromFavorites(item: FavouriteItem) {
+    suspend fun removeItemFromCart(cartItem: CartItemEntity) {
         withContext(Dispatchers.IO) {
-            favouriteDao.removeFavourite(item)
+            cartItemDao.removeCartItem(cartItem)
+        }
+    }
+
+    /**
+     * Wipes out all active items inside the user's checklist.
+     */
+    suspend fun clearCart() {
+        withContext(Dispatchers.IO) {
+            cartItemDao.clearAllCartItems()
+        }
+    }
+    // ==========================================
+    // 4. PANTRY ITEM OPERATIONS
+    // ==========================================
+
+    /**
+     * Observes the dynamic inventory of food items the user has at home.
+     */
+    val pantryItems: Flow<List<PantryItemEntity>> = pantryItemDao.getAllPantryItems()
+
+    /**
+     * Saves a new item or updates an existing item tracking quantity inside the pantry table.
+     */
+    suspend fun addItemToPantry(item: PantryItemEntity) {
+        withContext(Dispatchers.IO) {
+            pantryItemDao.insertPantryItem(item)
+        }
+    }
+
+    /**
+     * Modifies stock details or changes existing quantities inside the database tracking.
+     */
+    suspend fun updatePantryItem(item: PantryItemEntity) {
+        withContext(Dispatchers.IO) {
+            pantryItemDao.updatePantryItem(item)
+        }
+    }
+
+    /**
+     * Deletes an item row out of your local pantry inventory checklist.
+     */
+    suspend fun removeItemFromPantry(item: PantryItemEntity) {
+        withContext(Dispatchers.IO) {
+            pantryItemDao.removePantryItem(item)
+        }
+    }
+
+    /**
+     * Completely sweeps all records out of your active stock tracking grid.
+     */
+    suspend fun clearPantry() {
+        withContext(Dispatchers.IO) {
+            pantryItemDao.clearPantry()
         }
     }
 }
