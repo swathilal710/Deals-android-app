@@ -96,7 +96,7 @@ fun PasscodeLoginScreen(
                     },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = White
+                    color = Navy
                 )
             }
 
