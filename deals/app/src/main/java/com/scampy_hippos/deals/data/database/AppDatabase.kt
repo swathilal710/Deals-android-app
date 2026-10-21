@@ -29,9 +29,10 @@ import com.scampy_hippos.deals.data.model.RecipeTypeConverters
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun uploadedFileDao(): UploadedFileDao
-    abstract fun cartItemDao(): CartItemEntity
+    abstract fun cartItemDao(): CartItemDao
     abstract fun favouriteDao(): FavouriteDao
     abstract fun favoriteRecipeDao(): FavoriteRecipeDao
+    abstract fun pantryItemDao(): PantryItemDao
 
     companion object {
         @Volatile
