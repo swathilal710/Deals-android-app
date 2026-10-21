@@ -24,17 +24,31 @@ import com.scampy_hippos.deals.viewmodel.PasscodeViewModel
 
 @Composable
 fun PasscodeLoginScreen(
-    onSuccess: () -> Unit,
+    onCreationSuccess: () -> Unit,
+    onVerificationSuccess: () -> Unit,
     onSkip: () -> Unit,
-    passcodeViewModel: PasscodeViewModel? = if (LocalInspectionMode.current) null else viewModel()
+    isCartEntry: Boolean = false,
+    passcodeViewModel: PasscodeViewModel? =
+        if (LocalInspectionMode.current) null else viewModel()
 ) {
     val uiState by passcodeViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(PasscodeUiState()) }
 
+    LaunchedEffect(Unit) {
+        passcodeViewModel?.refreshState()
+    }
+
+    LaunchedEffect(uiState.isCreationSuccess) {
+        if (uiState.isCreationSuccess) {
+            passcodeViewModel?.resetCreationState()
+            onCreationSuccess()
+        }
+    }
+
     LaunchedEffect(uiState.isVerificationSuccess) {
         if (uiState.isVerificationSuccess) {
             passcodeViewModel?.resetVerificationState()
-            onSuccess()
+            onVerificationSuccess()
         }
     }
 
@@ -74,7 +88,12 @@ fun PasscodeLoginScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (uiState.isPasscodeSet) "Enter Passcode" else "Create Passcode",
+                    text = when {
+                        isCartEntry && uiState.isPasscodeSet -> "Enter Passcode"
+                        isCartEntry -> "Create Passcode to Enter DEALS"
+                        uiState.isPasscodeSet -> "Enter Passcode"
+                        else -> "Create Passcode"
+                    },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = White
@@ -179,7 +198,8 @@ fun PasscodeLoginScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (!uiState.isPasscodeSet) {
+
+                        if (!isCartEntry && !uiState.isPasscodeSet) {
                             TextButton(
                                 onClick = { passcodeViewModel?.skipPasscode() },
                                 modifier = Modifier.size(72.dp)
@@ -194,6 +214,7 @@ fun PasscodeLoginScreen(
                         } else {
                             Spacer(modifier = Modifier.size(72.dp))
                         }
+
 
                         NumpadButton(digit = '0', onClick = { passcodeViewModel?.onDigitEntered('0') })
 
@@ -214,6 +235,7 @@ fun PasscodeLoginScreen(
                 }
             }
 
+/*
             Spacer(modifier = Modifier.height(16.dp))
             TextButton(
                 onClick = { passcodeViewModel?.clearAndResetOnLogout() }
@@ -224,6 +246,7 @@ fun PasscodeLoginScreen(
                     color = White.copy(alpha = 0.7f)
                 )
             }
+            */
         }
     }
 }
@@ -255,5 +278,5 @@ private fun NumpadButton(
 @Preview(showBackground = true)
 @Composable
 fun PasscodeLoginScreenPreview() {
-    PasscodeLoginScreen(onSuccess = {}, onSkip = {})
+    PasscodeLoginScreen(onCreationSuccess = {}, onVerificationSuccess = {}, onSkip = {})
 }

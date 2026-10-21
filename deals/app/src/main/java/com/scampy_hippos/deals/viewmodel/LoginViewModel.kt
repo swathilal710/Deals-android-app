@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
+import com.scampy_hippos.deals.data.local.PasscodeManager
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 data class LoginUiState(
     val isLoading: Boolean = false,
@@ -15,9 +18,8 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    // FIX: Remove the default "= AuthRepository()" initialization to ensure it strictly
-    // relies on the shared, authenticated state container provided by DealsApp.
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val passcodeManager: PasscodeManager
 ) : ViewModel() {
 
     private val _uiState = MutableLiveData(LoginUiState())
@@ -43,7 +45,7 @@ class LoginViewModel(
                         _uiState.postValue(
                             LoginUiState(
                                 isLoggedIn = true,
-                                userRole = role,
+                                userRole = role ?: UserRole.USER, // Default if role lookup fails but auth worked
                                 error = roleError
                             )
                         )
@@ -67,17 +69,19 @@ class LoginViewModel(
         }
     }
 
+    /**
+     * Call this inside your UI tier right after performing navigation
+     * to clear out cached successful authentication states.
+     */
     fun resetState() {
         _uiState.value = LoginUiState()
     }
 
-    fun logout() {
+    suspend fun logout() {
         authRepository.logoutUser()
-        _uiState.value = LoginUiState(
-            isLoggedIn = false,
-            userRole = null,
-            error = null,
-            isLoading = false
-        )
+        viewModelScope.launch {
+            passcodeManager.clearPasscode()
+        }
+        resetState() // Reused resetState to cleanly wipe the state on logout
     }
 }

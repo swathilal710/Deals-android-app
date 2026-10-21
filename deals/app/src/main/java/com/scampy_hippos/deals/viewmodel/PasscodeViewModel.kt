@@ -23,6 +23,10 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         checkInitialState()
     }
 
+    fun refreshState() {
+        checkInitialState()
+    }
+
     private fun checkInitialState() {
         viewModelScope.launch {
             val isSet = passcodeManager.isPasscodeSet()
@@ -44,16 +48,29 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun skipPasscode() {
-        _uiState.update {
-            it.copy(
-                isSkipSuccess = true,
-                currentInput = ""
-            )
+        if (_uiState.value.isPasscodeSet) return
+
+        viewModelScope.launch {
+            passcodeManager.setSkippedPasscode(true)
+
+            _uiState.update {
+                it.copy(
+                    hasSkipped = true,
+                    showSkipPrompt = false,
+                    isSkipSuccess = true,
+                    currentInput = "",
+                    errorMessage = null
+                )
+            }
         }
     }
 
     fun resetSkipState() {
         _uiState.update { it.copy(isSkipSuccess = false) }
+    }
+
+    fun resetCreationState() {
+        _uiState.update { it.copy(isCreationSuccess = false, currentInput = "") }
     }
 
     fun resetVerificationState() {
@@ -106,7 +123,7 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 if (registered) {
                     passcodeManager.setSkippedPasscode(false)
                     _uiState.update {
-                        it.copy(isPasscodeSet = true, currentInput = "", isVerificationSuccess = true)
+                        it.copy(isPasscodeSet = true, currentInput = "", isCreationSuccess = true)
                     }
                 } else {
                     _uiState.update {
@@ -117,7 +134,27 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
                 // SCENARIO B: Verification / Unlock Mode
                 when (val result = passcodeManager.verifyPasscode(passcode)) {
                     is PasscodeManager.VerificationResult.Success -> {
-                        _uiState.update { it.copy(isVerificationSuccess = true, currentInput = "") }
+                        // 1. Check if there are any stored failed attempts from an intruder guessing pins
+                        // Assuming getFailedAttemptsCount() is available on your PasscodeManager.
+                        // If your signature matches another pattern, fetch it via your preferred local storage lookup here.
+                        val failedCount = passcodeManager.getFailedAttemptsCount()
+
+                        val alertMsg = if (failedCount > 0) {
+                            "Security Notice: There were $failedCount unsuccessful attempts to unlock the secure vault since your last login."
+                        } else {
+                            null
+                        }
+
+                        // 2. Clear out the historical memory counter immediately so it resets for next time
+                        passcodeManager.clearFailedAttemptsMemory()
+
+                        _uiState.update {
+                            it.copy(
+                                isVerificationSuccess = true,
+                                currentInput = "",
+                                attemptsAlertMessage = alertMsg
+                            )
+                        }
                     }
                     is PasscodeManager.VerificationResult.InvalidPasscode -> {
                         _uiState.update {
@@ -164,13 +201,23 @@ class PasscodeViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         lockoutTimer?.cancel()
     }
+
     fun onQuickExitTriggered() {
         passcodeManager.clearFailedAttemptsMemory()
         _uiState.update {
             it.copy(
                 currentInput = "",
-                errorMessage = null
+                errorMessage = null,
+                attemptsAlertMessage = null
             )
         }
+    }
+
+    /**
+     * Clear active security notification messages from the screen.
+     * Call this when the user clicks 'Dismiss' or 'OK' on the warning interface.
+     */
+    fun clearAlertMessage() {
+        _uiState.update { it.copy(attemptsAlertMessage = null) }
     }
 }

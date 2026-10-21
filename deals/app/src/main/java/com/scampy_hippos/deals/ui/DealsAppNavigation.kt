@@ -9,15 +9,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
@@ -26,20 +30,14 @@ import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
+import com.scampy_hippos.deals.ui.notes.NotesScreen
+import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
 import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.scampy_hippos.deals.viewmodel.PasscodeViewModel
-import com.scampy_hippos.deals.viewmodel.LoginViewModel // Added missing ViewModel import
-import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
-import com.scampy_hippos.deals.ui.notes.NotesScreen
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import com.scampy_hippos.deals.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.ViewModel
 
 enum class AppNavScreen {
     COVER_TUTORIAL,
@@ -47,7 +45,8 @@ enum class AppNavScreen {
     COVER,
     LOGIN,
     CREATE_ACCOUNT,
-    PASSCODE,
+    PASSCODE_SETUP,
+    PASSCODE_CART,
     SECURE_APP,
     DOCUMENT_UPLOAD,
     ALERTS,
@@ -62,26 +61,48 @@ fun DealsApp() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    var currentScreen by remember {
-        mutableStateOf(AppNavScreen.COVER_TUTORIAL)
+    val passcodeManager = remember {
+        PasscodeManager(context)
     }
-    var isLoggingOut by remember { mutableStateOf(false) }
+
+    // Initialize the OnboardingManager to read first-time access state
+    val onboardingManager = remember {
+        OnboardingManager(context)
+    }
+
+    // Set the initial starting screen dynamically based on local device persistence
+    var currentScreen by remember {
+        mutableStateOf(
+            if (onboardingManager.isFirstTimeLaunch()) {
+                AppNavScreen.COVER_TUTORIAL
+            } else {
+                AppNavScreen.COVER
+            }
+        )
+    }
+
     when (currentScreen) {
+
+        // COVER TUTORIAL
         AppNavScreen.COVER_TUTORIAL -> {
             TutorialScreen(
                 pages = CoverTutorialPages,
                 onLoginClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.LOGIN
                 },
                 onGetStartedClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.CREATE_ACCOUNT
                 },
                 onCloseClick = {
+                    onboardingManager.markOnboardingComplete()
                     currentScreen = AppNavScreen.COVER
                 }
             )
         }
 
+        // DEALS TUTORIAL
         AppNavScreen.DEALS_TUTORIAL -> {
             TutorialScreen(
                 pages = DealsTutorialPages,
@@ -95,13 +116,32 @@ fun DealsApp() {
             )
         }
 
+        // GROCERY COVER APP
         AppNavScreen.COVER -> {
             HomeScreen(
                 onCartClick = {
-                    currentScreen = AppNavScreen.PASSCODE
+                    scope.launch {
+                        val isLoggedIn = authRepository.getCurrentUser() != null
+                        val isPasscodeSet = passcodeManager.isPasscodeSet()
+
+                        currentScreen = when {
+                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
+                            isLoggedIn -> AppNavScreen.SECURE_APP
+                            else -> AppNavScreen.LOGIN
+                        }
+                    }
                 },
                 onProfileClick = {
-                    currentScreen = AppNavScreen.LOGIN
+                    scope.launch {
+                        val isLoggedIn = authRepository.getCurrentUser() != null
+                        val isPasscodeSet = passcodeManager.isPasscodeSet()
+
+                        currentScreen = when {
+                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
+                            isLoggedIn -> AppNavScreen.SECURE_APP
+                            else -> AppNavScreen.LOGIN
+                        }
+                    }
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -109,14 +149,29 @@ fun DealsApp() {
             )
         }
 
+        // LOGIN
         AppNavScreen.LOGIN -> {
-            println("NAV_DEBUG: Entered LOGIN branch in DealsApp")
+            LaunchedEffect(Unit) {
+                if (authRepository.getCurrentUser() != null) {
+                    val passcodeSet = passcodeManager.isPasscodeSet()
+                    currentScreen = if (passcodeSet) {
+                        AppNavScreen.PASSCODE_CART
+                    } else {
+                        AppNavScreen.SECURE_APP
+                    }
+                }
+            }
+
             val localLoginViewModel: LoginViewModel = viewModel(
                 factory = remember {
                     object : androidx.lifecycle.ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
                         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            return LoginViewModel(authRepository) as T
+                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                            }
+                            // Pass passcodeManager alongside authRepository here:
+                            return LoginViewModel(authRepository, passcodeManager) as T
                         }
                     }
                 }
@@ -125,51 +180,80 @@ fun DealsApp() {
             LoginScreen(
                 authRepository = authRepository,
                 loginViewModel = localLoginViewModel,
-                onCreateAccount = { currentScreen = AppNavScreen.CREATE_ACCOUNT },
                 onForgotPassword = {},
-                onBypass = {
-                    println("NAV_DEBUG: LoginScreen triggered onBypass!")
-                    currentScreen = AppNavScreen.PASSCODE
+                // 1. ADDED: Handlers for your mandatory click events
+                onCreateAccount = {
+                    currentScreen = AppNavScreen.CREATE_ACCOUNT
                 },
-                onLoginSuccess = { userRole ->
-                    // 2. Intercept and block the redirection loop if a logout action is currently running
-                    if (isLoggingOut) {
-                        println("NAV_DEBUG: Blocked an automated onLoginSuccess loop during logout!")
-                        // Safely reset the lock once the initial UI rendering frame clears out
-                        isLoggingOut = false
-                    } else {
-                        println("NAV_DEBUG: LoginScreen triggered legitimate onLoginSuccess!")
-                        currentScreen = AppNavScreen.PASSCODE
+                onBypass = {
+                    // Handle what happens when bypassing login (e.g., skip to home/cover)
+                    currentScreen = AppNavScreen.COVER
+                },
+                // 2. FIXED: Added 'role ->' to accept the UserRole parameter passed by LoginScreen
+                onLoginSuccess = { role ->
+                    scope.launch {
+                        val passcodeSet = passcodeManager.isPasscodeSet()
+                        val passcodeSkipped = passcodeManager.hasSkippedPasscode()
+
+                        currentScreen = if (passcodeSet || passcodeSkipped) {
+                            // Returning user
+                            AppNavScreen.PASSCODE_CART
+                        } else {
+                            // First-time setup only
+                            AppNavScreen.PASSCODE_SETUP
+                        }
                     }
                 }
             )
         }
 
 
+        // CREATE ACCOUNT
         AppNavScreen.CREATE_ACCOUNT -> {
             CreateAccountScreen(
                 onBack = {
+                    currentScreen = AppNavScreen.LOGIN
+                },
+                onAccountCreated = {
+                    // Register first, then log in.
                     currentScreen = AppNavScreen.LOGIN
                 }
             )
         }
 
-        AppNavScreen.PASSCODE -> {
-            println("NAV_DEBUG: Entered PASSCODE branch in DealsApp")
-            // Local instantiation ensures passcode attempt states and indicators are empty
-            val localPasscodeViewModel: PasscodeViewModel = viewModel()
-
+        // INITIAL PASSCODE SETUP
+        AppNavScreen.PASSCODE_SETUP -> {
             PasscodeLoginScreen(
-                passcodeViewModel = localPasscodeViewModel,
-                onSuccess = {
+                onCreationSuccess = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onVerificationSuccess = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
-                    currentScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.SECURE_APP
                 }
             )
         }
 
+        // CART -> DEALS PASSCODE GATE
+        AppNavScreen.PASSCODE_CART -> {
+            PasscodeLoginScreen(
+                isCartEntry = true,
+                onCreationSuccess = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onVerificationSuccess = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onSkip = {
+                    // Do not bypass authentication into DEALS.
+                    currentScreen = AppNavScreen.PASSCODE_CART
+                }
+            )
+        }
+
+        // DOCUMENT UPLOAD
         AppNavScreen.DOCUMENT_UPLOAD -> {
             DocumentUploadScreen(
                 onBack = {
@@ -181,37 +265,44 @@ fun DealsApp() {
             )
         }
 
+        // SECURE DEALS APP
         AppNavScreen.SECURE_APP -> {
             DealsSecurityScreen(
-                onExitToCover = { currentScreen = AppNavScreen.COVER },
-                onDocumentsClick = { currentScreen = AppNavScreen.DOCUMENT_UPLOAD },
-                onNotesClick = { currentScreen = AppNavScreen.NOTES },
+                onExitToCover = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onDocumentsClick = {
+                    currentScreen = AppNavScreen.DOCUMENT_UPLOAD
+                },
+                onNotesClick = {
+                    currentScreen = AppNavScreen.NOTES
+                },
                 onMessagesClick = {},
-                onTrustedContactsClick = { currentScreen = AppNavScreen.TRUSTED_CONTACTS },
-                onResourcesClick = { currentScreen = AppNavScreen.RESOURCES },
+                onTrustedContactsClick = {
+                    currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                },
+                onResourcesClick = {
+                    currentScreen = AppNavScreen.RESOURCES
+                },
                 onSafetyPlanClick = {},
-                onAlertsClick = { currentScreen = AppNavScreen.ALERTS },
-                onTutorialClick = { currentScreen = AppNavScreen.DEALS_TUTORIAL },
+                onAlertsClick = {
+                    currentScreen = AppNavScreen.ALERTS
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.DEALS_TUTORIAL
+                },
                 onLogoutClick = {
-                    // 3. Activate the navigation transition lock immediately
-                    isLoggingOut = true
-
                     scope.launch {
-                        val manager = PasscodeManager(context)
-                        manager.clearPasscode()
-                        manager.setSkippedPasscode(false)
-                        manager.clearFailedAttemptsMemory()
-
+                        passcodeManager.clearPasscode()
                         authRepository.logoutUser()
 
-                        withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            currentScreen = AppNavScreen.LOGIN
-                        }
+                        currentScreen = AppNavScreen.COVER
                     }
                 }
             )
         }
 
+        // ALERTS
         AppNavScreen.ALERTS -> {
             Surface(
                 modifier = Modifier.fillMaxSize()
@@ -228,8 +319,11 @@ fun DealsApp() {
                             text = "Alerts Screen",
                             style = MaterialTheme.typography.headlineMedium
                         )
+
                         Button(
-                            onClick = { currentScreen = AppNavScreen.SECURE_APP }
+                            onClick = {
+                                currentScreen = AppNavScreen.SECURE_APP
+                            }
                         ) {
                             Text("Back to Security")
                         }
@@ -238,6 +332,7 @@ fun DealsApp() {
             }
         }
 
+        // TRUSTED CONTACTS
         AppNavScreen.TRUSTED_CONTACTS -> {
             TrustedContactsScreen(
                 onBack = {
@@ -249,6 +344,7 @@ fun DealsApp() {
             )
         }
 
+        // NOTES
         AppNavScreen.NOTES -> {
             NotesScreen(
                 onBack = {
@@ -257,6 +353,7 @@ fun DealsApp() {
             )
         }
 
+        // CANADA RESOURCES
         AppNavScreen.RESOURCES -> {
             CanadaResourcesScreen(
                 onBack = {
