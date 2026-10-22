@@ -84,6 +84,24 @@ fun DealsApp() {
         )
     }
 
+    // If a user has not created a passcode upon opening the app, log them out
+    LaunchedEffect(Unit) {
+        if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+            passcodeManager.clearPasscode()
+            authRepository.logoutUser()
+        }
+    }
+
+    fun handleExitToCover() {
+        scope.launch {
+            if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+                passcodeManager.clearPasscode()
+                authRepository.logoutUser()
+            }
+            currentScreen = AppNavScreen.COVER
+        }
+    }
+
     when (currentScreen) {
 
         // COVER TUTORIAL
@@ -259,7 +277,7 @@ fun DealsApp() {
                         passcodeManager.setSkippedPasscode(true)
                     }
                     isCartFlow = false
-                    currentScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.SECURE_APP
                 }
             )
         }
@@ -275,7 +293,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover() //Should not be able to skip
                 }
             )
         }
@@ -287,7 +305,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onCoverBack = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 }
             )
         }
@@ -296,7 +314,7 @@ fun DealsApp() {
         AppNavScreen.SECURE_APP -> {
             DealsSecurityScreen(
                 onExitToCover = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 },
                 onDocumentsClick = {
                     currentScreen = AppNavScreen.DOCUMENT_UPLOAD
@@ -366,7 +384,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onExitToCover = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 }
             )
         }
@@ -376,6 +394,9 @@ fun DealsApp() {
             NotesScreen(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
+                },
+                onCoverBack = {
+                    handleExitToCover()
                 }
             )
         }
