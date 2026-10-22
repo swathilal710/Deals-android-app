@@ -234,8 +234,14 @@ fun LoginScreen(
 
                     if (uiState.isLoggedIn) {
                         Spacer(modifier = Modifier.height(12.dp))
+                        val roleText = when (uiState.userRole) {
+                            UserRole.ADMIN -> "Admin"
+                            UserRole.SUPPORT -> "Support"
+                            UserRole.TRUSTED_USER -> "Trusted User"
+                            else -> "Standard User"
+                        }
                         Text(
-                            text = "Login successful! (${if (uiState.userRole == UserRole.TRUSTED_USER) "Trusted User" else "Standard User"})",
+                            text = "Login successful! ($roleText)",
                             color = Navy
                         )
                     }

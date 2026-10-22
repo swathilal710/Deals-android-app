@@ -11,7 +11,9 @@ data class MessagePayload(
     val messageId: String = UUID.randomUUID().toString(),
     val senderId: String = "",
     val text: String = "",
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val isAnonymous: Boolean = false,
+    val recipientRole: String? = null
 ) {
     // Prefix tag used to identify a location message on the wire
     companion object {
