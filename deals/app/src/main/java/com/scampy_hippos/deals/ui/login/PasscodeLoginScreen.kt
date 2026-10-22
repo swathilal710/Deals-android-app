@@ -89,9 +89,8 @@ fun PasscodeLoginScreen(
             ) {
                 Text(
                     text = when {
-                        isCartEntry && uiState.isPasscodeSet -> "Enter Passcode"
-                        isCartEntry -> "Create Passcode to Enter DEALS"
                         uiState.isPasscodeSet -> "Enter Passcode"
+                        isCartEntry -> "Create Passcode"
                         else -> "Create Passcode"
                     },
                     fontSize = 20.sp,
@@ -155,12 +154,12 @@ fun PasscodeLoginScreen(
                     .wrapContentHeight(),
                 shape = RoundedCornerShape(32.dp),
                 color = Lavender.copy(alpha = 0.35f),
-                shadowElevation = 8.dp
+                shadowElevation = 4.dp
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     // Row 1: 1, 2, 3
                     Row(
@@ -199,16 +198,24 @@ fun PasscodeLoginScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
-                        if (!isCartEntry && !uiState.isPasscodeSet) {
-                            TextButton(
+                        if (!uiState.isPasscodeSet) {
+                            Button(
                                 onClick = { passcodeViewModel?.skipPasscode() },
-                                modifier = Modifier.size(72.dp)
+                                modifier = Modifier.size(72.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White.copy(alpha = 0.25f),
+                                    contentColor = White
+                                ),
+                                contentPadding = PaddingValues(0.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                             ) {
                                 Text(
                                     text = "Skip",
-                                    fontSize = 15.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = White
+                                    color = Navy,
+                                    maxLines = 1
                                 )
                             }
                         } else {
@@ -227,7 +234,7 @@ fun PasscodeLoginScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Backspace,
                                 contentDescription = "Delete",
-                                tint = White,
+                                tint = Navy,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -235,18 +242,18 @@ fun PasscodeLoginScreen(
                 }
             }
 
-/*
-            Spacer(modifier = Modifier.height(16.dp))
-            TextButton(
-                onClick = { passcodeViewModel?.clearAndResetOnLogout() }
-            ) {
-                Text(
-                    text = "Reset Passcode",
-                    fontSize = 12.sp,
-                    color = White.copy(alpha = 0.7f)
-                )
-            }
-            */
+            /*
+                        Spacer(modifier = Modifier.height(16.dp))
+                        TextButton(
+                            onClick = { passcodeViewModel?.clearAndResetOnLogout() }
+                        ) {
+                            Text(
+                                text = "Reset Passcode",
+                                fontSize = 12.sp,
+                                color = White.copy(alpha = 0.7f)
+                            )
+                        }
+                        */
         }
     }
 }
