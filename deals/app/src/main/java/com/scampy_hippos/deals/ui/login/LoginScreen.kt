@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -35,27 +37,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
-import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
-import com.scampy_hippos.deals.ui.theme.PaleMint
-import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LoginUiState
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
-
-import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.lifecycle.MutableLiveData
 
 @Composable
 fun LoginScreen(
@@ -69,6 +74,10 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val loginButtonFocusRequester = remember { FocusRequester() }
 
     val uiState by (loginViewModel?.uiState ?: MutableLiveData(LoginUiState())).observeAsState(LoginUiState())
 
@@ -130,13 +139,21 @@ fun LoginScreen(
                 ) {
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it },
+                        onValueChange = { email = it.replace("\n", "").replace("\r", "") },
+                        singleLine = true,
                         placeholder = {
                             Text(
                                 text = "Email/Username",
                                 color = Navy
                             )
                         },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -153,13 +170,25 @@ fun LoginScreen(
 
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = { password = it.replace("\n", "").replace("\r", "") },
+                        singleLine = true,
                         placeholder = {
                             Text(
                                 text = "Password",
                                 color = Navy
                             )
                         },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                keyboardController?.hide()
+                                loginButtonFocusRequester.requestFocus()
+                                loginViewModel?.login(email, password)
+                            }
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(15.dp),
                         visualTransformation = if (passwordVisible) {
@@ -206,10 +235,14 @@ fun LoginScreen(
 
                     Button(
                         onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
                             loginViewModel?.login(email, password)
                         },
                         enabled = !uiState.isLoading,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(loginButtonFocusRequester),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Navy
                         ),
