@@ -70,15 +70,36 @@ fun DealsApp() {
         OnboardingManager(context)
     }
 
+    var isCartFlow by remember { mutableStateOf(false) }
+
     // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
         mutableStateOf(
             if (onboardingManager.isFirstTimeLaunch()) {
-                AppNavScreen.COVER_TUTORIAL
+                AppNavScreen.COVER_TUTORIAL //First time launch -> show Tutorial
             } else {
-                AppNavScreen.COVER
+                AppNavScreen.COVER //Returning launch -> go straight to Home Cover Screen
+
             }
         )
+    }
+
+    // If a user has not created a passcode upon opening the app, log them out
+    LaunchedEffect(Unit) {
+        if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+            passcodeManager.clearPasscode()
+            authRepository.logoutUser()
+        }
+    }
+
+    fun handleExitToCover() {
+        scope.launch {
+            if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+                passcodeManager.clearPasscode()
+                authRepository.logoutUser()
+            }
+            currentScreen = AppNavScreen.COVER
+        }
     }
 
     when (currentScreen) {
@@ -122,24 +143,24 @@ fun DealsApp() {
                 onCartClick = {
                     scope.launch {
                         val isLoggedIn = authRepository.getCurrentUser() != null
-                        val isPasscodeSet = passcodeManager.isPasscodeSet()
 
-                        currentScreen = when {
-                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
-                            isLoggedIn -> AppNavScreen.SECURE_APP
-                            else -> AppNavScreen.LOGIN
+                        if (isLoggedIn) {
+                            currentScreen = AppNavScreen.PASSCODE_CART
+                        } else {
+                            isCartFlow = true
+                            currentScreen = AppNavScreen.LOGIN
                         }
                     }
                 },
                 onProfileClick = {
                     scope.launch {
                         val isLoggedIn = authRepository.getCurrentUser() != null
-                        val isPasscodeSet = passcodeManager.isPasscodeSet()
 
-                        currentScreen = when {
-                            isLoggedIn && isPasscodeSet -> AppNavScreen.PASSCODE_CART
-                            isLoggedIn -> AppNavScreen.SECURE_APP
-                            else -> AppNavScreen.LOGIN
+                        if (isLoggedIn) {
+                            currentScreen = AppNavScreen.PASSCODE_CART
+                        } else {
+                            isCartFlow = true
+                            currentScreen = AppNavScreen.LOGIN
                         }
                     }
                 },
@@ -154,10 +175,16 @@ fun DealsApp() {
             LaunchedEffect(Unit) {
                 if (authRepository.getCurrentUser() != null) {
                     val passcodeSet = passcodeManager.isPasscodeSet()
-                    currentScreen = if (passcodeSet) {
-                        AppNavScreen.PASSCODE_CART
+                    val passcodeSkipped = passcodeManager.hasSkippedPasscode()
+                    if (passcodeSet || passcodeSkipped) {
+                        if (isCartFlow) {
+                            isCartFlow = false
+                            currentScreen = AppNavScreen.PASSCODE_CART
+                        } else {
+                            currentScreen = AppNavScreen.COVER
+                        }
                     } else {
-                        AppNavScreen.SECURE_APP
+                        currentScreen = AppNavScreen.PASSCODE_SETUP
                     }
                 }
             }
@@ -195,12 +222,15 @@ fun DealsApp() {
                         val passcodeSet = passcodeManager.isPasscodeSet()
                         val passcodeSkipped = passcodeManager.hasSkippedPasscode()
 
-                        currentScreen = if (passcodeSet || passcodeSkipped) {
-                            // Returning user
-                            AppNavScreen.PASSCODE_CART
+                        if (passcodeSet || passcodeSkipped) {
+                            if (isCartFlow) {
+                                isCartFlow = false
+                                currentScreen = AppNavScreen.PASSCODE_CART
+                            } else {
+                                currentScreen = AppNavScreen.COVER
+                            }
                         } else {
-                            // First-time setup only
-                            AppNavScreen.PASSCODE_SETUP
+                            currentScreen = AppNavScreen.PASSCODE_SETUP
                         }
                     }
                 }
@@ -215,7 +245,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.LOGIN
                 },
                 onAccountCreated = {
-                    // Register first, then log in.
+                    authRepository.logoutUser() //clear Firebase session so redirect to login right away after account creation
                     currentScreen = AppNavScreen.LOGIN
                 }
             )
@@ -225,12 +255,28 @@ fun DealsApp() {
         AppNavScreen.PASSCODE_SETUP -> {
             PasscodeLoginScreen(
                 onCreationSuccess = {
-                    currentScreen = AppNavScreen.SECURE_APP
+                    //when user clicks cart while logged out, isCartFlow becomes True
+                    //Takes them directly to DEALS
+                    if (isCartFlow) {
+                        isCartFlow = false
+                        currentScreen = AppNavScreen.SECURE_APP
+                    } else {
+                        currentScreen = AppNavScreen.COVER
+                    }
                 },
                 onVerificationSuccess = {
-                    currentScreen = AppNavScreen.SECURE_APP
+                    if (isCartFlow) {
+                        isCartFlow = false
+                        currentScreen = AppNavScreen.SECURE_APP
+                    } else {
+                        currentScreen = AppNavScreen.COVER
+                    }
                 },
                 onSkip = {
+                    scope.launch {
+                        passcodeManager.setSkippedPasscode(true)
+                    }
+                    isCartFlow = false
                     currentScreen = AppNavScreen.SECURE_APP
                 }
             )
@@ -247,8 +293,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
-                    // Do not bypass authentication into DEALS.
-                    currentScreen = AppNavScreen.PASSCODE_CART
+                    handleExitToCover() //Should not be able to skip
                 }
             )
         }
@@ -260,7 +305,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onCoverBack = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 }
             )
         }
@@ -269,7 +314,7 @@ fun DealsApp() {
         AppNavScreen.SECURE_APP -> {
             DealsSecurityScreen(
                 onExitToCover = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 },
                 onDocumentsClick = {
                     currentScreen = AppNavScreen.DOCUMENT_UPLOAD
@@ -339,7 +384,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onExitToCover = {
-                    currentScreen = AppNavScreen.COVER
+                    handleExitToCover()
                 }
             )
         }
@@ -349,6 +394,9 @@ fun DealsApp() {
             NotesScreen(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
+                },
+                onCoverBack = {
+                    handleExitToCover()
                 }
             )
         }

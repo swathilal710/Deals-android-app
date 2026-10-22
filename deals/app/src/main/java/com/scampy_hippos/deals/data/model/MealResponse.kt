@@ -9,5 +9,7 @@ data class Meal(
     val strMeal: String,       // Recipe Title
     val strInstructions: String, // Step-by-step instructions
     val strMealThumb: String,   // Image URL
-    val strYoutube: String?     // Video Link
+    val strYoutube: String?,     // Video Link
+    val strCategory: String?,   // Keep it here!
+    val strArea: String?
 )
