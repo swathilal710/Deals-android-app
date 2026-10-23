@@ -30,6 +30,8 @@ import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
+import com.scampy_hippos.deals.ui.messaging.ChatDetailScreen
+import com.scampy_hippos.deals.ui.messaging.MessagesEmptyScreen
 import com.scampy_hippos.deals.ui.notes.NotesScreen
 import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
@@ -52,7 +54,9 @@ enum class AppNavScreen {
     ALERTS,
     TRUSTED_CONTACTS,
     RESOURCES,
-    NOTES
+    NOTES,
+    MESSAGING_HOME,
+    MESSAGING_CHAT
 }
 
 @Composable
@@ -71,6 +75,7 @@ fun DealsApp() {
     }
 
     var isCartFlow by remember { mutableStateOf(false) }
+    var selectedContactName by remember { mutableStateOf("Name") }
 
     // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
@@ -322,7 +327,9 @@ fun DealsApp() {
                 onNotesClick = {
                     currentScreen = AppNavScreen.NOTES
                 },
-                onMessagesClick = {},
+                onMessagesClick = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
+                },
                 onTrustedContactsClick = {
                     currentScreen = AppNavScreen.TRUSTED_CONTACTS
                 },
@@ -406,6 +413,29 @@ fun DealsApp() {
             CanadaResourcesScreen(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
+                }
+            )
+        }
+
+        // Messaging Home
+        AppNavScreen.MESSAGING_HOME -> {
+            MessagesEmptyScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onContactSelect = { contact ->
+                    selectedContactName = contact.name.ifBlank { contact.username }
+                    currentScreen = AppNavScreen.MESSAGING_CHAT
+                }
+            )
+        }
+
+        // Messaging Chat
+        AppNavScreen.MESSAGING_CHAT -> {
+            ChatDetailScreen(
+                contactName = selectedContactName,
+                onBack = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
                 }
             )
         }
