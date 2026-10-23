@@ -139,4 +139,63 @@ class ChatRepository {
             registration.remove()
         }
     }
+
+    /**
+     * Allows a User or Trusted User to send an anonymous message directly to Support Staff.
+     * The message sender identity is masked as "ANONYMOUS" and the [isAnonymous] flag is set to true.
+     */
+    fun sendAnonymousSupportMessage(
+        messageText: String,
+        onResult: ((Boolean, String?) -> Unit)? = null
+    ) {
+        if (messageText.isBlank()) {
+            onResult?.invoke(false, "Message content cannot be empty.")
+            return
+        }
+
+        val supportMessage = MessagePayload(
+            senderId = "ANONYMOUS",
+            text = messageText.trim(),
+            timestamp = System.currentTimeMillis(),
+            isAnonymous = true,
+            recipientRole = "SUPPORT"
+        )
+
+        firestore.collection("support_messages")
+            .document(supportMessage.messageId)
+            .set(supportMessage)
+            .addOnSuccessListener {
+                println("SUPPORT CHAT: Anonymous support message successfully routed!")
+                onResult?.invoke(true, null)
+            }
+            .addOnFailureListener { e ->
+                println("SUPPORT CHAT ERROR: Failed to send anonymous message -> ${e.message}")
+                onResult?.invoke(false, e.localizedMessage)
+            }
+    }
+
+    /**
+     * Listens in real time to anonymous support messages sent to support staff.
+     */
+    fun listenToSupportMessages(): Flow<List<MessagePayload>> = callbackFlow {
+        val collectionRef = firestore.collection("support_messages")
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+
+        val registration = collectionRef.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+
+            if (snapshot != null) {
+                val messages = snapshot.toObjects(MessagePayload::class.java)
+                trySend(messages)
+            }
+        }
+
+        awaitClose {
+            println("SUPPORT CHAT: Tearing down support message listener channel")
+            registration.remove()
+        }
+    }
 }

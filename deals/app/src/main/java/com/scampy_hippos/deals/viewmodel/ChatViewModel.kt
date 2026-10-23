@@ -63,4 +63,38 @@ class ChatViewModel : ViewModel() {
             messageText = locationString
         )
     }
+
+    private val _supportMessages = MutableStateFlow<List<MessagePayload>>(emptyList())
+    val supportMessages: StateFlow<List<MessagePayload>> = _supportMessages.asStateFlow()
+
+    private val _supportSendResult = MutableStateFlow<Pair<Boolean, String?>?>(null)
+    val supportSendResult: StateFlow<Pair<Boolean, String?>?> = _supportSendResult.asStateFlow()
+
+    /**
+     * Interface trigger for Users and Trusted Users to send an anonymous message to Support Staff.
+     */
+    fun sendAnonymousSupportMessage(text: String) {
+        if (text.isBlank()) return
+
+        chatRepository.sendAnonymousSupportMessage(
+            messageText = text.trim()
+        ) { success, errorMessage ->
+            _supportSendResult.value = Pair(success, errorMessage)
+        }
+    }
+
+    /**
+     * Interface trigger for Support Staff to listen to the support inbox in real time.
+     */
+    fun listenToSupportInbox() {
+        viewModelScope.launch {
+            chatRepository.listenToSupportMessages().collect { incomingList ->
+                _supportMessages.value = incomingList
+            }
+        }
+    }
+
+    fun resetSupportSendResult() {
+        _supportSendResult.value = null
+    }
 }

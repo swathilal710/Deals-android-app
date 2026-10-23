@@ -52,6 +52,12 @@ class RegisterViewModel(
             return
         }
 
+        // 5. Guardrail: Admin and Support roles cannot be assigned during account creation
+        if (role == UserRole.ADMIN || role == UserRole.SUPPORT) {
+            _registrationResult.value = Pair(false, "Admin and Support roles cannot be selected during account creation.")
+            return
+        }
+
         repository.registerUser(email, username, password, role) { success, errorMessage ->
             _registrationResult.value = Pair(success, errorMessage)
         }
