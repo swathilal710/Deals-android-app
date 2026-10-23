@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -86,6 +87,7 @@ import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
+import com.scampy_hippos.deals.ui.theme.SoftGreenHeader
 
 private val HeaderColor = Color(0xFFD8BCE3)
 private val ProvinceCardBg = Color(0xFFE2D5F8)
@@ -482,10 +484,10 @@ fun CanadaResourcesScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(110.dp)
-                .zIndex(1f)
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
-            color = HeaderColor,
-            shape = RoundedCornerShape(bottomEnd = 120.dp)
+                .zIndex(1f),
+                //.shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
+            color = SoftGreenHeader,
+            shape = RectangleShape
         ) {
             Row(
                 modifier = Modifier
