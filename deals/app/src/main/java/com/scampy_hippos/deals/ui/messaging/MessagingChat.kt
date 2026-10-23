@@ -1,17 +1,16 @@
-// This file contains the detailed individual chat screen shell.
-// Chat message bubbles logic to be implemented next.
-
 package com.scampy_hippos.deals.ui.messaging
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
@@ -26,21 +25,66 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.ui.theme.*
+import kotlinx.coroutines.launch
+
+sealed class ChatItem {
+    data class Message(
+        val id: String,
+        val text: String,
+        val isIncoming: Boolean,
+        val hasTail: Boolean = true
+    ) : ChatItem()
+
+    data class Timestamp(
+        val timeText: String
+    ) : ChatItem()
+}
 
 @Composable
 fun ChatDetailScreen(
     contactName: String = "Name",
-    contactLocation: String = "Edmonton, AB",
+    contactLocation: String = "Location",
     onBack: () -> Unit = {},
     onCallClick: () -> Unit = {}
 ) {
     var messageInput by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    val messages = remember {
+        mutableStateListOf<ChatItem>(
+            ChatItem.Message("1", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod", isIncoming = true, hasTail = true),
+            ChatItem.Message("2", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = false),
+            ChatItem.Message("3", "Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = true),
+            ChatItem.Message("4", "Lorem ipsum dolor sit amet, consectetur", isIncoming = false, hasTail = true),
+            ChatItem.Timestamp("Timestamp"),
+            ChatItem.Message("5", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = true),
+            ChatItem.Message("6", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = false),
+            ChatItem.Message("7", "Lorem ipsum dolor sit amet, consectetur", isIncoming = false, hasTail = true)
+        )
+    }
+
+    fun sendMessage() {
+        if (messageInput.isNotBlank()) {
+            messages.add(
+                ChatItem.Message(
+                    id = System.currentTimeMillis().toString(),
+                    text = messageInput.trim(),
+                    isIncoming = false,
+                    hasTail = true
+                )
+            )
+            messageInput = ""
+            coroutineScope.launch {
+                listState.animateScrollToItem(messages.size - 1)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -51,21 +95,105 @@ fun ChatDetailScreen(
                 onCallClick = onCallClick
             )
         },
-        bottomBar = {
-            ChatMessageInputBar(
-                messageInput = messageInput,
-                onMessageChange = { newText -> messageInput = newText },
-                onSend = { /* Send message action */ }
-            )
-        },
         containerColor = White
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
         ) {
-            // Chat message bubbles container reserved for future implementation
+            // Scrollable messages list filling the background
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 130.dp)
+            ) {
+                items(
+                    items = messages,
+                    key = { item ->
+                        when (item) {
+                            is ChatItem.Message -> item.id
+                            is ChatItem.Timestamp -> item.timeText
+                        }
+                    }
+                ) { item ->
+                    when (item) {
+                        is ChatItem.Message -> {
+                            ChatMessageBubble(
+                                text = item.text,
+                                isIncoming = item.isIncoming,
+                                hasTail = item.hasTail
+                            )
+                        }
+                        is ChatItem.Timestamp -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = item.timeText,
+                                    fontSize = 12.sp,
+                                    color = Navy.copy(alpha = 0.5f),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Floating input bar and exit button overlaying on top without white backing
+            ChatMessageInputBar(
+                messageInput = messageInput,
+                onMessageChange = { newText -> messageInput = newText },
+                onSend = { sendMessage() },
+                onClose = { /* Close action */ },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            )
+        }
+    }
+}
+
+// --- Chat Message Bubble Composable ---
+@Composable
+fun ChatMessageBubble(
+    text: String,
+    isIncoming: Boolean,
+    hasTail: Boolean
+) {
+    val backgroundColor = if (isIncoming) Color(0xFFEBE8FA) else Color(0xFFD4B2C8)
+
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = if (isIncoming) Alignment.CenterStart else Alignment.CenterEnd
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 300.dp)
+                .background(
+                    color = backgroundColor,
+                    shape = RoundedCornerShape(
+                        topStart = 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = if (isIncoming && hasTail) 4.dp else 16.dp,
+                        bottomEnd = if (!isIncoming && hasTail) 4.dp else 16.dp
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = text,
+                fontSize = 14.sp,
+                color = Navy,
+                lineHeight = 20.sp
+            )
         }
     }
 }
@@ -78,17 +206,17 @@ fun ChatTopHeaderBar(
     onBack: () -> Unit,
     onCallClick: () -> Unit
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(110.dp)
-            .shadow(4.dp, RectangleShape)
+            .statusBarsPadding()
             .background(
                 color = White,
                 shape = RectangleShape
             )
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        contentAlignment = Alignment.BottomCenter
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -99,65 +227,63 @@ fun ChatTopHeaderBar(
                 onClick = onBack,
                 modifier = Modifier
                     .size(48.dp)
-                    .shadow(8.dp, RoundedCornerShape(14.dp))
+                    .shadow(12.dp, RoundedCornerShape(14.dp))
                     .background(Purple, RoundedCornerShape(14.dp))
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = White
+                    contentDescription = "Back to Secure Home",
+                    tint = Color.White
                 )
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(4.dp, CircleShape)
+                    .background(SoftGreenHeader, CircleShape)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .shadow(4.dp, CircleShape)
-                        .background(Color(0xFFC7E2C3), CircleShape)
-                        .clip(CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.hippo_mascot),
-                        contentDescription = contactName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = contactName,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Navy
-                )
-
-                Text(
-                    text = "$contactLocation ›",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Navy.copy(alpha = 0.7f)
+                Image(
+                    painter = painterResource(id = R.drawable.hippo_mascot),
+                    contentDescription = contactName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
             IconButton(
                 onClick = onCallClick,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(4.dp, CircleShape)
+                    .background(White, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Default.Call,
                     contentDescription = "Call Contact",
                     tint = Navy,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = contactName,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Navy
+        )
+
+        Text(
+            text = "$contactLocation ›",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Navy.copy(alpha = 0.7f)
+        )
     }
 }
 
@@ -166,18 +292,34 @@ fun ChatTopHeaderBar(
 fun ChatMessageInputBar(
     messageInput: String,
     onMessageChange: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.BottomCenter
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End
     ) {
-        Row(
+        // Purple Exit/Close Button positioned vertically above the message box with no backing
+        FloatingActionButton(
+            onClick = onClose,
+            containerColor = Purple,
+            contentColor = Color.White,
+            shape = CircleShape,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp),
+                .padding(bottom = 8.dp)
+                .size(56.dp)
+                .shadow(elevation = 8.dp, shape = CircleShape)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Back to Cover Page"
+            )
+        }
+
+        // Message input row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -185,7 +327,7 @@ fun ChatMessageInputBar(
                 modifier = Modifier
                     .size(48.dp)
                     .shadow(4.dp, CircleShape)
-                    .background(Color(0xFFA8D0B3), shape = CircleShape)
+                    .background(SoftGreenHeader)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -203,37 +345,27 @@ fun ChatMessageInputBar(
                 placeholder = {
                     Text("Type a message...", color = Navy.copy(alpha = 0.6f))
                 },
-                singleLine = true,
+                trailingIcon = {
+                    IconButton(onClick = onSend) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send message",
+                            tint = Navy,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp)
+                    .heightIn(min = 50.dp, max = 120.dp)
                     .shadow(4.dp, RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
                     focusedContainerColor = Color(0xFFEBE8FA),
                     unfocusedContainerColor = Color(0xFFEBE8FA)
                 )
-            )
-        }
-
-        FloatingActionButton(
-            onClick = { /* Close action */ },
-            shape = CircleShape,
-            containerColor = Purple,
-            contentColor = White,
-            modifier = Modifier
-                .size(52.dp)
-                .align(Alignment.CenterEnd)
-                .offset(y = (-6).dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                modifier = Modifier.size(24.dp)
             )
         }
     }
