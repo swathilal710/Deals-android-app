@@ -30,22 +30,38 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.ui.theme.*
+import com.scampy_hippos.deals.viewmodel.SocialViewModel
 
 @Composable
 fun MessagesEmptyScreen(
-    onSupportClick: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onSupportClick: () -> Unit = {},
+    onContactSelect: (ContactItem) -> Unit = {},
+    socialViewModel: SocialViewModel = viewModel()
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var showContactPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        socialViewModel.startListeningForContacts()
+    }
+
+    val contacts by socialViewModel.contacts.collectAsState()
 
     Scaffold(
-        topBar = { TopHeaderBar() },
+        topBar = { TopHeaderBar(onBack = onBack) },
         bottomBar = { CustomBottomNavigationBar() },
         containerColor = White
     ) { innerPadding ->
@@ -96,7 +112,7 @@ fun MessagesEmptyScreen(
                 )
 
                 IconButton(
-                    onClick = { /* Add contact action */ }, // Add contact button/new chat button.
+                    onClick = { showContactPicker = true }, // Add contact button/new chat button -> pulls up contacts list
                     modifier = Modifier
                         .size(48.dp)
                         .shadow(4.dp, CircleShape)
@@ -188,7 +204,8 @@ fun MessagesEmptyScreen(
                             modifier = Modifier
                                 .size(26.dp)
                                 .shadow(2.dp, CircleShape)
-                                .background(Purple, shape = CircleShape),
+                                .background(Purple, shape = CircleShape)
+                                .clickable { showContactPicker = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -216,6 +233,129 @@ fun MessagesEmptyScreen(
                 }
             }
         }
+    }
+
+    if (showContactPicker) {
+        AlertDialog(
+            onDismissRequest = { showContactPicker = false },
+            containerColor = White,
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Select Contact",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Navy
+                    )
+                    IconButton(onClick = { showContactPicker = false }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Navy
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 350.dp)
+                ) {
+                    val filteredContacts = if (searchQuery.isBlank()) {
+                        contacts
+                    } else {
+                        contacts.filter {
+                            it.name.contains(searchQuery, ignoreCase = true) ||
+                                    it.username.contains(searchQuery, ignoreCase = true)
+                        }
+                    }
+
+                    if (filteredContacts.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (contacts.isEmpty()) {
+                                    "No contacts found.\nAdd contacts in Trusted Contacts first."
+                                } else {
+                                    "No contacts match \"$searchQuery\"."
+                                },
+                                fontSize = 14.sp,
+                                color = Navy.copy(alpha = 0.7f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(filteredContacts, key = { it.id }) { contact ->
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = PaleMint
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showContactPicker = false
+                                            onContactSelect(contact)
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(Purple),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = contact.initials.ifBlank {
+                                                    contact.username.take(1).uppercase()
+                                                },
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = White
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = contact.name.ifBlank { contact.username },
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Navy
+                                            )
+                                            Text(
+                                                text = "@${contact.username}",
+                                                fontSize = 12.sp,
+                                                color = Navy.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {}
+        )
     }
 }
 

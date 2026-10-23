@@ -2,7 +2,6 @@ package com.scampy_hippos.deals.ui.contacts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +47,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,8 +105,6 @@ fun TrustedContactsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
     var showBanner by remember { mutableStateOf(true) }
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
 
     // Auto-dismiss status messages after 3 seconds
     LaunchedEffect(socialUiState) {
@@ -496,79 +492,88 @@ fun TrustedContactsScreen(
             }
         }
 
-        //Movable Exit Button
-        Button(
-            onClick = onExitToCover,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
-                .padding(end = 24.dp, bottom = 120.dp)
-                .size(56.dp)
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        offsetX += dragAmount.x
-                        offsetY += dragAmount.y
-                    }
-                },
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = ExitPink),
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Exit",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
-        }
-
-        // Bottom Navigation Bar (Rounded & Floating Pill Style)
+        // Bottom Navigation Bar with centered Exit Button
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MintBackground.copy(alpha = 0.70f))
-                .padding(vertical = 10.dp, horizontal = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
+            // Pill background bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MintBackground.copy(alpha = 0.70f))
+                    .padding(vertical = 10.dp, horizontal = 12.dp)
             ) {
-                // Call
-                NavItem(
-                    icon = Icons.Default.Phone,
-                    label = "Call",
-                    isSelected = false,
-                    onClick = onCallClick
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left group: Home and Contacts
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavItem(
+                            icon = Icons.Default.Home,
+                            label = "Home",
+                            isSelected = false,
+                            onClick = onHomeClick
+                        )
+                        NavItem(
+                            icon = Icons.Default.People,
+                            label = "Contacts",
+                            isSelected = true,
+                            onClick = {}
+                        )
+                    }
 
-                // Contacts (Selected)
-                NavItem(
-                    icon = Icons.Default.People,
-                    label = "Contacts",
-                    isSelected = true,
-                    onClick = {}
-                )
+                    // Spacer in middle for centered Exit button
+                    Spacer(modifier = Modifier.width(56.dp))
 
-                // Profile
-                NavItem(
-                    icon = Icons.Default.Person,
-                    label = "Profile",
-                    isSelected = false,
-                    onClick = onProfileClick
-                )
+                    // Right group: Call and Profile
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavItem(
+                            icon = Icons.Default.Phone,
+                            label = "Call",
+                            isSelected = false,
+                            onClick = onCallClick
+                        )
+                        NavItem(
+                            icon = Icons.Default.Person,
+                            label = "Profile",
+                            isSelected = false,
+                            onClick = onProfileClick
+                        )
+                    }
+                }
+            }
 
-                // Home
-                NavItem(
-                    icon = Icons.Default.Home,
-                    label = "Home",
-                    isSelected = false,
-                    onClick = onHomeClick
+            // Fixed Center Exit Button
+            Button(
+                onClick = onExitToCover,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = (-10).dp)
+                    .size(56.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = ExitPink),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Exit",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }

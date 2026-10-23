@@ -11,7 +11,9 @@ import com.google.firebase.firestore.memoryCacheSettings
 
 enum class UserRole {
     USER,
-    TRUSTED_USER
+    TRUSTED_USER,
+    SUPPORT,
+    ADMIN
 }
 
 class AuthRepository {
@@ -59,6 +61,13 @@ class AuthRepository {
     ) {
         val normalizedUsername = username.trim().lowercase()
 
+        // Guardrail: Admin and Support roles cannot be created via user registration
+        val safeRole = if (role == UserRole.ADMIN || role == UserRole.SUPPORT) {
+            UserRole.USER
+        } else {
+            role
+        }
+
         // STEP 1: Check if username is taken BEFORE touching Authentication
         firestore.collection("usernames").document(normalizedUsername).get()
             .addOnCompleteListener { task ->
@@ -68,12 +77,12 @@ class AuthRepository {
                         onResult(false, "This username is already taken. Please choose another.")
                     } else {
                         // Username is free! Proceed to create the Authentication account
-                        createAuthAccount(email, username, normalizedUsername, password, role, onResult)
+                        createAuthAccount(email, username, normalizedUsername, password, safeRole, onResult)
                     }
                 } else {
                     // If the collection doesn't exist yet, the task might fail or be empty.
                     // In a blank database, this is completely normal and safe to proceed.
-                    createAuthAccount(email, username, normalizedUsername, password, role, onResult)
+                    createAuthAccount(email, username, normalizedUsername, password, safeRole, onResult)
                 }
             }
     }
