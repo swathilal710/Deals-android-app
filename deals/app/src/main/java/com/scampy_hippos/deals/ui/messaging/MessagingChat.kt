@@ -2,6 +2,7 @@ package com.scampy_hippos.deals.ui.messaging
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -55,6 +56,7 @@ fun ChatDetailScreen(
     contactLocation: String = "Location",
     onBack: () -> Unit = {},
     onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
     chatViewModel: ChatViewModel = viewModel(),
     currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: ""
@@ -97,7 +99,8 @@ fun ChatDetailScreen(
                 contactName = contactName,
                 contactLocation = contactLocation,
                 onBack = onBack,
-                onCallClick = onCallClick
+                onCallClick = onCallClick,
+                onProfileClick = onProfileClick
             )
         },
         containerColor = White
@@ -215,8 +218,15 @@ fun ChatTopHeaderBar(
     contactName: String,
     contactLocation: String,
     onBack: () -> Unit,
-    onCallClick: () -> Unit
+    onCallClick: () -> Unit,
+    onProfileClick: (() -> Unit)? = null // null = profile isn't tappable (e.g. anonymous support)
 ) {
+    val profileModifier = if (onProfileClick != null) {
+        Modifier.clickable(onClickLabel = "View contact info", onClick = onProfileClick)
+    } else {
+        Modifier
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -253,7 +263,8 @@ fun ChatTopHeaderBar(
                     .size(48.dp)
                     .shadow(4.dp, CircleShape)
                     .background(SoftGreenHeader, CircleShape)
-                    .clip(CircleShape),
+                    .clip(CircleShape)
+                    .then(profileModifier),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -286,7 +297,8 @@ fun ChatTopHeaderBar(
             text = contactName,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = Navy
+            color = Navy,
+            modifier = profileModifier
         )
 
         Text(

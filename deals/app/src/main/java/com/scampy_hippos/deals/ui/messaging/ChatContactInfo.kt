@@ -1,4 +1,5 @@
 // This file implements the Contact Info screen matched exactly to the reference design.
+// Phone, name and notes are the signed-in user's own private details about the contact.
 
 package com.scampy_hippos.deals.ui.messaging
 
@@ -6,6 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,6 +19,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PermContactCalendar
@@ -33,31 +38,100 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.data.model.ContactInfo
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.ui.theme.*
+import com.scampy_hippos.deals.viewmodel.ContactInfoUiState
+import com.scampy_hippos.deals.viewmodel.ContactInfoViewModel
 
+// Reached by tapping a contact on the Contacts screen, or the profile at the top of a chat
 @Composable
-fun ChatDetailScreen(
+fun ChatContactInfoScreen(
     contact: ContactItem,
     onBack: () -> Unit = {},
+    onExitToCover: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onCallClick: () -> Unit = {},
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
-    onSafetyNetClick: () -> Unit = {}
+    onSafetyNetClick: () -> Unit = {},
+    contactInfoViewModel: ContactInfoViewModel = viewModel()
 ) {
+    LaunchedEffect(contact.id) {
+        contactInfoViewModel.load(contact.id)
+    }
+
+    val uiState by contactInfoViewModel.uiState.collectAsState()
+
+    ChatContactInfoContent(
+        contact = contact,
+        uiState = uiState,
+        onBack = onBack,
+        onExitToCover = onExitToCover,
+        onSettingsClick = onSettingsClick,
+        onCallClick = onCallClick,
+        onContactCardClick = onContactCardClick,
+        onNotificationClick = onNotificationClick,
+        onSafetyNetClick = onSafetyNetClick,
+        onEditClick = contactInfoViewModel::startEditing,
+        onCancelEdit = contactInfoViewModel::cancelEditing,
+        onSave = { contactInfoViewModel.save() },
+        onNameChange = contactInfoViewModel::onNameChanged,
+        onPhoneChange = contactInfoViewModel::onPhoneChanged,
+        onNotesChange = contactInfoViewModel::onNotesChanged,
+        onErrorShown = contactInfoViewModel::clearError
+    )
+}
+
+@Composable
+fun ChatContactInfoContent(
+    contact: ContactItem,
+    uiState: ContactInfoUiState,
+    onBack: () -> Unit = {},
+    onExitToCover: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onContactCardClick: () -> Unit = {},
+    onNotificationClick: () -> Unit = {},
+    onSafetyNetClick: () -> Unit = {},
+    onEditClick: () -> Unit = {},
+    onCancelEdit: () -> Unit = {},
+    onSave: () -> Unit = {},
+    onNameChange: (String) -> Unit = {},
+    onPhoneChange: (String) -> Unit = {},
+    onNotesChange: (String) -> Unit = {},
+    onErrorShown: () -> Unit = {}
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            onErrorShown()
+        }
+    }
+
+    // Your saved name for them wins, otherwise fall back to their own profile name
+    val displayName = uiState.saved.name.ifBlank { contact.name.ifBlank { contact.username } }
+
     Scaffold(
-        bottomBar = { ContactInfoBottomBar() },
+        bottomBar = { ContactInfoBottomBar(onClose = onExitToCover) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = White
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -116,7 +190,7 @@ fun ChatDetailScreen(
 
             // Contact Name
             Text(
-                text = contact.name.ifBlank { "Stacy" },
+                text = displayName,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = Navy
@@ -221,81 +295,186 @@ fun ChatDetailScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Phone Field
-                    Column {
-                        Text(
-                            text = "Phone",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Navy.copy(alpha = 0.7f)
+                    if (uiState.isLoading) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Purple)
+                        }
+                    } else if (uiState.isEditing) {
+                        ContactInfoEditFields(
+                            draft = uiState.draft,
+                            namePlaceholder = contact.name.ifBlank { contact.username },
+                            canSave = uiState.hasChanges,
+                            onNameChange = onNameChange,
+                            onPhoneChange = onPhoneChange,
+                            onNotesChange = onNotesChange,
+                            onCancel = onCancelEdit,
+                            onSave = onSave
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "780 - 123 - 4567",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Navy
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = Color(0xFFA8D5B5),
-                            thickness = 1.dp
-                        )
-                    }
+                    } else {
+                        // Read-only view with an edit button
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            ContactInfoField(
+                                label = "Phone",
+                                value = uiState.saved.phone,
+                                emptyText = "No phone number added"
+                            )
+                            IconButton(
+                                onClick = onEditClick,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Edit contact info",
+                                    tint = Navy,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
 
-                    // Name Field
-                    Column {
-                        Text(
-                            text = "Name",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Navy.copy(alpha = 0.7f)
+                        ContactInfoField(
+                            label = "Name",
+                            value = displayName,
+                            emptyText = ""
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = contact.name.ifBlank { "Stacy Anderson" },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Navy
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = Color(0xFFA8D5B5),
-                            thickness = 1.dp
-                        )
-                    }
 
-                    // Notes Field
-                    Column {
-                        Text(
-                            text = "Notes",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Navy.copy(alpha = 0.7f)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Door code is 1726",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Navy
-                        )
-                        Text(
-                            text = "Out of town til November",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Navy
+                        ContactInfoField(
+                            label = "Notes",
+                            value = uiState.saved.notes,
+                            emptyText = "No notes yet",
+                            showDivider = false
                         )
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+// --- Read-only field row inside the green card ---
+@Composable
+private fun ContactInfoField(
+    label: String,
+    value: String,
+    emptyText: String,
+    showDivider: Boolean = true
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Navy.copy(alpha = 0.7f)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value.ifBlank { emptyText },
+            fontSize = 15.sp,
+            fontWeight = if (value.isBlank()) FontWeight.Normal else FontWeight.Bold,
+            color = if (value.isBlank()) Navy.copy(alpha = 0.5f) else Navy
+        )
+        if (showDivider) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(
+                color = Color(0xFFA8D5B5),
+                thickness = 1.dp
+            )
+        }
+    }
+}
+
+// --- Editable fields inside the green card ---
+@Composable
+private fun ContactInfoEditFields(
+    draft: ContactInfo,
+    namePlaceholder: String,
+    canSave: Boolean,
+    onNameChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onNotesChange: (String) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit
+) {
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Navy,
+        unfocusedBorderColor = Color(0xFFA8D5B5),
+        focusedLabelColor = Navy,
+        cursorColor = Navy,
+        focusedContainerColor = White,
+        unfocusedContainerColor = White
+    )
+
+    OutlinedTextField(
+        value = draft.phone,
+        onValueChange = onPhoneChange,
+        label = { Text("Phone") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        colors = fieldColors,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    OutlinedTextField(
+        value = draft.name,
+        onValueChange = onNameChange,
+        label = { Text("Name") },
+        placeholder = { Text(namePlaceholder, color = Navy.copy(alpha = 0.5f)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        colors = fieldColors,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    OutlinedTextField(
+        value = draft.notes,
+        onValueChange = onNotesChange,
+        label = { Text("Notes") },
+        placeholder = { Text("Add notes about this contact", color = Navy.copy(alpha = 0.5f)) },
+        minLines = 3,
+        maxLines = 8,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        supportingText = {
+            Text(
+                text = "${draft.notes.length} / ${ContactInfoViewModel.MAX_NOTES_LENGTH}",
+                color = Navy.copy(alpha = 0.6f)
+            )
+        },
+        colors = fieldColors,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+    ) {
+        TextButton(onClick = onCancel) {
+            Text("Cancel", color = Navy, fontWeight = FontWeight.SemiBold)
+        }
+        Button(
+            onClick = onSave,
+            enabled = canSave,
+            colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = White),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Save", fontWeight = FontWeight.Bold)
         }
     }
 }
 
 // --- Bottom Action Navigation Bar ---
 @Composable
-fun ContactInfoBottomBar() {
+fun ContactInfoBottomBar(onClose: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -332,7 +511,7 @@ fun ContactInfoBottomBar() {
                 contentAlignment = Alignment.BottomEnd
             ) {
                 FloatingActionButton(
-                    onClick = { /* Close action */ },
+                    onClick = onClose,
                     shape = CircleShape,
                     containerColor = Purple,
                     contentColor = White,
@@ -340,7 +519,7 @@ fun ContactInfoBottomBar() {
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Back to Cover Page",
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -372,18 +551,44 @@ fun MediaTabItem(
 @Preview(
     showBackground = true,
     backgroundColor = 0xFFFFFFFF,
-    name = "Chat Detail - Exact Design Preview",
+    name = "Contact Info",
     device = "spec:width=411dp,height=891dp"
 )
 @Composable
 fun ChatContactInfoScreenPreview() {
     MaterialTheme {
-        ChatDetailScreen(
+        ChatContactInfoContent(
             contact = ContactItem(
                 id = "1",
                 name = "Stacy",
                 username = "stacy_anderson",
                 initials = "S"
+            ),
+            uiState = ContactInfoUiState(
+                saved = ContactInfo(
+                    name = "Stacy Anderson",
+                    phone = "780 - 123 - 4567",
+                    notes = "Door code is 1726\nOut of town til November"
+                )
+            )
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFFFFFFF,
+    name = "Contact Info - Editing",
+    device = "spec:width=411dp,height=891dp"
+)
+@Composable
+fun ChatContactInfoEditingPreview() {
+    MaterialTheme {
+        ChatContactInfoContent(
+            contact = ContactItem(id = "1", name = "Stacy", username = "stacy_anderson", initials = "S"),
+            uiState = ContactInfoUiState(
+                isEditing = true,
+                draft = ContactInfo(name = "Stacy Anderson", phone = "780 123 4567", notes = "Door code is 1726")
             )
         )
     }
