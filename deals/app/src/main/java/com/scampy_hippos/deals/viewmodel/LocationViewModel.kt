@@ -1,17 +1,30 @@
 package com.scampy_hippos.deals.viewmodel
 
 import android.app.Application
+import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.scampy_hippos.deals.data.network.LocationPayload
 import com.scampy_hippos.deals.data.repository.LocationRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
+// TODO(location): Sharing stops when the app is closed or backgrounded. Android heavily throttles
+//  background location, and this loop lives in viewModelScope. Reliable sharing needs a foreground
+//  service (type "location"), which must show a persistent notification - decide how that fits the
+//  cover app. ACCESS_BACKGROUND_LOCATION / FOREGROUND_SERVICE_LOCATION are declared in the manifest
+//  but unused until then.
+// TODO(location): Nothing prompts for location permission yet. The screen that starts sharing must
+//  request ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION first (see NotificationPermissionHandler for
+//  the pattern) - until then startSharingMyLocation() only sets errorMessage.
+// Note: logging out intentionally leaves the last shared location in place for trusted contacts.
 class LocationViewModel(application: Application) : AndroidViewModel(application) {
 
     private val locationRepository = LocationRepository(application.applicationContext)
@@ -25,74 +38,205 @@ class LocationViewModel(application: Application) : AndroidViewModel(application
     private val _locationTimeStatus = MutableStateFlow("Offline")
     val locationTimeStatus: StateFlow<String> = _locationTimeStatus.asStateFlow()
 
+    // Whether this device is currently sharing its own location
+    private val _isSharingLocation = MutableStateFlow(false)
+    val isSharingLocation: StateFlow<Boolean> = _isSharingLocation.asStateFlow()
+
+    // Latest problem to show the user (permission missing, contact not sharing with you, etc.)
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private var sharingJob: Job? = null
+    private var trackingJob: Job? = null
+    private var trackedUserId: String? = null
+
+    // Last location actually written, used to skip writes when nothing has changed
+    private var lastSentLocation: Pair<Double, Double>? = null
+    private var lastSentAtMillis = 0L
+
     init {
         // Starts our clock loop engine automatically when the ViewModel is created
         startTimeTrackerTicker()
     }
 
     /**
-     * TIMER TICKER ENGINE: Runs indefinitely in the background.
-     * Forces an update calculation check every 30 seconds to refresh the elapsed minutes string.
+     * TIMER TICKER ENGINE: refreshes the "Last seen" text every 30 seconds while the ViewModel lives.
      */
     private fun startTimeTrackerTicker() {
         viewModelScope.launch {
             while (true) {
-                val payload = _trackedUserLocation.value
-                if (payload != null) {
-                    _locationTimeStatus.value = payload.getMinutesAgoStatus()
+                refreshTimeStatus()
+                delay(30_000) // Wakes up every 30 seconds to maintain low battery overhead
+            }
+        }
+    }
+
+    private fun refreshTimeStatus() {
+        _locationTimeStatus.value = _trackedUserLocation.value?.getMinutesAgoStatus() ?: "Offline"
+    }
+
+    /* =====================================================================================
+     * Sharing my location
+     * ===================================================================================== */
+
+    /**
+     * Starts sharing this device's location with trusted contacts. Safe to call repeatedly.
+     * Only sends while the app is open (see the TODOs at the top of this class).
+     *
+     * To save battery and Firestore writes, a fix is only uploaded when the user has moved
+     * [MIN_DISTANCE_METERS], or [HEARTBEAT_MILLIS] has passed (so contacts still see "Live").
+     *
+     * @param useMockLocation sends fake coordinates instead of GPS - for emulator testing only.
+     */
+    fun startSharingMyLocation(
+        intervalMillis: Long = DEFAULT_INTERVAL_MILLIS,
+        useMockLocation: Boolean = false
+    ) {
+        if (sharingJob?.isActive == true) return
+
+        val currentUserId = firebaseAuth.currentUser?.uid
+        if (currentUserId.isNullOrBlank()) {
+            _errorMessage.value = "Must be logged in to share location."
+            return
+        }
+        if (!useMockLocation && !locationRepository.hasLocationPermission()) {
+            _errorMessage.value = "Location permission is needed to share your location."
+            return
+        }
+
+        lastSentLocation = null
+        lastSentAtMillis = 0L
+        _isSharingLocation.value = true
+
+        sharingJob = viewModelScope.launch {
+            try {
+                if (useMockLocation) {
+                    while (true) {
+                        val (mockLat, mockLng) = locationRepository.generateMockCoordinates()
+                        locationRepository.sendLocationToFirestore(currentUserId, mockLat, mockLng)
+                        delay(intervalMillis)
+                    }
                 } else {
-                    _locationTimeStatus.value = "Offline"
+                    locationRepository.locationUpdates(intervalMillis)
+                        .catch { e ->
+                            _errorMessage.value = if (e is SecurityException) {
+                                "Location permission was turned off."
+                            } else {
+                                "Couldn't get your location: ${e.message}"
+                            }
+                        }
+                        .collect { location -> maybeSend(currentUserId, location) }
                 }
-                delay(30000) // Wakes up every 30 seconds to maintain low battery overhead
+            } finally {
+                // Skip if a newer sharing session has already started
+                if (sharingJob?.isActive != true) _isSharingLocation.value = false
+            }
+        }
+    }
+
+    private fun maybeSend(userId: String, location: Location) {
+        val now = System.currentTimeMillis()
+        val last = lastSentLocation
+
+        val movedEnough = last == null || distanceMeters(last, location) >= MIN_DISTANCE_METERS
+        val heartbeatDue = now - lastSentAtMillis >= HEARTBEAT_MILLIS
+        if (!movedEnough && !heartbeatDue) return
+
+        locationRepository.sendLocationToFirestore(
+            userId = userId,
+            latitude = location.latitude,
+            longitude = location.longitude,
+            accuracy = location.accuracy,
+            capturedAt = location.time
+        )
+        lastSentLocation = Pair(location.latitude, location.longitude)
+        lastSentAtMillis = now
+    }
+
+    private fun distanceMeters(from: Pair<Double, Double>, to: Location): Float {
+        val result = FloatArray(1)
+        Location.distanceBetween(from.first, from.second, to.latitude, to.longitude, result)
+        return result[0]
+    }
+
+    /**
+     * Stops sharing. By default also deletes the shared location so contacts no longer see
+     * where the user last was.
+     */
+    fun stopSharingMyLocation(clearSharedLocation: Boolean = true) {
+        sharingJob?.cancel()
+        sharingJob = null
+        _isSharingLocation.value = false
+
+        if (clearSharedLocation) {
+            firebaseAuth.currentUser?.uid?.let { uid ->
+                locationRepository.clearLocationFromFirestore(uid)
             }
         }
     }
 
     /**
      * Call this function to start a loop that continuously sends
-     * mock coordinates to Firestore every 5 seconds.
+     * mock coordinates to Firestore every 5 seconds. Testing only.
      */
     fun startTestingFirebaseSync() {
-        viewModelScope.launch {
-            println("BACKEND: Starting live Firestore testing sequence...")
-
-            // Dynamically grab the real logged-in user's UID to pass security rules.
-            // Falls back to a mock string if nobody is signed in yet during testing.
-            val currentUserId = firebaseAuth.currentUser?.uid ?: "test_fallback_user"
-
-            // Loop runs in the background simulating live tracking
-            while (true) {
-                val (mockLat, mockLng) = locationRepository.generateMockCoordinates()
-
-                locationRepository.sendLocationToFirestore(
-                    userId = currentUserId,
-                    latitude = mockLat,
-                    longitude = mockLng
-                )
-
-                delay(5000) // Wait 5 seconds before sending the next update
-            }
-        }
+        println("BACKEND: Starting live Firestore testing sequence...")
+        startSharingMyLocation(intervalMillis = 5_000, useMockLocation = true)
     }
+
+    /* =====================================================================================
+     * Tracking a trusted contact
+     * ===================================================================================== */
 
     /**
-     * RECIPIENT LISTENER MANAGEMENT:
-     * Connects the backend listener loop to track a chosen user (e.g., your trusted contact).
-     * Automatically captures the incoming data stream and pushes it into the state pipe.
+     * Connects the listener to track a chosen user (e.g., your trusted contact).
+     * Switching to another contact stops the previous listener. Only works if that contact
+     * has you in their trusted contacts - otherwise Firestore denies it and errorMessage is set.
      */
     fun startTrackingFriend(friendUserId: String) {
-        viewModelScope.launch {
-            println("BACKEND: Attaching consumer data-stream for user: $friendUserId")
+        if (friendUserId.isBlank()) return
+        if (friendUserId == trackedUserId && trackingJob?.isActive == true) return
 
-            locationRepository.listenToUserLocation(friendUserId).collect { incomingPayload ->
-                println("BACKEND CONSUMER: Received fresh coordinates -> Lat: ${incomingPayload?.latitude}, Lng: ${incomingPayload?.longitude}")
+        trackingJob?.cancel()
+        trackedUserId = friendUserId
+        _trackedUserLocation.value = null
+        refreshTimeStatus()
 
-                _trackedUserLocation.value = incomingPayload
-
-                // Instantly update status string the split-second a fresh network packet lands
-                _locationTimeStatus.value = incomingPayload?.getMinutesAgoStatus() ?: "Offline"
-            }
+        trackingJob = viewModelScope.launch {
+            locationRepository.listenToUserLocation(friendUserId)
+                .catch { e ->
+                    _trackedUserLocation.value = null
+                    _errorMessage.value =
+                        if ((e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                            "This contact isn't sharing their location with you."
+                        } else {
+                            "Couldn't load location: ${e.message}"
+                        }
+                }
+                .collect { incomingPayload ->
+                    _trackedUserLocation.value = incomingPayload
+                    // Instantly update status string the split-second a fresh network packet lands
+                    refreshTimeStatus()
+                }
         }
     }
-}
 
+    fun stopTrackingFriend() {
+        trackingJob?.cancel()
+        trackingJob = null
+        trackedUserId = null
+        _trackedUserLocation.value = null
+        refreshTimeStatus()
+    }
+
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    companion object {
+        const val DEFAULT_INTERVAL_MILLIS = 30_000L
+        const val MIN_DISTANCE_METERS = 25f
+        // Must stay under LocationPayload.LIVE_WINDOW_MILLIS so a still user keeps showing "Live"
+        const val HEARTBEAT_MILLIS = 2 * 60_000L
+    }
+}

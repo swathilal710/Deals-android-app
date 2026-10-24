@@ -28,6 +28,7 @@ import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
+import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
@@ -50,6 +51,7 @@ enum class AppNavScreen {
     COVER_TUTORIAL,
     DEALS_TUTORIAL,
     COVER,
+    CART,
     LOGIN,
     CREATE_ACCOUNT,
     PASSCODE_SETUP,
@@ -127,6 +129,21 @@ fun DealsApp() {
         }
     }
 
+    // Hidden entrance to the safety app (cart Checkout, and Profile on the cover screens):
+    // signed in -> passcode gate, signed out -> login
+    fun openSecureEntrance() {
+        scope.launch {
+            val isLoggedIn = authRepository.getCurrentUser() != null
+
+            if (isLoggedIn) {
+                currentScreen = AppNavScreen.PASSCODE_CART
+            } else {
+                isCartFlow = true
+                currentScreen = AppNavScreen.LOGIN
+            }
+        }
+    }
+
     when (currentScreen) {
 
         // COVER TUTORIAL
@@ -166,31 +183,31 @@ fun DealsApp() {
         AppNavScreen.COVER -> {
             HomeScreen(
                 onCartClick = {
-                    scope.launch {
-                        val isLoggedIn = authRepository.getCurrentUser() != null
-
-                        if (isLoggedIn) {
-                            currentScreen = AppNavScreen.PASSCODE_CART
-                        } else {
-                            isCartFlow = true
-                            currentScreen = AppNavScreen.LOGIN
-                        }
-                    }
+                    currentScreen = AppNavScreen.CART
                 },
                 onProfileClick = {
-                    scope.launch {
-                        val isLoggedIn = authRepository.getCurrentUser() != null
-
-                        if (isLoggedIn) {
-                            currentScreen = AppNavScreen.PASSCODE_CART
-                        } else {
-                            isCartFlow = true
-                            currentScreen = AppNavScreen.LOGIN
-                        }
-                    }
+                    openSecureEntrance()
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                }
+            )
+        }
+
+        // GROCERY COVER APP - SHOPPING CART (Checkout is the hidden entrance)
+        AppNavScreen.CART -> {
+            CartScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onCheckoutClick = {
+                    openSecureEntrance()
                 }
             )
         }
