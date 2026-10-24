@@ -58,6 +58,11 @@ class CheckInRepository {
         responderId: String,
         onUpdate: (List<CheckInRequest>) -> Unit
     ) {
+        if (responderId.isBlank()) {
+            onUpdate(emptyList())
+            return
+        }
+
         checkInsCollection
             .whereEqualTo("responderId", responderId)
             .whereEqualTo("status", "pending")

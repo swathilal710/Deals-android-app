@@ -28,8 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.ui.theme.*
+import com.scampy_hippos.deals.viewmodel.ChatViewModel
 import kotlinx.coroutines.launch
 
 sealed class ChatItem {
@@ -47,41 +50,43 @@ sealed class ChatItem {
 
 @Composable
 fun ChatDetailScreen(
+    friendUserId: String = "",
     contactName: String = "Name",
     contactLocation: String = "Location",
     onBack: () -> Unit = {},
-    onCallClick: () -> Unit = {}
+    onCallClick: () -> Unit = {},
+    onExitToCover: () -> Unit = {},
+    chatViewModel: ChatViewModel = viewModel(),
+    currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: ""
 ) {
     var messageInput by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    val messages = remember {
-        mutableStateListOf<ChatItem>(
-            ChatItem.Message("1", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod", isIncoming = true, hasTail = true),
-            ChatItem.Message("2", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = false),
-            ChatItem.Message("3", "Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = true),
-            ChatItem.Message("4", "Lorem ipsum dolor sit amet, consectetur", isIncoming = false, hasTail = true),
-            ChatItem.Timestamp("Timestamp"),
-            ChatItem.Message("5", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = true),
-            ChatItem.Message("6", "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod Lorem ipsum dolor sit amet, consectetur", isIncoming = true, hasTail = false),
-            ChatItem.Message("7", "Lorem ipsum dolor sit amet, consectetur", isIncoming = false, hasTail = true)
-        )
+    // Subscribe to real-time chat room stream from ChatViewModel & ChatRepository
+    LaunchedEffect(friendUserId) {
+        if (friendUserId.isNotBlank()) {
+            chatViewModel.loadConversation(friendUserId)
+        }
+    }
+
+    val messageList by chatViewModel.messageThread.collectAsState()
+
+    // Auto-scroll to latest message when message list updates
+    LaunchedEffect(messageList.size) {
+        if (messageList.isNotEmpty()) {
+            listState.animateScrollToItem(messageList.size - 1)
+        }
     }
 
     fun sendMessage() {
         if (messageInput.isNotBlank()) {
-            messages.add(
-                ChatItem.Message(
-                    id = System.currentTimeMillis().toString(),
-                    text = messageInput.trim(),
-                    isIncoming = false,
-                    hasTail = true
-                )
-            )
+            chatViewModel.sendTextMessage(messageInput.trim())
             messageInput = ""
             coroutineScope.launch {
-                listState.animateScrollToItem(messages.size - 1)
+                if (messageList.isNotEmpty()) {
+                    listState.animateScrollToItem(messageList.size - 1)
+                }
             }
         }
     }
@@ -110,37 +115,43 @@ fun ChatDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 130.dp)
             ) {
-                items(
-                    items = messages,
-                    key = { item ->
-                        when (item) {
-                            is ChatItem.Message -> item.id
-                            is ChatItem.Timestamp -> item.timeText
-                        }
-                    }
-                ) { item ->
-                    when (item) {
-                        is ChatItem.Message -> {
-                            ChatMessageBubble(
-                                text = item.text,
-                                isIncoming = item.isIncoming,
-                                hasTail = item.hasTail
+                if (messageList.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 40.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No messages yet. Say hello!",
+                                fontSize = 14.sp,
+                                color = Navy.copy(alpha = 0.6f)
                             )
                         }
-                        is ChatItem.Timestamp -> {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = item.timeText,
-                                    fontSize = 12.sp,
-                                    color = Navy.copy(alpha = 0.5f),
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
+                    }
+                } else {
+                    items(
+                        items = messageList,
+                        key = { it.messageId }
+                    ) { message ->
+                        val isIncoming = message.senderId != currentUserId
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End
+                        ) {
+                            ChatMessageBubble(
+                                text = message.text,
+                                isIncoming = isIncoming,
+                                hasTail = true
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = message.getFormattedDateTime(),
+                                fontSize = 10.sp,
+                                color = Navy.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
                         }
                     }
                 }
@@ -151,7 +162,7 @@ fun ChatDetailScreen(
                 messageInput = messageInput,
                 onMessageChange = { newText -> messageInput = newText },
                 onSend = { sendMessage() },
-                onClose = { /* Close action */ },
+                onClose = onExitToCover,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
