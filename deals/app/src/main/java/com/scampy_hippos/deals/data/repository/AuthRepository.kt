@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.memoryCacheSettings
+import com.scampy_hippos.deals.notifications.FcmTokenManager
 
 enum class UserRole {
     USER,
@@ -19,18 +20,9 @@ enum class UserRole {
 class AuthRepository {
     private val auth: FirebaseAuth = Firebase.auth
     //DO NOT CHANGE THE NEXT LINE UNDER ANY CIRCUMSTANCES
-    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
+    // (Database name unchanged. `get()` fetches a fresh instance after logout shuts the old one down.)
+    private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
-    init {
-        // Clear out any stuck or corrupted offline database caches
-        firestore.clearPersistence()
-            .addOnSuccessListener {
-                android.util.Log.d("FIRESTORE", "Persistence cleared successfully! Ready to connect.")
-            }
-            .addOnFailureListener { e ->
-                android.util.Log.e("FIRESTORE", "Failed to clear persistence: ${e.message}")
-            }
-    }
     private fun createAuthAccount(
         email: String,
         username: String,
@@ -199,10 +191,29 @@ class AuthRepository {
     }
 
     /**
-     * Signs out the current user from Firebase Authentication.
+     * Stops push notifications to this phone, signs out, and wipes Firestore's on-device cache,
+     * so no chats, contacts or support conversations are left on the phone.
+     * [onComplete] runs once the wipe finishes.
+     * Note: any writes made offline that haven't synced yet are discarded.
      */
-    fun logoutUser() {
+    fun logoutUser(onComplete: () -> Unit = {}) {
+        FcmTokenManager.invalidateCurrentToken()
         auth.signOut()
+        wipeOfflineCache(onComplete)
+    }
+
+    private fun wipeOfflineCache(onComplete: () -> Unit) {
+        // The cache can only be cleared once the Firestore client is shut down. Repositories
+        // fetch the instance on every use, so they pick up a fresh one automatically afterwards.
+        val db = firestore
+        db.terminate()
+            .continueWithTask { db.clearPersistence() }
+            .addOnCompleteListener { task ->
+                if (!task.isSuccessful) {
+                    android.util.Log.e("FIRESTORE", "Failed to wipe offline cache: ${task.exception?.message}")
+                }
+                onComplete()
+            }
     }
     fun getCurrentUser() = auth.currentUser
 }

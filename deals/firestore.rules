@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Support chat helpers ----
+    function supportRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'USER');
+    }
+
+    function isSupportStaff() {
+      return request.auth != null && supportRole() == 'SUPPORT';
+    }
+
+    function isSupportRequester() {
+      return request.auth != null && supportRole() in ['USER', 'TRUSTED_USER'];
+    }
+
+    function supportConversationPath(convId) {
+      return /databases/$(database)/documents/support_conversations/$(convId);
+    }
+
+    // The ownership link under the requester's own user doc is the ONLY tie between a person and a thread
+    function supportOwnerLinkPath(convId) {
+      return /databases/$(database)/documents/users/$(request.auth.uid)/support_conversations/$(convId);
+    }
+
+    function ownsSupportConversation(convId) {
+      return request.auth != null && exists(supportOwnerLinkPath(convId));
+    }
+
+    // Same check against the state after the current write/batch/transaction completes
+    function ownsSupportConversationAfter(convId) {
+      return request.auth != null && existsAfter(supportOwnerLinkPath(convId));
+    }
+
+    // 1. Core Users Profile Collection
+    match /users/{userId} {
+      allow create: if request.auth != null && request.resource.data.role in ['USER', 'TRUSTED_USER'];
+      allow read: if request.auth != null;
+      allow update: if request.auth != null && request.auth.uid == userId && request.resource.data.role == resource.data.role;
+
+      // 1a. Friend Requests Sub-collection
+      match /friend_requests/{requestId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth != null && (request.auth.uid == userId || request.auth.uid == requestId);
+      }
+
+      // 1b. Active Friends Sub-collection
+      match /friends/{friendId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // 1c. Private Notes Sub-collection (Only the owner can view/modify)
+      match /notes/{noteId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // 1d. In-App Notifications (anyone signed in can drop one off, only the owner can read/mark read)
+      match /notifications/{notificationId} {
+        allow read, delete: if request.auth != null && request.auth.uid == userId;
+        allow create: if request.auth != null
+                      && request.resource.data.keys().hasOnly(
+                           ['title', 'body', 'chatRoomId', 'senderId', 'type', 'timestamp', 'read'])
+                      && request.resource.data.read == false;
+        allow update: if request.auth != null && request.auth.uid == userId
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      }
+
+      // 1e. Push Notification Device Tokens (private - only the owner, and the server, can see them)
+      match /fcm_tokens/{token} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // 1f. Private Support Conversation Ownership Links (only the requester can ever see these)
+      match /support_conversations/{convId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+
+        // Can only be created in the same transaction that creates the conversation,
+        // so nobody can attach themselves to someone else's existing thread
+        allow create: if request.auth != null
+                      && request.auth.uid == userId
+                      && isSupportRequester()
+                      && existsAfter(supportConversationPath(convId))
+                      && !exists(supportConversationPath(convId))
+                      && request.resource.data.keys().hasOnly(['createdAt', 'conversationId'])
+                      && request.resource.data.get('conversationId', convId) == convId;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 2. Public Usernames Lookup Index
+    match /usernames/{username} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // 3. Real-Time Active Locations Collection
+    match /active_locations/{locationUserId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == locationUserId;
+    }
+
+    // 4. Secure Private Chat Rooms Collection
+    match /chat_rooms/{chatRoomId}/messages/{messageId} {
+      allow read, write: if request.auth != null;
+      allow create: if request.resource.data.senderId == request.auth.uid
+                    && request.resource.data.text.size() > 0;
+    }
+
+    // 5. Anonymous Support Conversations (no requester uid is ever stored here)
+    match /support_conversations/{convId} {
+
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function isAssignedStaff() {
+        return isSupportStaff() && resource.data.assignedStaffId == request.auth.uid;
+      }
+
+      function staffCanSee() {
+        return isSupportStaff()
+          && (resource.data.assignedStaffId == request.auth.uid || resource.data.status == 'UNASSIGNED');
+      }
+
+      allow get: if ownsSupportConversation(convId) || staffCanSee();
+
+      // Staff queries must filter on assignedStaffId == me, or status == 'UNASSIGNED'
+      allow list: if staffCanSee();
+
+      allow create: if isSupportRequester()
+        && ownsSupportConversationAfter(convId)
+        && request.resource.data.keys().hasOnly(
+             ['id', 'anonymousAlias', 'assignedStaffId', 'status', 'createdAt', 'lastMessage', 'lastTimestamp'])
+        && request.resource.data.id == convId
+        && (
+          (request.resource.data.assignedStaffId == null && request.resource.data.status == 'UNASSIGNED')
+          || (request.resource.data.status == 'OPEN'
+              && get(/databases/$(database)/documents/support_staff/$(request.resource.data.assignedStaffId))
+                   .data.available == true)
+        );
+
+      // Requester posting a follow-up message (preview fields only)
+      allow update: if ownsSupportConversation(convId)
+        && resource.data.status != 'CLOSED'
+        && changedKeys().hasOnly(['lastMessage', 'lastTimestamp']);
+
+      // Assigned staff replying, or closing the conversation
+      allow update: if isAssignedStaff()
+        && (
+          (resource.data.status != 'CLOSED' && changedKeys().hasOnly(['lastMessage', 'lastTimestamp']))
+          || (changedKeys().hasOnly(['status']) && request.resource.data.status == 'CLOSED')
+        );
+
+      // Any staff member claiming a conversation from the unassigned queue
+      allow update: if isSupportStaff()
+        && resource.data.status == 'UNASSIGNED'
+        && changedKeys().hasOnly(['assignedStaffId', 'status'])
+        && request.resource.data.assignedStaffId == request.auth.uid
+        && request.resource.data.status == 'OPEN';
+
+      allow delete: if false;
+
+      // 5a. Support Messages
+      match /messages/{msgId} {
+
+        function conversation() {
+          return get(supportConversationPath(convId)).data;
+        }
+
+        function conversationAfter() {
+          return getAfter(supportConversationPath(convId)).data;
+        }
+
+        allow read: if ownsSupportConversation(convId)
+          || (isSupportStaff()
+              && (conversation().assignedStaffId == request.auth.uid || conversation().status == 'UNASSIGNED'));
+
+        allow create: if request.resource.data.messageId == msgId
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && conversationAfter().status != 'CLOSED'
+          && (
+            // Requester messages must be masked - their uid can never be written here
+            (ownsSupportConversationAfter(convId) && request.resource.data.senderId == 'ANONYMOUS')
+            || (isSupportStaff()
+                && conversationAfter().assignedStaffId == request.auth.uid
+                && request.resource.data.senderId == request.auth.uid)
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 6. Support Staff Delegation Pool
+    match /support_staff/{staffUid} {
+      // Requesters read this to pick the least busy available staff member
+      allow read: if isSupportRequester() || isSupportStaff();
+
+      allow create: if request.auth != null
+        && request.auth.uid == staffUid
+        && isSupportStaff()
+        && request.resource.data.keys().hasOnly(['available', 'openConversationCount'])
+        && request.resource.data.openConversationCount == 0;
+
+      // Staff manage their own availability and counter (claim +1, close -1)
+      allow update: if request.auth != null
+        && request.auth.uid == staffUid
+        && isSupportStaff()
+        && request.resource.data.keys().hasOnly(['available', 'openConversationCount']);
+
+      // A requester opening a conversation bumps the assigned staff member's count by exactly one
+      allow update: if isSupportRequester()
+        && resource.data.available == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openConversationCount'])
+        && request.resource.data.openConversationCount == resource.data.openConversationCount + 1;
+
+      allow delete: if false;
+    }
+
+  }
+}

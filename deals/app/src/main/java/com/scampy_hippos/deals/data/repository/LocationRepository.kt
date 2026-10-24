@@ -20,7 +20,7 @@ class LocationRepository(context: Context) {
 
     // Initialize API clients for hardware and cloud
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
+    private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
     /**
      * Captures the precise coordinates directly from device hardware.

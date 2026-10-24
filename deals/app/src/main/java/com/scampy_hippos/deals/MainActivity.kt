@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.scampy_hippos.deals.ui.DealsApp
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
+import com.scampy_hippos.deals.notifications.AppVisibility
 import com.scampy_hippos.deals.notifications.NotificationPermissionHandler
 
 class MainActivity : ComponentActivity() {
@@ -20,6 +21,17 @@ class MainActivity : ComponentActivity() {
                 DealsApp()
             }
         }
+    }
+
+    // Push notifications only show while the app is off screen
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.isInForeground = true
+    }
+
+    override fun onStop() {
+        AppVisibility.isInForeground = false
+        super.onStop()
     }
 }
 

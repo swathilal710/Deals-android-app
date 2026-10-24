@@ -5,49 +5,90 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.data.model.ActiveConversation
 import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ConversationPreview
 import com.scampy_hippos.deals.data.network.MessagePayload
 import com.scampy_hippos.deals.data.repository.ChatRepository
+import com.scampy_hippos.deals.data.repository.SocialRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ChatViewModel : ViewModel() {
 
     private val chatRepository = ChatRepository()
+    private val socialRepository = SocialRepository()
     private val firebaseAuth = FirebaseAuth.getInstance()
 
     // Holds the historical thread stream list of messages for the active screen
     private val _messageThread = MutableStateFlow<List<MessagePayload>>(emptyList())
     val messageThread: StateFlow<List<MessagePayload>> = _messageThread.asStateFlow()
 
+    // null = not loaded yet. Contacts come from SocialViewModel, previews are loaded here in parallel.
+    private val _contacts = MutableStateFlow<List<ContactItem>?>(null)
+    private val _previews = MutableStateFlow<Map<String, ConversationPreview>?>(null)
+
     // Holds only active conversation rooms that contain actual message history
-    private val _activeConversations = MutableStateFlow<List<ActiveConversation>>(emptyList())
-    val activeConversations: StateFlow<List<ActiveConversation>> = _activeConversations.asStateFlow()
+    val activeConversations: StateFlow<List<ActiveConversation>> =
+        combine(_contacts, _previews) { contacts, previews ->
+            if (contacts == null || previews == null) return@combine emptyList()
+            contacts.mapNotNull { contact ->
+                previews[contact.id]?.let {
+                    ActiveConversation(contact, it.lastMessage, it.lastTimestamp)
+                }
+            }.sortedByDescending { it.lastTimestamp }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // False until we know whether there are conversations to show, so the UI can show a spinner
+    val activeConversationsLoaded: StateFlow<Boolean> =
+        combine(_contacts, _previews) { contacts, previews ->
+            previews != null && (previews.isEmpty() || contacts != null)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private var previewsJob: Job? = null
+    private var previewsUid: String? = null
+    private var messageThreadJob: Job? = null
 
     private var currentChatRoomId: String = ""
 
     /**
      * Starts listening real-time for chat rooms that have actual message history.
+     * Safe to call on every screen visit - it only starts once per user.
      */
-    fun startListeningForActiveConversations(
-        contacts: List<ContactItem>,
-        currentUserId: String? = firebaseAuth.currentUser?.uid
-    ) {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun startListeningForActiveConversations(currentUserId: String? = firebaseAuth.currentUser?.uid) {
         val myUid = currentUserId ?: firebaseAuth.currentUser?.uid ?: ""
-        if (myUid.isBlank() || contacts.isEmpty()) {
-            _activeConversations.value = emptyList()
-            return
-        }
+        if (myUid.isBlank() || myUid == previewsUid) return
 
-        viewModelScope.launch {
-            chatRepository.listenToActiveConversations(myUid, contacts)
+        previewsUid = myUid
+        previewsJob?.cancel()
+        _previews.value = null
+
+        previewsJob = viewModelScope.launch {
+            // Follows contact IDs directly instead of waiting for SocialViewModel's full profiles
+            socialRepository.listenToContactIds(myUid)
+                .distinctUntilChanged()
+                .flatMapLatest { ids -> chatRepository.listenToConversationPreviews(myUid, ids) }
                 .catch { e -> println("ACTIVE CONVERSATIONS ERROR: ${e.message}") }
-                .collect { list ->
-                    _activeConversations.value = list
+                .collect { previews ->
+                    _previews.value = previews
                 }
         }
+    }
+
+    /**
+     * Supplies contact profiles (names, initials) to pair with the conversation previews.
+     */
+    fun updateContacts(contacts: List<ContactItem>) {
+        _contacts.value = contacts
     }
 
     /**
@@ -59,7 +100,11 @@ class ChatViewModel : ViewModel() {
         // Generate an un-spoofable unique room key by sorting both UIDs alphabetically
         currentChatRoomId = if (myUid < friendUserId) "${myUid}_$friendUserId" else "${friendUserId}_$myUid"
 
-        viewModelScope.launch {
+        // Stop the previous room's listener so they don't pile up, and don't flash the old thread
+        messageThreadJob?.cancel()
+        _messageThread.value = emptyList()
+
+        messageThreadJob = viewModelScope.launch {
             chatRepository.listenToChatRoom(currentChatRoomId)
                 .catch { e -> println("CHAT ERROR: ${e.message}") }
                 .collect { incomingList ->
@@ -93,41 +138,5 @@ class ChatViewModel : ViewModel() {
             senderId = myUid,
             messageText = locationString
         )
-    }
-
-    private val _supportMessages = MutableStateFlow<List<MessagePayload>>(emptyList())
-    val supportMessages: StateFlow<List<MessagePayload>> = _supportMessages.asStateFlow()
-
-    private val _supportSendResult = MutableStateFlow<Pair<Boolean, String?>?>(null)
-    val supportSendResult: StateFlow<Pair<Boolean, String?>?> = _supportSendResult.asStateFlow()
-
-    /**
-     * Interface trigger for Users and Trusted Users to send an anonymous message to Support Staff.
-     */
-    fun sendAnonymousSupportMessage(text: String) {
-        if (text.isBlank()) return
-
-        chatRepository.sendAnonymousSupportMessage(
-            messageText = text.trim()
-        ) { success, errorMessage ->
-            _supportSendResult.value = Pair(success, errorMessage)
-        }
-    }
-
-    /**
-     * Interface trigger for Support Staff to listen to the support inbox in real time.
-     */
-    fun listenToSupportInbox() {
-        viewModelScope.launch {
-            chatRepository.listenToSupportMessages()
-                .catch { e -> println("SUPPORT CHAT ERROR: ${e.message}") }
-                .collect { incomingList ->
-                    _supportMessages.value = incomingList
-                }
-        }
-    }
-
-    fun resetSupportSendResult() {
-        _supportSendResult.value = null
     }
 }

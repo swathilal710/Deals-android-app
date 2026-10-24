@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.local.PasscodeManager
@@ -31,6 +32,7 @@ import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
+import com.scampy_hippos.deals.ui.messaging.AnonymousSupportChatScreen
 import com.scampy_hippos.deals.ui.messaging.ChatDetailScreen
 import com.scampy_hippos.deals.ui.messaging.MessagesEmptyScreen
 import com.scampy_hippos.deals.ui.notes.NotesScreen
@@ -57,7 +59,8 @@ enum class AppNavScreen {
     RESOURCES,
     NOTES,
     MESSAGING_HOME,
-    MESSAGING_CHAT
+    MESSAGING_CHAT,
+    ANONYMOUS_SUPPORT_CHAT
 }
 
 @Composable
@@ -65,6 +68,7 @@ fun DealsApp() {
     val authRepository = remember { AuthRepository() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val viewModelStoreOwner = LocalViewModelStoreOwner.current
 
     val passcodeManager = remember {
         PasscodeManager(context)
@@ -91,11 +95,18 @@ fun DealsApp() {
         )
     }
 
+    // Every logout goes through here. Drops all ViewModels first (stopping their listeners and
+    // discarding in-memory chats/contacts), then signs out and wipes the on-device Firestore cache.
+    fun signOutAndWipe() {
+        viewModelStoreOwner?.viewModelStore?.clear()
+        authRepository.logoutUser()
+    }
+
     // If a user has not created a passcode upon opening the app, log them out
     LaunchedEffect(Unit) {
         if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
             passcodeManager.clearPasscode()
-            authRepository.logoutUser()
+            signOutAndWipe()
         }
     }
 
@@ -103,7 +114,7 @@ fun DealsApp() {
         scope.launch {
             if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
                 passcodeManager.clearPasscode()
-                authRepository.logoutUser()
+                signOutAndWipe()
             }
             currentScreen = AppNavScreen.COVER
         }
@@ -259,7 +270,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.LOGIN
                 },
                 onAccountCreated = {
-                    authRepository.logoutUser() //clear Firebase session so redirect to login right away after account creation
+                    signOutAndWipe() //clear Firebase session so redirect to login right away after account creation
                     currentScreen = AppNavScreen.LOGIN
                 }
             )
@@ -356,7 +367,7 @@ fun DealsApp() {
                     scope.launch {
                         passcodeManager.clearPasscode()
                         passcodeManager.setSkippedPasscode(false)
-                        authRepository.logoutUser()
+                        signOutAndWipe()
                         isCartFlow = false
 
                         currentScreen = AppNavScreen.COVER
@@ -434,6 +445,9 @@ fun DealsApp() {
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
+                onSupportClick = {
+                    currentScreen = AppNavScreen.ANONYMOUS_SUPPORT_CHAT
+                },
                 onContactSelect = { contact ->
                     selectedContactId = contact.id
                     selectedContactName = contact.name.ifBlank { contact.username }
@@ -447,6 +461,18 @@ fun DealsApp() {
             ChatDetailScreen(
                 friendUserId = selectedContactId,
                 contactName = selectedContactName,
+                onBack = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // Anonymous Support Chat
+        AppNavScreen.ANONYMOUS_SUPPORT_CHAT -> {
+            AnonymousSupportChatScreen(
                 onBack = {
                     currentScreen = AppNavScreen.MESSAGING_HOME
                 },
