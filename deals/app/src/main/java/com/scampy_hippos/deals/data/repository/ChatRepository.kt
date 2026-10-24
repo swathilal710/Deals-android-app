@@ -4,11 +4,9 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
-import com.scampy_hippos.deals.data.model.ActiveConversation
-import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.ConversationPreview
 import com.scampy_hippos.deals.data.network.MessagePayload
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +14,7 @@ import kotlinx.coroutines.flow.callbackFlow
 
 class ChatRepository {
 
-    private val firestore: FirebaseFirestore = try {
+    private val firestore: FirebaseFirestore get() = try {
         Firebase.firestore("scampiehipposdeals")
     } catch (_: Exception) {
         FirebaseFirestore.getInstance()
@@ -145,118 +143,51 @@ class ChatRepository {
     }
 
     /**
-     * Allows a User or Trusted User to send an anonymous message directly to Support Staff.
-     * The message sender identity is masked as "ANONYMOUS" and the [isAnonymous] flag is set to true.
+     * Listens real-time to the latest message in the chat room with each of [contactIds].
+     * Only rooms with message history are included. The first emission waits until every
+     * room has answered, so the conversation list appears all at once instead of piece by piece.
      */
-    fun sendAnonymousSupportMessage(
-        messageText: String,
-        onResult: ((Boolean, String?) -> Unit)? = null
-    ) {
-        if (messageText.isBlank()) {
-            onResult?.invoke(false, "Message content cannot be empty.")
-            return
-        }
-
-        val supportMessage = MessagePayload(
-            senderId = "ANONYMOUS",
-            text = messageText.trim(),
-            timestamp = System.currentTimeMillis(),
-            isAnonymous = true,
-            recipientRole = "SUPPORT"
-        )
-
-        firestore.collection("support_messages")
-            .document(supportMessage.messageId)
-            .set(supportMessage)
-            .addOnSuccessListener {
-                println("SUPPORT CHAT: Anonymous support message successfully routed!")
-                onResult?.invoke(true, null)
-            }
-            .addOnFailureListener { e ->
-                println("SUPPORT CHAT ERROR: Failed to send anonymous message -> ${e.message}")
-                onResult?.invoke(false, e.localizedMessage)
-            }
-    }
-
-    /**
-     * Listens in real time to anonymous support messages sent to support staff.
-     */
-    fun listenToSupportMessages(): Flow<List<MessagePayload>> = callbackFlow {
-        val collectionRef = firestore.collection("support_messages")
-            .orderBy("timestamp", Query.Direction.ASCENDING)
-
-        val registration = collectionRef.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                println("SUPPORT CHAT ERROR: Listener failed -> ${error.message}")
-                close()
-                return@addSnapshotListener
-            }
-
-            if (snapshot != null) {
-                val messages = snapshot.toObjects(MessagePayload::class.java)
-                trySend(messages)
-            }
-        }
-
-        awaitClose {
-            println("SUPPORT CHAT: Tearing down support message listener channel")
-            registration.remove()
-        }
-    }
-
-    /**
-     * Listens real-time across a user's contacts to find only those rooms that contain message history.
-     */
-    fun listenToActiveConversations(
+    fun listenToConversationPreviews(
         currentUserId: String,
-        contacts: List<ContactItem>
-    ): Flow<List<ActiveConversation>> = callbackFlow {
-        if (currentUserId.isBlank() || contacts.isEmpty()) {
-            trySend(emptyList())
+        contactIds: Set<String>
+    ): Flow<Map<String, ConversationPreview>> = callbackFlow {
+        if (currentUserId.isBlank() || contactIds.isEmpty()) {
+            trySend(emptyMap())
             awaitClose { }
             return@callbackFlow
         }
 
-        val activeMap = mutableMapOf<String, ActiveConversation>()
-        val registrations = mutableListOf<ListenerRegistration>()
+        val previews = mutableMapOf<String, ConversationPreview>()
+        val answered = mutableSetOf<String>()
 
-        fun publishUpdate() {
-            val sortedList = activeMap.values.sortedByDescending { it.lastTimestamp }
-            trySend(sortedList)
-        }
-
-        for (contact in contacts) {
-            val chatRoomId = if (currentUserId < contact.id) {
-                "${currentUserId}_${contact.id}"
+        val registrations = contactIds.map { contactId ->
+            val chatRoomId = if (currentUserId < contactId) {
+                "${currentUserId}_${contactId}"
             } else {
-                "${contact.id}_${currentUserId}"
+                "${contactId}_${currentUserId}"
             }
 
-            val reg = firestore.collection("chat_rooms")
+            firestore.collection("chat_rooms")
                 .document(chatRoomId)
                 .collection("messages")
                 .orderBy("timestamp", Query.Direction.DESCENDING)
                 .limit(1)
                 .addSnapshotListener { snapshot, error ->
-                    if (error != null || snapshot == null || snapshot.isEmpty) {
-                        activeMap.remove(contact.id)
-                        publishUpdate()
-                        return@addSnapshotListener
+                    val lastDoc = snapshot?.documents?.firstOrNull()
+                    if (error != null || lastDoc == null) {
+                        previews.remove(contactId)
+                    } else {
+                        previews[contactId] = ConversationPreview(
+                            lastMessage = lastDoc.getString("text") ?: "",
+                            lastTimestamp = lastDoc.getLong("timestamp") ?: 0L
+                        )
                     }
 
-                    val lastDoc = snapshot.documents.firstOrNull()
-                    val text = lastDoc?.getString("text") ?: ""
-                    val timestamp = lastDoc?.getLong("timestamp") ?: 0L
-
-                    activeMap[contact.id] = ActiveConversation(
-                        contact = contact,
-                        lastMessage = text,
-                        lastTimestamp = timestamp
-                    )
-                    publishUpdate()
+                    answered.add(contactId)
+                    if (answered.size == contactIds.size) {
+                        trySend(previews.toMap())
+                    }
                 }
-
-            registrations.add(reg)
         }
 
         awaitClose {

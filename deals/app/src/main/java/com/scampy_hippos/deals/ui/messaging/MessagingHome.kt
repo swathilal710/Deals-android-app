@@ -57,20 +57,24 @@ fun MessagesEmptyScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showContactPicker by remember { mutableStateOf(false) }
 
+    // Both start in parallel; chat previews no longer wait for contact profiles to load
     LaunchedEffect(Unit) {
         socialViewModel.startListeningForContacts()
+        chatViewModel.startListeningForActiveConversations()
     }
 
     val contacts by socialViewModel.contacts.collectAsState()
+    val contactsLoaded by socialViewModel.contactsLoaded.collectAsState()
 
-    // Trigger listener for chat rooms that have existing message history
-    LaunchedEffect(contacts) {
-        if (contacts.isNotEmpty()) {
-            chatViewModel.startListeningForActiveConversations(contacts)
+    // Hand contact names/initials over to pair with the conversation previews
+    LaunchedEffect(contacts, contactsLoaded) {
+        if (contactsLoaded) {
+            chatViewModel.updateContacts(contacts)
         }
     }
 
     val activeConversations by chatViewModel.activeConversations.collectAsState()
+    val conversationsLoaded by chatViewModel.activeConversationsLoaded.collectAsState()
 
     Scaffold(
         topBar = { TopHeaderBar(onBack = onBack) },
@@ -202,7 +206,17 @@ fun MessagesEmptyScreen(
                 }
             }
 
-            if (activeConversations.isEmpty()) {
+            if (!conversationsLoaded) {
+                // Still loading - show a spinner rather than a misleading empty state
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Purple)
+                }
+            } else if (activeConversations.isEmpty()) {
                 // Center Empty State Message when no active conversations exist
                 Box(
                     modifier = Modifier

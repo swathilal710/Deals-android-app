@@ -6,8 +6,8 @@ import com.scampy_hippos.deals.data.model.CheckInRequest
 
 class CheckInRepository {
 
-    private val db = Firebase.firestore("scampiehipposdeals")
-    private val checkInsCollection = db.collection("check_ins")
+    private val db get() = Firebase.firestore("scampiehipposdeals")
+    private val checkInsCollection get() = db.collection("check_ins")
 
     /**
      * Creates a new check-in request in Firestore.
