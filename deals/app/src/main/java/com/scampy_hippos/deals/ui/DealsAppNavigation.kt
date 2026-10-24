@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
+import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
@@ -33,6 +34,7 @@ import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
 import com.scampy_hippos.deals.ui.messaging.AnonymousSupportChatScreen
+import com.scampy_hippos.deals.ui.messaging.ChatContactInfoScreen
 import com.scampy_hippos.deals.ui.messaging.ChatDetailScreen
 import com.scampy_hippos.deals.ui.messaging.MessagesEmptyScreen
 import com.scampy_hippos.deals.ui.notes.NotesScreen
@@ -60,7 +62,8 @@ enum class AppNavScreen {
     NOTES,
     MESSAGING_HOME,
     MESSAGING_CHAT,
-    ANONYMOUS_SUPPORT_CHAT
+    ANONYMOUS_SUPPORT_CHAT,
+    CONTACT_INFO
 }
 
 @Composable
@@ -82,6 +85,10 @@ fun DealsApp() {
     var isCartFlow by remember { mutableStateOf(false) }
     var selectedContactId by remember { mutableStateOf("") }
     var selectedContactName by remember { mutableStateOf("Name") }
+
+    // Contact Info can be opened from Contacts or from a chat, so remember where to go back to
+    var contactInfoContact by remember { mutableStateOf<ContactItem?>(null) }
+    var contactInfoReturnScreen by remember { mutableStateOf(AppNavScreen.TRUSTED_CONTACTS) }
 
     // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
@@ -412,6 +419,11 @@ fun DealsApp() {
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
+                onContactClick = { contact ->
+                    contactInfoContact = contact
+                    contactInfoReturnScreen = AppNavScreen.TRUSTED_CONTACTS
+                    currentScreen = AppNavScreen.CONTACT_INFO
+                },
                 onExitToCover = {
                     handleExitToCover()
                 }
@@ -449,6 +461,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.ANONYMOUS_SUPPORT_CHAT
                 },
                 onContactSelect = { contact ->
+                    contactInfoContact = contact
                     selectedContactId = contact.id
                     selectedContactName = contact.name.ifBlank { contact.username }
                     currentScreen = AppNavScreen.MESSAGING_CHAT
@@ -463,6 +476,18 @@ fun DealsApp() {
                 contactName = selectedContactName,
                 onBack = {
                     currentScreen = AppNavScreen.MESSAGING_HOME
+                },
+                onProfileClick = {
+                    // Fall back to the basics we have if the full contact wasn't passed in
+                    if (contactInfoContact?.id != selectedContactId) {
+                        contactInfoContact = ContactItem(
+                            id = selectedContactId,
+                            username = "",
+                            name = selectedContactName
+                        )
+                    }
+                    contactInfoReturnScreen = AppNavScreen.MESSAGING_CHAT
+                    currentScreen = AppNavScreen.CONTACT_INFO
                 },
                 onExitToCover = {
                     handleExitToCover()
@@ -480,6 +505,24 @@ fun DealsApp() {
                     handleExitToCover()
                 }
             )
+        }
+
+        // Contact Info (from Contacts or the chat header)
+        AppNavScreen.CONTACT_INFO -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = contactInfoReturnScreen }
+            } else {
+                ChatContactInfoScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = contactInfoReturnScreen
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
         }
     }
 }

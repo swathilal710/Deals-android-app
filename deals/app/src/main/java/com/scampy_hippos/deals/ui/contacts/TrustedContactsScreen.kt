@@ -86,6 +86,7 @@ fun TrustedContactsScreen(
     onCallClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onAddContactClick: () -> Unit = {},
+    onContactClick: (ContactItem) -> Unit = {},
     onExitToCover: () -> Unit = {}
 ) {
     val currentUserId = Firebase.auth.currentUser?.uid ?: ""
@@ -459,6 +460,7 @@ fun TrustedContactsScreen(
                             items(filteredContacts, key = { it.id }) { contact ->
                                 ContactRowItem(
                                     contact = contact,
+                                    onClick = { onContactClick(contact) },
                                     onAcceptClick = {
                                         viewModel.acceptRequest(currentUserId = currentUserId, friendId = contact.id)
                                     }
@@ -605,10 +607,14 @@ private fun FilterPill(
 @Composable
 private fun ContactRowItem(
     contact: ContactItem,
+    onClick: () -> Unit = {},
     onAcceptClick: () -> Unit = {}
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = "View contact info", onClick = onClick),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

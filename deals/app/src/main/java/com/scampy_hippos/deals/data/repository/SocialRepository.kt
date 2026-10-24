@@ -4,7 +4,9 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ContactInfo
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.model.ContactStatus
 import kotlinx.coroutines.channels.awaitClose
@@ -402,6 +404,57 @@ class SocialRepository {
                 onResult(false, e.localizedMessage)
             }
     }
+    /**
+     * Fetches the private contact card (custom name, phone, notes) for a contact.
+     * Lives in the same private doc as the friend note, so "content" is the notes text.
+     * Returns an empty ContactInfo if nothing has been saved yet.
+     */
+    fun getContactInfo(currentUserId: String, friendId: String, onResult: (Boolean, ContactInfo?, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, null, "Invalid user session or friend ID.")
+            return
+        }
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .get()
+            .addOnSuccessListener { doc ->
+                val info = ContactInfo(
+                    name = doc.getString("customName").orEmpty(),
+                    phone = doc.getString("phone").orEmpty(),
+                    notes = doc.getString("content").orEmpty()
+                )
+                onResult(true, info, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, null, e.localizedMessage)
+            }
+    }
+
+    /**
+     * Saves the private contact card. Merges so any other fields on the note doc are kept.
+     */
+    fun saveContactInfo(currentUserId: String, friendId: String, info: ContactInfo, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or friend ID.")
+            return
+        }
+
+        val data = mapOf(
+            "friendId" to friendId,
+            "customName" to info.name.trim(),
+            "phone" to info.phone.trim(),
+            "content" to info.notes.trim(),
+            "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+        )
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .set(data, SetOptions.merge())
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
     fun updateSafeStatusForFriend(currentUserId: String, friendId: String, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
         if (currentUserId.isBlank() || friendId.isBlank()) {
             onResult(false, "Invalid user session or friend ID.")
