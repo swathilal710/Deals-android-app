@@ -112,6 +112,11 @@ class SocialRepository {
     }
 
     fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
+        if (currentUserId.isBlank()) {
+            onUpdate(emptyList())
+            return
+        }
+
         firestore.collection("users").document(currentUserId)
             .collection("friend_requests")
             .whereEqualTo("status", "received")

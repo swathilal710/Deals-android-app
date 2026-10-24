@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.local.PasscodeManager
@@ -75,6 +76,7 @@ fun DealsApp() {
     }
 
     var isCartFlow by remember { mutableStateOf(false) }
+    var selectedContactId by remember { mutableStateOf("") }
     var selectedContactName by remember { mutableStateOf("Name") }
 
     // Set the initial starting screen dynamically based on local device persistence
@@ -177,6 +179,21 @@ fun DealsApp() {
 
         // LOGIN
         AppNavScreen.LOGIN -> {
+            val localLoginViewModel: LoginViewModel = viewModel(
+                factory = remember {
+                    object : ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                            }
+                            // Pass passcodeManager alongside authRepository here:
+                            return LoginViewModel(authRepository, passcodeManager) as T
+                        }
+                    }
+                }
+            )
+
             LaunchedEffect(Unit) {
                 if (authRepository.getCurrentUser() != null) {
                     val passcodeSet = passcodeManager.isPasscodeSet()
@@ -191,23 +208,10 @@ fun DealsApp() {
                     } else {
                         currentScreen = AppNavScreen.PASSCODE_SETUP
                     }
+                } else {
+                    localLoginViewModel.resetState()
                 }
             }
-
-            val localLoginViewModel: LoginViewModel = viewModel(
-                factory = remember {
-                    object : androidx.lifecycle.ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
-                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-                            }
-                            // Pass passcodeManager alongside authRepository here:
-                            return LoginViewModel(authRepository, passcodeManager) as T
-                        }
-                    }
-                }
-            )
 
             LoginScreen(
                 authRepository = authRepository,
@@ -224,6 +228,11 @@ fun DealsApp() {
                 // 2. FIXED: Added 'role ->' to accept the UserRole parameter passed by LoginScreen
                 onLoginSuccess = { role ->
                     scope.launch {
+                        if (authRepository.getCurrentUser() == null) {
+                            localLoginViewModel.resetState()
+                            return@launch
+                        }
+
                         val passcodeSet = passcodeManager.isPasscodeSet()
                         val passcodeSkipped = passcodeManager.hasSkippedPasscode()
 
@@ -346,7 +355,9 @@ fun DealsApp() {
                 onLogoutClick = {
                     scope.launch {
                         passcodeManager.clearPasscode()
+                        passcodeManager.setSkippedPasscode(false)
                         authRepository.logoutUser()
+                        isCartFlow = false
 
                         currentScreen = AppNavScreen.COVER
                     }
@@ -424,6 +435,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onContactSelect = { contact ->
+                    selectedContactId = contact.id
                     selectedContactName = contact.name.ifBlank { contact.username }
                     currentScreen = AppNavScreen.MESSAGING_CHAT
                 }
@@ -433,9 +445,13 @@ fun DealsApp() {
         // Messaging Chat
         AppNavScreen.MESSAGING_CHAT -> {
             ChatDetailScreen(
+                friendUserId = selectedContactId,
                 contactName = selectedContactName,
                 onBack = {
                     currentScreen = AppNavScreen.MESSAGING_HOME
+                },
+                onExitToCover = {
+                    handleExitToCover()
                 }
             )
         }

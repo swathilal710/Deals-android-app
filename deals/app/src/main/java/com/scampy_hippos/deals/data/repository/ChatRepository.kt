@@ -4,8 +4,11 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ActiveConversation
+import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.network.MessagePayload
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -124,7 +127,8 @@ class ChatRepository {
 
         val registration = collectionRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                close(error)
+                println("CHAT BACKEND ERROR: Listener failed -> ${error.message}")
+                close()
                 return@addSnapshotListener
             }
 
@@ -183,7 +187,8 @@ class ChatRepository {
 
         val registration = collectionRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                close(error)
+                println("SUPPORT CHAT ERROR: Listener failed -> ${error.message}")
+                close()
                 return@addSnapshotListener
             }
 
@@ -196,6 +201,66 @@ class ChatRepository {
         awaitClose {
             println("SUPPORT CHAT: Tearing down support message listener channel")
             registration.remove()
+        }
+    }
+
+    /**
+     * Listens real-time across a user's contacts to find only those rooms that contain message history.
+     */
+    fun listenToActiveConversations(
+        currentUserId: String,
+        contacts: List<ContactItem>
+    ): Flow<List<ActiveConversation>> = callbackFlow {
+        if (currentUserId.isBlank() || contacts.isEmpty()) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val activeMap = mutableMapOf<String, ActiveConversation>()
+        val registrations = mutableListOf<ListenerRegistration>()
+
+        fun publishUpdate() {
+            val sortedList = activeMap.values.sortedByDescending { it.lastTimestamp }
+            trySend(sortedList)
+        }
+
+        for (contact in contacts) {
+            val chatRoomId = if (currentUserId < contact.id) {
+                "${currentUserId}_${contact.id}"
+            } else {
+                "${contact.id}_${currentUserId}"
+            }
+
+            val reg = firestore.collection("chat_rooms")
+                .document(chatRoomId)
+                .collection("messages")
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(1)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null || snapshot.isEmpty) {
+                        activeMap.remove(contact.id)
+                        publishUpdate()
+                        return@addSnapshotListener
+                    }
+
+                    val lastDoc = snapshot.documents.firstOrNull()
+                    val text = lastDoc?.getString("text") ?: ""
+                    val timestamp = lastDoc?.getLong("timestamp") ?: 0L
+
+                    activeMap[contact.id] = ActiveConversation(
+                        contact = contact,
+                        lastMessage = text,
+                        lastTimestamp = timestamp
+                    )
+                    publishUpdate()
+                }
+
+            registrations.add(reg)
+        }
+
+        awaitClose {
+            registrations.forEach { it.remove() }
         }
     }
 }

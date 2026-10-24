@@ -40,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.data.model.ActiveConversation
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.ui.theme.*
+import com.scampy_hippos.deals.viewmodel.ChatViewModel
 import com.scampy_hippos.deals.viewmodel.SocialViewModel
 
 @Composable
@@ -49,7 +51,8 @@ fun MessagesEmptyScreen(
     onBack: () -> Unit = {},
     onSupportClick: () -> Unit = {},
     onContactSelect: (ContactItem) -> Unit = {},
-    socialViewModel: SocialViewModel = viewModel()
+    socialViewModel: SocialViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var showContactPicker by remember { mutableStateOf(false) }
@@ -59,6 +62,15 @@ fun MessagesEmptyScreen(
     }
 
     val contacts by socialViewModel.contacts.collectAsState()
+
+    // Trigger listener for chat rooms that have existing message history
+    LaunchedEffect(contacts) {
+        if (contacts.isNotEmpty()) {
+            chatViewModel.startListeningForActiveConversations(contacts)
+        }
+    }
+
+    val activeConversations by chatViewModel.activeConversations.collectAsState()
 
     Scaffold(
         topBar = { TopHeaderBar(onBack = onBack) },
@@ -178,58 +190,150 @@ fun MessagesEmptyScreen(
                 )
             }
 
-            // Center Empty State Message
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Center Empty State or Active Conversations List (Only rooms with message history)
+            val filteredConversations = remember(activeConversations, searchQuery) {
+                if (searchQuery.isBlank()) {
+                    activeConversations
+                } else {
+                    activeConversations.filter {
+                        it.contact.name.contains(searchQuery, ignoreCase = true) ||
+                                it.contact.username.contains(searchQuery, ignoreCase = true)
+                    }
+                }
+            }
+
+            if (activeConversations.isEmpty()) {
+                // Center Empty State Message when no active conversations exist
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start
+                    Column(
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "Press ",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Navy
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .shadow(2.dp, CircleShape)
-                                .background(Purple, shape = CircleShape)
-                                .clickable { showContactPicker = true },
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                tint = White,
-                                modifier = Modifier.size(16.dp)
+                            Text(
+                                text = "Press ",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .shadow(2.dp, CircleShape)
+                                    .background(Purple, shape = CircleShape)
+                                    .clickable { showContactPicker = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "to select a contact and",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Navy
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "to select a contact and",
+                            text = "start messaging.",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Navy
+                            color = Navy,
+                            modifier = Modifier.padding(start = 72.dp)
                         )
                     }
+                }
+            } else if (filteredConversations.isEmpty()) {
+                // Search query yielded no matches
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = "start messaging.",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Navy,
-                        modifier = Modifier.padding(start = 72.dp)
+                        text = "No conversations match \"$searchQuery\"",
+                        fontSize = 14.sp,
+                        color = Navy.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center
                     )
+                }
+            } else {
+                // Display active conversations list
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp)
+                ) {
+                    items(filteredConversations, key = { it.contact.id }) { item ->
+                        val contact = item.contact
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onContactSelect(contact) }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(PaleMint),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = contact.initials.ifBlank {
+                                            contact.username.take(1).uppercase()
+                                        },
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Navy
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = contact.name.ifBlank { contact.username },
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Navy
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (item.lastMessage.isNotBlank()) item.lastMessage else "@${contact.username}",
+                                        fontSize = 14.sp,
+                                        color = Navy.copy(alpha = 0.7f),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 72.dp),
+                                thickness = 1.dp,
+                                color = LightGrayBorder
+                            )
+                        }
+                    }
                 }
             }
         }

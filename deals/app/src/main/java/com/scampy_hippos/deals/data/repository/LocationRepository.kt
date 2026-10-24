@@ -89,8 +89,8 @@ class LocationRepository(context: Context) {
         // Attach the real-time snapshot listener
         val registration = docRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                // If there's a security rule or network error, close the stream
-                close(error)
+                println("LOCATION ERROR: Listener failed -> ${error.message}")
+                close()
                 return@addSnapshotListener
             }
 
