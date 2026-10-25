@@ -25,10 +25,11 @@ class CartRepository(
 
     /**
      * Searches for online recipes matching a keyword string via the Retrofit client.
+     * Drops entries without an id - they can't be favourited (it's the Room primary key).
      */
     suspend fun searchRecipes(keyword: String): List<Meal>? {
         return withContext(Dispatchers.IO) {
-            apiService.searchRecipes(keyword).meals
+            apiService.searchRecipes(keyword).meals?.filter { it.idMeal.isNotBlank() }
         }
     }
 

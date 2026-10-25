@@ -1,7 +1,12 @@
 package com.scampy_hippos.deals.viewmodel.coverVM
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.scampy_hippos.deals.data.database.AppDatabase
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.data.repository.CartRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +41,22 @@ class PantryViewModel(private val cartRepository: CartRepository) : ViewModel() 
     fun clearAllInventory() {
         viewModelScope.launch {
             cartRepository.clearPantry()
+        }
+    }
+
+    companion object {
+        // Builds the repository from the app's Room database: viewModel(factory = PantryViewModel.Factory)
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val database = AppDatabase.getDatabase(this[APPLICATION_KEY]!!)
+                PantryViewModel(
+                    CartRepository(
+                        favoriteRecipeDao = database.favoriteRecipeDao(),
+                        cartItemDao = database.cartItemDao(),
+                        pantryItemDao = database.pantryItemDao()
+                    )
+                )
+            }
         }
     }
 }
