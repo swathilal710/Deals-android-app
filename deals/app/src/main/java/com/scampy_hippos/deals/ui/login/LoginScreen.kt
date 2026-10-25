@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,6 +56,7 @@ import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LoginUiState
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
+import com.scampy_hippos.deals.viewmodel.PasswordResetUiState
 
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.MutableLiveData
@@ -71,6 +75,21 @@ fun LoginScreen(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val uiState by (loginViewModel?.uiState ?: MutableLiveData(LoginUiState())).observeAsState(LoginUiState())
+    val resetState by (loginViewModel?.passwordResetState ?: MutableLiveData(PasswordResetUiState()))
+        .observeAsState(PasswordResetUiState())
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    if (showResetDialog) {
+        PasswordResetDialog(
+            initialInput = email,
+            state = resetState,
+            onSend = { input -> loginViewModel?.sendPasswordReset(input) },
+            onDismiss = {
+                showResetDialog = false
+                loginViewModel?.resetPasswordResetState()
+            }
+        )
+    }
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn && !uiState.isLoading) {
@@ -200,7 +219,10 @@ fun LoginScreen(
                     Text(
                         text = "Forgot Password?",
                         color = Navy,
-                        modifier = Modifier.clickable { onForgotPassword() }
+                        modifier = Modifier.clickable {
+                            showResetDialog = true
+                            onForgotPassword()
+                        }
                     )
                     Spacer(modifier = Modifier.height(20.dp))
 
@@ -264,6 +286,88 @@ fun LoginScreen(
             }
         }
     }
+}
+
+// "Forgot Password?" - emails a reset link via Firebase Auth. Prefilled with whatever was typed in the login field.
+@Composable
+private fun PasswordResetDialog(
+    initialInput: String,
+    state: PasswordResetUiState,
+    onSend: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var input by remember { mutableStateOf(initialInput) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = "Reset Password", fontWeight = FontWeight.Bold, color = Navy)
+        },
+        text = {
+            Column {
+                if (state.isSent) {
+                    Text(
+                        text = "If an account exists for that email or username, we've sent it a link to reset your password.",
+                        color = Navy
+                    )
+                } else {
+                    Text(
+                        text = "Enter your email or username and we'll email you a link to reset your password.",
+                        color = Navy
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        placeholder = { Text(text = "Email/Username", color = Navy) },
+                        singleLine = true,
+                        enabled = !state.isSending,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Navy,
+                            unfocusedTextColor = Navy,
+                            focusedBorderColor = Navy,
+                            unfocusedBorderColor = Navy.copy(alpha = 0.4f),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        )
+                    )
+                    if (state.error != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(text = state.error, color = Color.Red)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (state.isSent) {
+                TextButton(onClick = onDismiss) {
+                    Text("OK", fontWeight = FontWeight.Bold, color = Purple)
+                }
+            } else {
+                TextButton(
+                    onClick = { onSend(input) },
+                    enabled = !state.isSending && input.isNotBlank()
+                ) {
+                    Text(
+                        text = if (state.isSending) "Sending..." else "Send Link",
+                        fontWeight = FontWeight.Bold,
+                        color = Purple
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            if (!state.isSent) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel", fontWeight = FontWeight.Bold, color = Navy)
+                }
+            }
+        },
+        containerColor = White,
+        shape = RoundedCornerShape(24.dp)
+    )
 }
 
 @Preview(showBackground = true)

@@ -3,6 +3,8 @@ package com.scampy_hippos.deals.data.repository
 import android.util.Patterns
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
@@ -158,6 +160,48 @@ class AuthRepository {
                 }
                 .addOnFailureListener { e ->
                     onResult(false, "Username lookup failed: ${e.localizedMessage}")
+                }
+        }
+    }
+
+    /**
+     * Emails a password reset link (Firebase Auth's built-in flow - no server or Blaze plan needed).
+     * Accepts an email or a username, like login.
+     *
+     * Reports success even when no account matches, so this can't be used to discover which
+     * emails or usernames have accounts. Only real problems (bad email format, no network) fail.
+     */
+    fun sendPasswordReset(input: String, onResult: (Boolean, String?) -> Unit) {
+        val trimmedInput = input.trim()
+        if (trimmedInput.isEmpty()) {
+            onResult(false, "Please enter your email or username.")
+            return
+        }
+
+        fun sendTo(email: String) {
+            auth.sendPasswordResetEmail(email)
+                .addOnSuccessListener { onResult(true, null) }
+                .addOnFailureListener { e ->
+                    when (e) {
+                        // No account with that email - answer the same as success
+                        is FirebaseAuthInvalidUserException -> onResult(true, null)
+                        is FirebaseAuthInvalidCredentialsException -> onResult(false, "Please enter a valid email address.")
+                        else -> onResult(false, e.localizedMessage ?: "Couldn't send the reset email. Please try again.")
+                    }
+                }
+        }
+
+        if (Patterns.EMAIL_ADDRESS.matcher(trimmedInput).matches()) {
+            sendTo(trimmedInput)
+        } else {
+            // Username -> email, using the same public lookup as login
+            firestore.collection("usernames").document(trimmedInput.lowercase()).get()
+                .addOnSuccessListener { usernameDoc ->
+                    val email = usernameDoc.getString("email")
+                    if (email != null) sendTo(email) else onResult(true, null)
+                }
+                .addOnFailureListener { e ->
+                    onResult(false, e.localizedMessage ?: "Couldn't send the reset email. Please try again.")
                 }
         }
     }

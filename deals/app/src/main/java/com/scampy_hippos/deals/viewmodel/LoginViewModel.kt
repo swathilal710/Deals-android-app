@@ -17,6 +17,12 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false
 )
 
+data class PasswordResetUiState(
+    val isSending: Boolean = false,
+    val isSent: Boolean = false,
+    val error: String? = null
+)
+
 class LoginViewModel(
     private val authRepository: AuthRepository,
     private val passcodeManager: PasscodeManager
@@ -67,6 +73,26 @@ class LoginViewModel(
                 )
             }
         }
+    }
+
+    // "Forgot password?" dialog state, kept apart from the login state
+    private val _passwordResetState = MutableLiveData(PasswordResetUiState())
+    val passwordResetState: LiveData<PasswordResetUiState> = _passwordResetState
+
+    fun sendPasswordReset(emailOrUsername: String) {
+        if (_passwordResetState.value?.isSending == true) return
+        _passwordResetState.value = PasswordResetUiState(isSending = true)
+
+        authRepository.sendPasswordReset(emailOrUsername) { success, errorMessage ->
+            _passwordResetState.postValue(
+                if (success) PasswordResetUiState(isSent = true)
+                else PasswordResetUiState(error = errorMessage)
+            )
+        }
+    }
+
+    fun resetPasswordResetState() {
+        _passwordResetState.value = PasswordResetUiState()
     }
 
     /**
