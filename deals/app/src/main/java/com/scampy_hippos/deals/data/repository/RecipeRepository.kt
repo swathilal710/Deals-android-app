@@ -26,7 +26,8 @@ class RecipeRepository(
         favoriteRecipeDao.deleteFavoriteById(mealId)
     }
 
+    // Drops entries without an id - they can't be favourited (it's the Room primary key)
     suspend fun searchRecipes(keyword: String): List<Meal>? {
-        return apiService.searchRecipes(keyword).meals
+        return apiService.searchRecipes(keyword).meals?.filter { it.idMeal.isNotBlank() }
     }
 }

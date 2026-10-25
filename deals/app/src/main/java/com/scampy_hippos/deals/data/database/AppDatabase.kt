@@ -25,6 +25,14 @@ import com.scampy_hippos.deals.data.model.RecipeTypeConverters
     version = 7,
     exportSchema = false
 )
+// TODO(database): Review before real users have data on their phones.
+//  1. fallbackToDestructiveMigration(true) below deletes EVERY table when the version changes
+//     without a migration - including User and UploadedFile, not just the cover-app tables.
+//     Add Migration / AutoMigration steps for each version bump once data matters.
+//  2. Consider splitting into two databases: a cover database (cart, pantry, favourites) that
+//     can keep the destructive fallback and change freely, and a secure database (users,
+//     uploaded files) with proper migrations that can be wiped on logout or encrypted on its own.
+//     The split resets local data once.
 @TypeConverters(RecipeTypeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
