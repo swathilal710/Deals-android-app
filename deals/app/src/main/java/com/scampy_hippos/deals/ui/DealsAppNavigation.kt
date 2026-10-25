@@ -28,6 +28,8 @@ import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.data.repository.UserRole
+import com.scampy_hippos.deals.ui.admin.AdminDashboardScreen
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
@@ -67,7 +69,8 @@ enum class AppNavScreen {
     MESSAGING_HOME,
     MESSAGING_CHAT,
     ANONYMOUS_SUPPORT_CHAT,
-    CONTACT_INFO
+    CONTACT_INFO,
+    ADMIN_DASHBOARD
 }
 
 @Composable
@@ -92,6 +95,9 @@ fun DealsApp() {
     // Wrong passcode attempts before the latest unlock - shown once as a pop-up on the secure screen
     var failedUnlockAttempts by remember { mutableIntStateOf(0) }
 
+    // Only used to show the admin menu entry. The dashboard re-checks, and the Firestore rules enforce it.
+    var signedInRole by remember { mutableStateOf<UserRole?>(null) }
+
     // Contact Info can be opened from Contacts or from a chat, so remember where to go back to
     var contactInfoContact by remember { mutableStateOf<ContactItem?>(null) }
     var contactInfoReturnScreen by remember { mutableStateOf(AppNavScreen.TRUSTED_CONTACTS) }
@@ -111,6 +117,7 @@ fun DealsApp() {
     // Every logout goes through here. Drops all ViewModels first (stopping their listeners and
     // discarding in-memory chats/contacts), then signs out and wipes the on-device Firestore cache.
     fun signOutAndWipe() {
+        signedInRole = null
         viewModelStoreOwner?.viewModelStore?.clear()
         authRepository.logoutUser()
     }
@@ -350,6 +357,13 @@ fun DealsApp() {
 
         // SECURE DEALS APP
         AppNavScreen.SECURE_APP -> {
+            LaunchedEffect(Unit) {
+                val uid = authRepository.getCurrentUser()?.uid
+                if (uid != null && signedInRole == null) {
+                    authRepository.getUserRole(uid) { role, _ -> signedInRole = role }
+                }
+            }
+
             if (failedUnlockAttempts > 0) {
                 FailedUnlockAttemptsDialog(
                     failedAttempts = failedUnlockAttempts,
@@ -383,6 +397,9 @@ fun DealsApp() {
                 onTutorialClick = {
                     currentScreen = AppNavScreen.DEALS_TUTORIAL
                 },
+                onAdminClick = if (signedInRole == UserRole.ADMIN) {
+                    { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
+                } else null,
                 onLogoutClick = {
                     scope.launch {
                         passcodeManager.clearPasscode()
@@ -535,6 +552,15 @@ fun DealsApp() {
                     }
                 )
             }
+        }
+
+        // Admin Dashboard (admin accounts only)
+        AppNavScreen.ADMIN_DASHBOARD -> {
+            AdminDashboardScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                }
+            )
         }
     }
 }

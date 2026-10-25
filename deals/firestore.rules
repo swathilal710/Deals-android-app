@@ -12,6 +12,15 @@ service cloud.firestore {
       return request.auth != null && supportRole() == 'SUPPORT';
     }
 
+    function isAdmin() {
+      return request.auth != null && supportRole() == 'ADMIN';
+    }
+
+    // Roles an admin may move other accounts between. ADMIN itself is only ever set in the Firebase console.
+    function isAdminAssignableRole(role) {
+      return role in ['USER', 'TRUSTED_USER', 'SUPPORT'];
+    }
+
     function isSupportRequester() {
       return request.auth != null && supportRole() in ['USER', 'TRUSTED_USER'];
     }
@@ -39,6 +48,17 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.role in ['USER', 'TRUSTED_USER'];
       allow read: if request.auth != null;
       allow update: if request.auth != null && request.auth.uid == userId && request.resource.data.role == resource.data.role;
+
+      // Admins can change another account's role (promote to / demote from support staff) and nothing else.
+      // A staff member can't be demoted while conversations are still assigned to them.
+      allow update: if isAdmin()
+        && request.auth.uid != userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && isAdminAssignableRole(resource.data.get('role', 'USER'))
+        && isAdminAssignableRole(request.resource.data.role)
+        && (request.resource.data.role == 'SUPPORT'
+            || !exists(/databases/$(database)/documents/support_staff/$(userId))
+            || get(/databases/$(database)/documents/support_staff/$(userId)).data.openConversationCount == 0);
 
       // 1a. Friend Requests Sub-collection
       match /friend_requests/{requestId} {
@@ -221,7 +241,7 @@ service cloud.firestore {
     // 6. Support Staff Delegation Pool
     match /support_staff/{staffUid} {
       // Requesters read this to pick the least busy available staff member
-      allow read: if isSupportRequester() || isSupportStaff();
+      allow read: if isSupportRequester() || isSupportStaff() || isAdmin();
 
       allow create: if request.auth != null
         && request.auth.uid == staffUid
@@ -241,7 +261,23 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openConversationCount'])
         && request.resource.data.openConversationCount == resource.data.openConversationCount + 1;
 
+      // Admins can take a staff member out of the delegation pool (never put them in - that's the staff member's call)
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['available'])
+        && request.resource.data.available == false;
+
       allow delete: if false;
+    }
+
+    // 7. Admin Audit Log (append-only, admins only)
+    match /admin_audit_log/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['adminId', 'action', 'targetUid', 'targetUsername', 'detail', 'timestamp'])
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
     }
 
   }

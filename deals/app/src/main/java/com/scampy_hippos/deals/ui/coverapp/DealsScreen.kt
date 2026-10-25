@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -104,7 +105,9 @@ fun DealsSecurityScreen(
     onHomeClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    // Only passed for admin accounts - adds "Admin Dashboard" to the profile menu
+    onAdminClick: (() -> Unit)? = null
 ) {
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
@@ -201,6 +204,21 @@ fun DealsSecurityScreen(
                             expanded = isProfileMenuExpanded,
                             onDismissRequest = { isProfileMenuExpanded = false }
                         ) {
+                            if (onAdminClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Admin Dashboard") },
+                                    onClick = {
+                                        isProfileMenuExpanded = false
+                                        onAdminClick()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.AdminPanelSettings,
+                                            contentDescription = "Admin Dashboard"
+                                        )
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Log Out") },
                                 onClick = {
