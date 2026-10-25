@@ -1,8 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
-import android.app.Application
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import android.location.Location
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -25,10 +26,11 @@ import kotlinx.coroutines.launch
 //  request ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION first (see NotificationPermissionHandler for
 //  the pattern) - until then startSharingMyLocation() only sets errorMessage.
 // Note: logging out intentionally leaves the last shared location in place for trusted contacts.
-class LocationViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val locationRepository = LocationRepository(application.applicationContext)
-    private val firebaseAuth = FirebaseAuth.getInstance()
+@HiltViewModel
+class LocationViewModel @Inject constructor(
+    private val locationRepository: LocationRepository,
+    private val firebaseAuth: FirebaseAuth
+) : ViewModel() {
 
     // Data pipeline storage state for tracking an external contact
     private val _trackedUserLocation = MutableStateFlow<LocationPayload?>(null)

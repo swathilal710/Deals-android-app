@@ -3,6 +3,7 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.ActiveConversation
 import com.scampy_hippos.deals.data.model.ContactItem
@@ -51,8 +51,8 @@ fun MessagesEmptyScreen(
     onBack: () -> Unit = {},
     onSupportClick: () -> Unit = {},
     onContactSelect: (ContactItem) -> Unit = {},
-    socialViewModel: SocialViewModel = viewModel(),
-    chatViewModel: ChatViewModel = viewModel()
+    socialViewModel: SocialViewModel = hiltViewModel(),
+    chatViewModel: ChatViewModel = hiltViewModel()
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var showContactPicker by remember { mutableStateOf(false) }

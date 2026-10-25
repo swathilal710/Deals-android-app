@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.data.repository
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -24,7 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-class LocationRepository(context: Context) {
+class LocationRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private val appContext = context.applicationContext
 

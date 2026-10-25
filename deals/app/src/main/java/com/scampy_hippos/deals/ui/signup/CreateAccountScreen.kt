@@ -44,7 +44,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.repository.UserRole
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -56,7 +56,7 @@ import com.scampy_hippos.deals.viewmodel.RegisterViewModel
 fun CreateAccountScreen(
     onBack: () -> Unit,
     onAccountCreated: () -> Unit = {},
-    registerViewModel: RegisterViewModel = viewModel()
+    registerViewModel: RegisterViewModel = hiltViewModel()
 ) {
     val registrationResult by registerViewModel.registrationResult.observeAsState()
 

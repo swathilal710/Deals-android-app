@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -37,7 +38,7 @@ data class AuditLogEntry(
  *  support_staff/{uid}       -> staff pool (admins can read, and switch someone to unavailable)
  *  admin_audit_log/{id}      -> append-only record of every admin action
  */
-class AdminRepository {
+class AdminRepository @Inject constructor() {
 
     companion object {
         const val ACTION_PROMOTE = "PROMOTE_TO_SUPPORT"

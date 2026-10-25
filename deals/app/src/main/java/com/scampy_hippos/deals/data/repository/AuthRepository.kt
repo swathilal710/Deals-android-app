@@ -1,11 +1,11 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import android.util.Patterns
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.firestoreSettings
@@ -19,8 +19,9 @@ enum class UserRole {
     ADMIN
 }
 
-class AuthRepository {
-    private val auth: FirebaseAuth = Firebase.auth
+class AuthRepository @Inject constructor(
+    private val auth: FirebaseAuth
+) {
     //DO NOT CHANGE THE NEXT LINE UNDER ANY CIRCUMSTANCES
     // (Database name unchanged. `get()` fetches a fresh instance after logout shuts the old one down.)
     private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")

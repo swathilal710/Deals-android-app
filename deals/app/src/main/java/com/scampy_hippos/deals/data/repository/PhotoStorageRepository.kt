@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.data.repository
 
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import android.content.Context
 import android.net.Uri
 import com.google.firebase.FirebaseApp
@@ -12,7 +14,10 @@ import java.io.InputStream
 import java.util.UUID
 import kotlin.coroutines.resume
 
-class PhotoStorageRepository(private val context: Context? = null) {
+class PhotoStorageRepository @Inject constructor(
+    @ApplicationContext private val context: Context?
+) {
+    // A null context (unit tests, previews) makes every call a no-op
 
     /**
      * Copies a photo from temporary content URI to app internal private storage (`context.filesDir/saved_uploads`).

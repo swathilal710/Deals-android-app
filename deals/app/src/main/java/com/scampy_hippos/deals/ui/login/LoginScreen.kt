@@ -44,7 +44,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
@@ -68,7 +68,7 @@ fun LoginScreen(
     onForgotPassword: () -> Unit = {},
     onBypass: () -> Unit,
     onLoginSuccess: ((UserRole) -> Unit)? = null,
-    loginViewModel: LoginViewModel? = if (LocalInspectionMode.current) null else viewModel()
+    loginViewModel: LoginViewModel? = if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

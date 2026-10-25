@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.scampy_hippos.deals.ui.theme.*
 import com.scampy_hippos.deals.viewmodel.PasscodeUiState
@@ -29,7 +29,7 @@ fun PasscodeLoginScreen(
     onSkip: () -> Unit,
     isCartEntry: Boolean = false,
     passcodeViewModel: PasscodeViewModel? =
-        if (LocalInspectionMode.current) null else viewModel()
+        if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     val uiState by passcodeViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(PasscodeUiState()) }

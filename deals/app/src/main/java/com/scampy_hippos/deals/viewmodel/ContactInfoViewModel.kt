@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -22,8 +24,9 @@ data class ContactInfoUiState(
     val hasChanges: Boolean get() = draft != saved
 }
 
-class ContactInfoViewModel(
-    private val repository: SocialRepository = SocialRepository()
+@HiltViewModel
+class ContactInfoViewModel @Inject constructor(
+    private val repository: SocialRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ContactInfoUiState())

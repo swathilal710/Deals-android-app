@@ -3,6 +3,7 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,7 +16,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.data.model.SupportConversationStatus
 import com.scampy_hippos.deals.data.network.MessagePayload
@@ -30,7 +30,7 @@ fun AnonymousSupportChatScreen(
     onBack: () -> Unit = {},
     onExitToCover: () -> Unit = {},
     // Keyed by uid so switching accounts never reuses another user's support session
-    supportChatViewModel: SupportChatViewModel = viewModel(
+    supportChatViewModel: SupportChatViewModel = hiltViewModel(
         key = "support_chat_${FirebaseAuth.getInstance().currentUser?.uid}"
     )
 ) {

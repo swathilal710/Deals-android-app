@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.CartItemEntity
 import com.scampy_hippos.deals.ui.theme.Lavender
@@ -60,7 +60,7 @@ fun CartScreen(
     onTutorialClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
     cartViewModel: ShoppingCartViewModel? =
-        if (LocalInspectionMode.current) null else viewModel(factory = ShoppingCartViewModel.Factory)
+        if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     val cartItems by cartViewModel?.activeCartItems?.collectAsState()
         ?: remember { mutableStateOf(emptyList<CartItemEntity>()) }

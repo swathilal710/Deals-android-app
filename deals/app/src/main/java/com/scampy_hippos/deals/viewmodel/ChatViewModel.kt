@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
@@ -22,10 +24,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class ChatViewModel : ViewModel() {
+@HiltViewModel
+class ChatViewModel @Inject constructor(
+    private val chatRepository: ChatRepository,
+    private val socialRepository: SocialRepository
+) : ViewModel() {
 
-    private val chatRepository = ChatRepository()
-    private val socialRepository = SocialRepository()
     private val firebaseAuth = FirebaseAuth.getInstance()
 
     // Holds the historical thread stream list of messages for the active screen

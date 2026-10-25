@@ -20,10 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.local.PasscodeManager
@@ -74,15 +72,13 @@ enum class AppNavScreen {
 }
 
 @Composable
-fun DealsApp() {
-    val authRepository = remember { AuthRepository() }
+fun DealsApp(
+    authRepository: AuthRepository,
+    passcodeManager: PasscodeManager
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val viewModelStoreOwner = LocalViewModelStoreOwner.current
-
-    val passcodeManager = remember {
-        PasscodeManager(context)
-    }
 
     // Initialize the OnboardingManager to read first-time access state
     val onboardingManager = remember {
@@ -246,20 +242,7 @@ fun DealsApp() {
 
         // LOGIN
         AppNavScreen.LOGIN -> {
-            val localLoginViewModel: LoginViewModel = viewModel(
-                factory = remember {
-                    object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
-                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-                            }
-                            // Pass passcodeManager alongside authRepository here:
-                            return LoginViewModel(authRepository, passcodeManager) as T
-                        }
-                    }
-                }
-            )
+            val localLoginViewModel: LoginViewModel = hiltViewModel()
 
             LaunchedEffect(Unit) {
                 if (authRepository.getCurrentUser() != null) {

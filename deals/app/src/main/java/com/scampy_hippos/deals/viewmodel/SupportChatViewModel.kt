@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.SupportConversation
@@ -38,9 +40,10 @@ data class SupportChatUiState(
         get() = (conversations + unassignedQueue).find { it.id == activeConversationId }
 }
 
-class SupportChatViewModel(
-    private val repository: SupportChatRepository = SupportChatRepository(),
-    private val authRepository: AuthRepository = AuthRepository()
+@HiltViewModel
+class SupportChatViewModel @Inject constructor(
+    private val repository: SupportChatRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SupportChatUiState())

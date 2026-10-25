@@ -1,8 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
-import android.app.Application
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.FileCategory
@@ -22,11 +23,14 @@ data class DocumentUploadUiState(
     val isError: Boolean = false
 )
 
-class DocumentUploadViewModel @JvmOverloads constructor(
-    application: Application = Application(),
-    private val repository: DocumentStorageRepository = DocumentStorageRepository(application),
-    private val fileRepository: UploadedFileRepository = UploadedFileRepository(application)
-) : AndroidViewModel(application) {
+@HiltViewModel
+class DocumentUploadViewModel @Inject constructor(
+    private val repository: DocumentStorageRepository,
+    private val fileRepository: UploadedFileRepository
+) : ViewModel() {
+
+    // No-context version for unit tests and previews: storage calls do nothing
+    constructor() : this(DocumentStorageRepository(null), UploadedFileRepository(null))
 
     private val _documents = MutableStateFlow<List<DocumentItem>>(emptyList())
     val documents: StateFlow<List<DocumentItem>> = _documents.asStateFlow()
