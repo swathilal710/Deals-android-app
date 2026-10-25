@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.components
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -89,7 +90,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
@@ -108,7 +108,7 @@ import java.util.Locale
 @Composable
 fun UploadedFilesSection(
     modifier: Modifier = Modifier,
-    viewModel: UploadedFilesViewModel = viewModel()
+    viewModel: UploadedFilesViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val files by viewModel.uploadedFiles.collectAsState()

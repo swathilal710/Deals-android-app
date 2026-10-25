@@ -1,10 +1,11 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.scampy_hippos.deals.data.database.UserDao
 import com.scampy_hippos.deals.data.model.User
 import com.scampy_hippos.deals.util.PasswordHasher
 
-class LocalUserRepository(private val userDao: UserDao) {
+class LocalUserRepository @Inject constructor(private val userDao: UserDao) {
 
     /**
      * Hashes the password first, then attempts to register the user.

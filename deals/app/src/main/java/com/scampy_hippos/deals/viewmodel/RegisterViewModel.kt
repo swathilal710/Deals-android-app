@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import android.util.Patterns
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -8,8 +10,9 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
 
 // Serves as a link between the UI and the repository
-class RegisterViewModel(
-    private val repository: AuthRepository = AuthRepository()
+@HiltViewModel
+class RegisterViewModel @Inject constructor(
+    private val repository: AuthRepository
 ) : ViewModel() {
 
     // UI elements will observe these states to know what to display

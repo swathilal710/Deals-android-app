@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.contacts
 
+import com.scampy_hippos.deals.data.repository.SocialRepository
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +64,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.scampy_hippos.deals.data.model.ContactItem
@@ -80,7 +81,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun TrustedContactsScreen(
-    viewModel: SocialViewModel = viewModel(),
+    viewModel: SocialViewModel = hiltViewModel(),
     onBack: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onCallClick: () -> Unit = {},
@@ -771,5 +772,5 @@ fun NavItem(
 @Preview(showBackground = true)
 @Composable
 fun TrustedContactsScreenPreview() {
-    TrustedContactsScreen()
+    TrustedContactsScreen(viewModel = SocialViewModel(SocialRepository()))
 }

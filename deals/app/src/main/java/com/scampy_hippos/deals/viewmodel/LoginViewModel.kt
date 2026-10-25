@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -23,7 +25,8 @@ data class PasswordResetUiState(
     val error: String? = null
 )
 
-class LoginViewModel(
+@HiltViewModel
+class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val passcodeManager: PasscodeManager
 ) : ViewModel() {

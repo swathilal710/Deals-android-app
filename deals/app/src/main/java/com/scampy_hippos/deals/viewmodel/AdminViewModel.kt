@@ -1,9 +1,8 @@
 package com.scampy_hippos.deals.viewmodel
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.data.repository.AccountLookup
 import com.scampy_hippos.deals.data.repository.AdminRepository
@@ -40,9 +39,10 @@ data class AdminUiState(
     val openConversationCount: Long get() = staff.sumOf { it.openConversationCount }
 }
 
-class AdminViewModel(
-    private val authRepository: AuthRepository = AuthRepository(),
-    private val adminRepository: AdminRepository = AdminRepository()
+@HiltViewModel
+class AdminViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+    private val adminRepository: AdminRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminUiState())
@@ -149,12 +149,6 @@ class AdminViewModel(
                 )
             }
             if (success) refresh()
-        }
-    }
-
-    companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { AdminViewModel() }
         }
     }
 }

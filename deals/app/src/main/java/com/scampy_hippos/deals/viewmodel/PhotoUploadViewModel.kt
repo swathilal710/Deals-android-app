@@ -1,8 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
-import android.app.Application
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.PhotoItem
@@ -22,11 +23,14 @@ data class PhotoUploadUiState(
     val isError: Boolean = false
 )
 
-class PhotoUploadViewModel @JvmOverloads constructor(
-    application: Application = Application(),
-    private val repository: PhotoStorageRepository = PhotoStorageRepository(application),
-    private val fileRepository: UploadedFileRepository = UploadedFileRepository(application)
-) : AndroidViewModel(application) {
+@HiltViewModel
+class PhotoUploadViewModel @Inject constructor(
+    private val repository: PhotoStorageRepository,
+    private val fileRepository: UploadedFileRepository
+) : ViewModel() {
+
+    // No-context version for unit tests and previews: storage calls do nothing
+    constructor() : this(PhotoStorageRepository(null), UploadedFileRepository(null))
 
     private val _photos = MutableStateFlow<List<PhotoItem>>(emptyList())
     val photos: StateFlow<List<PhotoItem>> = _photos.asStateFlow()

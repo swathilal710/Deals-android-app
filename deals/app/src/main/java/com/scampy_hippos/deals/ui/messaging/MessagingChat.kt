@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.messaging
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.ui.theme.*
@@ -58,7 +58,7 @@ fun ChatDetailScreen(
     onCallClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
-    chatViewModel: ChatViewModel = viewModel(),
+    chatViewModel: ChatViewModel = hiltViewModel(),
     currentUserId: String = FirebaseAuth.getInstance().currentUser?.uid ?: ""
 ) {
     var messageInput by remember { mutableStateOf("") }

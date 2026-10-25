@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.callbackFlow
  *  support_staff/{staffUid}                    -> { available, openConversationCount } used for delegation
  *  users/{requesterUid}/support_conversations/{id} -> private ownership link, only readable by the requester
  */
-class SupportChatRepository {
+class SupportChatRepository @Inject constructor() {
 
     companion object {
         const val ANONYMOUS_SENDER_ID = "ANONYMOUS"

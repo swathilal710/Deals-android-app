@@ -1,8 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
-import android.app.Application
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import android.os.CountDownTimer
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,9 +12,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class PasscodeViewModel(application: Application) : AndroidViewModel(application) {
+@HiltViewModel
+class PasscodeViewModel @Inject constructor(
+    private val passcodeManager: PasscodeManager
+) : ViewModel() {
 
-    private val passcodeManager = PasscodeManager(application)
     private var lockoutTimer: CountDownTimer? = null
 
     private val _uiState = MutableStateFlow(PasscodeUiState())

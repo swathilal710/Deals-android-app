@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.components
 
+import com.scampy_hippos.deals.viewmodel.UploadedFilesViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,11 +60,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
-import com.scampy_hippos.deals.data.repository.UploadedFileRepository
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.White
@@ -78,13 +78,13 @@ import java.util.UUID
 @Composable
 fun UnifiedUploadSection(
     modifier: Modifier = Modifier,
-    photoViewModel: PhotoUploadViewModel = viewModel(),
-    docViewModel: DocumentUploadViewModel = viewModel(),
+    photoViewModel: PhotoUploadViewModel = hiltViewModel(),
+    docViewModel: DocumentUploadViewModel = hiltViewModel(),
+    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel(),
     title: String = "Upload Media, Documents & Notes"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val fileRepo = remember { UploadedFileRepository(context) }
 
     val photos by photoViewModel.photos.collectAsState()
     val photoUiState by photoViewModel.uiState.collectAsState()
@@ -330,7 +330,7 @@ fun UnifiedUploadSection(
                                     )
 
                                     scope.launch {
-                                        fileRepo.saveUploadedFile(uploadedNote)
+                                        uploadedFilesViewModel.saveFile(uploadedNote)
                                     }
 
                                     Toast.makeText(context, "Written note saved successfully!", Toast.LENGTH_SHORT).show()

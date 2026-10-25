@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
@@ -12,7 +13,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class ChatRepository {
+class ChatRepository @Inject constructor() {
 
     private val firestore: FirebaseFirestore get() = try {
         Firebase.firestore("scampiehipposdeals")

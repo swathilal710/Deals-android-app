@@ -1,10 +1,11 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import com.scampy_hippos.deals.data.model.CheckInRequest
 
-class CheckInRepository {
+class CheckInRepository @Inject constructor() {
 
     private val db get() = Firebase.firestore("scampiehipposdeals")
     private val checkInsCollection get() = db.collection("check_ins")

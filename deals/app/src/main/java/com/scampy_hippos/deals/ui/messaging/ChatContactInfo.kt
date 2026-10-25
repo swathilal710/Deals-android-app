@@ -3,6 +3,7 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +44,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.ContactInfo
 import com.scampy_hippos.deals.data.model.ContactItem
@@ -62,7 +62,7 @@ fun ChatContactInfoScreen(
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onSafetyNetClick: () -> Unit = {},
-    contactInfoViewModel: ContactInfoViewModel = viewModel()
+    contactInfoViewModel: ContactInfoViewModel = hiltViewModel()
 ) {
     LaunchedEffect(contact.id) {
         contactInfoViewModel.load(contact.id)

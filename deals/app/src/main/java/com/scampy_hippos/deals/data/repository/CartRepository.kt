@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.data.repository
 
+import com.scampy_hippos.deals.data.remote.MealApiService
+import javax.inject.Inject
 import com.scampy_hippos.deals.data.database.CartItemDao
 import com.scampy_hippos.deals.data.database.FavoriteRecipeDao
 import com.scampy_hippos.deals.data.database.PantryItemDao
@@ -7,17 +9,16 @@ import com.scampy_hippos.deals.data.model.CartItemEntity
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.Meal
 import com.scampy_hippos.deals.data.model.PantryItemEntity
-import com.scampy_hippos.deals.data.remote.RetrofitClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
-class CartRepository(
+class CartRepository @Inject constructor(
     private val favoriteRecipeDao: FavoriteRecipeDao,
     private val cartItemDao: CartItemDao,
-    private val pantryItemDao: PantryItemDao
+    private val pantryItemDao: PantryItemDao,
+    private val apiService: MealApiService
 ) {
-    private val apiService = RetrofitClient.apiService
 
     // ==========================================
     // 1. RECIPE NETWORK OPERATIONS

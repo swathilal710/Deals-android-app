@@ -10,12 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.viewmodel.RegisterViewModel
 
 @Composable
 // onSecureApp TEMPORARY ACCESS !!!
-fun RegisterScreen(viewModel: RegisterViewModel = viewModel(),
+fun RegisterScreen(viewModel: RegisterViewModel = hiltViewModel(),
                    onBack: () -> Unit, onSecureApp: () -> Unit) {
     val context = LocalContext.current
 

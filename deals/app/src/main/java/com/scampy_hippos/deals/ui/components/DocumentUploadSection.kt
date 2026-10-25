@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.components
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.UploadStatus
@@ -66,7 +66,7 @@ import com.scampy_hippos.deals.viewmodel.DocumentUploadViewModel
 @Composable
 fun DocumentUploadSection(
     modifier: Modifier = Modifier,
-    viewModel: DocumentUploadViewModel = viewModel(),
+    viewModel: DocumentUploadViewModel = hiltViewModel(),
     title: String = "Upload Documents (.pdf, .txt, .mp3)"
 ) {
     val documents by viewModel.documents.collectAsState()
@@ -409,7 +409,7 @@ fun AddDocumentTile(onClick: () -> Unit) {
 fun DocumentUploadSectionPreview() {
     DEALSTheme {
         Box(modifier = Modifier.padding(16.dp)) {
-            DocumentUploadSection()
+            DocumentUploadSection(viewModel = DocumentUploadViewModel())
         }
     }
 }

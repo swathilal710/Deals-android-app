@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
@@ -13,7 +14,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class SocialRepository {
+class SocialRepository @Inject constructor() {
     private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
     fun findUserByUsername(username: String, onResult: (Boolean, Map<String, Any>?, String?) -> Unit) {

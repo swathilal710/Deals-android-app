@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.notes
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -76,11 +77,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
-import com.scampy_hippos.deals.data.repository.UploadedFileRepository
 import com.scampy_hippos.deals.ui.components.InAppFilePreviewDialog
 import com.scampy_hippos.deals.ui.documents.SortOption
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -103,11 +102,10 @@ private val ChipGreen = Color(0xFFC7E3D4)
 fun NotesScreen(
     onBack: () -> Unit = {},
     onCoverBack: () -> Unit = {},
-    uploadedFilesViewModel: UploadedFilesViewModel = viewModel()
+    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember { UploadedFileRepository(context) }
 
     val prefs = remember { context.getSharedPreferences("notes_folders_prefs", Context.MODE_PRIVATE) }
 
@@ -399,7 +397,7 @@ fun NotesScreen(
                                     )
 
                                     scope.launch {
-                                        repository.saveUploadedFile(newNote)
+                                        uploadedFilesViewModel.saveFile(newNote)
                                         if (selectedFolder != "All Notes") {
                                             val updatedMap = fileFolderMap.toMutableMap().apply { this[newNote.id] = selectedFolder }
                                             saveFoldersAndMap(folderList, updatedMap)
@@ -873,6 +871,6 @@ private fun NoteRowItem(
 @Composable
 fun NotesScreenPreview() {
     MaterialTheme {
-        NotesScreen()
+        NotesScreen(uploadedFilesViewModel = UploadedFilesViewModel())
     }
 }

@@ -1,7 +1,8 @@
 package com.scampy_hippos.deals.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
@@ -23,10 +24,13 @@ enum class FileFilter {
     NOTES
 }
 
-class UploadedFilesViewModel @JvmOverloads constructor(
-    application: Application = Application(),
-    private val repository: UploadedFileRepository = UploadedFileRepository(application)
-) : AndroidViewModel(application) {
+@HiltViewModel
+class UploadedFilesViewModel @Inject constructor(
+    private val repository: UploadedFileRepository
+) : ViewModel() {
+
+    // No-context version for unit tests and previews: storage calls do nothing
+    constructor() : this(UploadedFileRepository(null))
 
     private val _selectedFilter = MutableStateFlow(FileFilter.ALL)
     val selectedFilter: StateFlow<FileFilter> = _selectedFilter.asStateFlow()
@@ -70,6 +74,11 @@ class UploadedFilesViewModel @JvmOverloads constructor(
 
     fun setFilter(filter: FileFilter) {
         _selectedFilter.value = filter
+    }
+
+    // Suspends until the file is stored, so callers can do follow-up work (like folder assignment) after it
+    suspend fun saveFile(file: UploadedFile) {
+        repository.saveUploadedFile(file)
     }
 
     fun updateComment(id: String, comment: String) {

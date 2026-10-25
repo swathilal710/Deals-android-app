@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.admin
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.scampy_hippos.deals.data.repository.AccountLookup
 import com.scampy_hippos.deals.data.repository.AdminRepository
 import com.scampy_hippos.deals.data.repository.AuditLogEntry
@@ -76,7 +76,7 @@ private sealed interface PendingAdminAction {
 @Composable
 fun AdminDashboardScreen(
     onBack: () -> Unit,
-    adminViewModel: AdminViewModel = viewModel(factory = AdminViewModel.Factory)
+    adminViewModel: AdminViewModel = hiltViewModel()
 ) {
     val uiState by adminViewModel.uiState.collectAsState()
 
