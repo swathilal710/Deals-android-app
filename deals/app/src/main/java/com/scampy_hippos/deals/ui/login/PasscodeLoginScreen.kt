@@ -25,7 +25,7 @@ import com.scampy_hippos.deals.viewmodel.PasscodeViewModel
 @Composable
 fun PasscodeLoginScreen(
     onCreationSuccess: () -> Unit,
-    onVerificationSuccess: () -> Unit,
+    onVerificationSuccess: (failedAttempts: Int) -> Unit,
     onSkip: () -> Unit,
     isCartEntry: Boolean = false,
     passcodeViewModel: PasscodeViewModel? =
@@ -47,8 +47,9 @@ fun PasscodeLoginScreen(
 
     LaunchedEffect(uiState.isVerificationSuccess) {
         if (uiState.isVerificationSuccess) {
+            val failedAttempts = uiState.failedAttemptsBeforeUnlock
             passcodeViewModel?.resetVerificationState()
-            onVerificationSuccess()
+            onVerificationSuccess(failedAttempts)
         }
     }
 
@@ -57,6 +58,39 @@ fun PasscodeLoginScreen(
             passcodeViewModel?.resetSkipState()
             onSkip()
         }
+    }
+
+    // Skipping setup only happens after the user confirms it in this pop-up
+    var showSkipConfirmation by remember { mutableStateOf(false) }
+
+    if (showSkipConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showSkipConfirmation = false },
+            text = {
+                Text(
+                    text = "Are you sure you want to proceed without a passcode?",
+                    fontSize = 16.sp,
+                    color = Navy
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSkipConfirmation = false
+                        passcodeViewModel?.skipPasscode()
+                    }
+                ) {
+                    Text("Yes", fontWeight = FontWeight.Bold, color = Purple)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSkipConfirmation = false }) {
+                    Text("No", fontWeight = FontWeight.Bold, color = Navy)
+                }
+            },
+            containerColor = White,
+            shape = RoundedCornerShape(24.dp)
+        )
     }
 
     Box(
@@ -200,7 +234,7 @@ fun PasscodeLoginScreen(
 
                         if (!uiState.isPasscodeSet) {
                             Button(
-                                onClick = { passcodeViewModel?.skipPasscode() },
+                                onClick = { showSkipConfirmation = true },
                                 modifier = Modifier.size(72.dp),
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
@@ -286,4 +320,42 @@ private fun NumpadButton(
 @Composable
 fun PasscodeLoginScreenPreview() {
     PasscodeLoginScreen(onCreationSuccess = {}, onVerificationSuccess = {}, onSkip = {})
+}
+
+// Shown on the secure screen after an unlock that followed wrong passcode attempts
+@Composable
+fun FailedUnlockAttemptsDialog(
+    failedAttempts: Int,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = "Security Notice", fontWeight = FontWeight.Bold, color = Navy)
+        },
+        text = {
+            Text(
+                text = if (failedAttempts == 1) {
+                    "There was 1 unsuccessful passcode attempt before you unlocked the app."
+                } else {
+                    "There were $failedAttempts unsuccessful passcode attempts before you unlocked the app."
+                },
+                fontSize = 16.sp,
+                color = Navy
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("OK", fontWeight = FontWeight.Bold, color = Purple)
+            }
+        },
+        containerColor = White,
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun FailedUnlockAttemptsDialogPreview() {
+    FailedUnlockAttemptsDialog(failedAttempts = 3, onDismiss = {})
 }

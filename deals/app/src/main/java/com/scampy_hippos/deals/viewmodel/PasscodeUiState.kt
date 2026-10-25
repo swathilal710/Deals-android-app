@@ -11,5 +11,6 @@ data class PasscodeUiState(
     val hasSkipped: Boolean = false,
     val showSkipPrompt: Boolean = false,
     val isSkipSuccess: Boolean = false,
-    val attemptsAlertMessage: String? = null
+    // Wrong passcode attempts before the latest successful unlock (shown on the secure screen)
+    val failedAttemptsBeforeUnlock: Int = 0
 )
