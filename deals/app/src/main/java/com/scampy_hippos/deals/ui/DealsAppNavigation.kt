@@ -33,6 +33,7 @@ import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
+import com.scampy_hippos.deals.ui.funds.FundsScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.FailedUnlockAttemptsDialog
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
@@ -60,6 +61,7 @@ enum class AppNavScreen {
     PASSCODE_CART,
     SECURE_APP,
     DOCUMENT_UPLOAD,
+    FUNDS,
     ALERTS,
     TRUSTED_CONTACTS,
     RESOURCES,
@@ -361,6 +363,9 @@ fun DealsApp(
                 onDocumentsClick = {
                     currentScreen = AppNavScreen.DOCUMENT_UPLOAD
                 },
+                onFundsClick = {
+                    currentScreen = AppNavScreen.FUNDS
+                },
                 onNotesClick = {
                     currentScreen = AppNavScreen.NOTES
                 },
@@ -391,6 +396,18 @@ fun DealsApp(
 
                         currentScreen = AppNavScreen.COVER
                     }
+                }
+            )
+        }
+
+        // FUNDS
+        AppNavScreen.FUNDS -> {
+            FundsScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onCoverBack = {
+                    handleExitToCover()
                 }
             )
         }
