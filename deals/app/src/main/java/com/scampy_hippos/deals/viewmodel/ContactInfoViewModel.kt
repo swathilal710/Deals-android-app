@@ -1,5 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import com.scampy_hippos.deals.data.model.SafeToStay
+import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
@@ -19,7 +23,8 @@ data class ContactInfoUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val safeToStay: SafeToStay = SafeToStay()   // The contact's own status, updated live
 ) {
     val hasChanges: Boolean get() = draft != saved
 }
@@ -32,6 +37,8 @@ class ContactInfoViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ContactInfoUiState())
     val uiState: StateFlow<ContactInfoUiState> = _uiState.asStateFlow()
 
+    private var safeToStayJob: Job? = null
+
     /**
      * Call when the contact info screen opens. Resets any state left over from another contact.
      */
@@ -43,6 +50,14 @@ class ContactInfoViewModel @Inject constructor(
         }
 
         _uiState.value = ContactInfoUiState(contactId = contactId, isLoading = true)
+
+        // Follow the contact's "safe to stay" status live while this screen shows them
+        safeToStayJob?.cancel()
+        safeToStayJob = viewModelScope.launch {
+            repository.listenToSafeToStay(contactId).collect { safeToStay ->
+                _uiState.update { if (it.contactId == contactId) it.copy(safeToStay = safeToStay) else it }
+            }
+        }
 
         repository.getContactInfo(uid, contactId) { success, info, error ->
             // Ignore late results if the user already moved on to another contact

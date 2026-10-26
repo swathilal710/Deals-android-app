@@ -11,8 +11,7 @@ data class ContactItem(
     val username: String,
     val name: String = "",
     val initials: String = "",
-    val status: ContactStatus = ContactStatus.TRUSTED,
-    val isSafeToStay: Boolean = true
+    val status: ContactStatus = ContactStatus.TRUSTED
 ) {
     val isTrusted: Boolean get() = status == ContactStatus.TRUSTED
     val isPending: Boolean get() = status != ContactStatus.TRUSTED
