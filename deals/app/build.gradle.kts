@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
     id("com.google.devtools.ksp")  //plug-in for Room database
+    alias(libs.plugins.dagger.hilt)
 }
 
 android {
@@ -106,6 +107,11 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     // Gson Converter to parse JSON responses
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    // 7. Dependency Injection (Hilt) 👈 Add these lines here
+    implementation(libs.dagger.hilt.android)
+    ksp(libs.dagger.hilt.compiler)
+    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 }
 
 

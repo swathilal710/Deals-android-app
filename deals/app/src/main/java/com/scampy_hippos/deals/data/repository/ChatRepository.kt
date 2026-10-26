@@ -1,19 +1,21 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ConversationPreview
 import com.scampy_hippos.deals.data.network.MessagePayload
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-class ChatRepository {
+class ChatRepository @Inject constructor() {
 
-    private val firestore: FirebaseFirestore = try {
+    private val firestore: FirebaseFirestore get() = try {
         Firebase.firestore("scampiehipposdeals")
     } catch (_: Exception) {
         FirebaseFirestore.getInstance()
@@ -124,7 +126,8 @@ class ChatRepository {
 
         val registration = collectionRef.addSnapshotListener { snapshot, error ->
             if (error != null) {
-                close(error)
+                println("CHAT BACKEND ERROR: Listener failed -> ${error.message}")
+                close()
                 return@addSnapshotListener
             }
 
@@ -137,6 +140,59 @@ class ChatRepository {
         awaitClose {
             println("CHAT BACKEND: Tearing down message listener channel for $chatRoomId")
             registration.remove()
+        }
+    }
+
+    /**
+     * Listens real-time to the latest message in the chat room with each of [contactIds].
+     * Only rooms with message history are included. The first emission waits until every
+     * room has answered, so the conversation list appears all at once instead of piece by piece.
+     */
+    fun listenToConversationPreviews(
+        currentUserId: String,
+        contactIds: Set<String>
+    ): Flow<Map<String, ConversationPreview>> = callbackFlow {
+        if (currentUserId.isBlank() || contactIds.isEmpty()) {
+            trySend(emptyMap())
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val previews = mutableMapOf<String, ConversationPreview>()
+        val answered = mutableSetOf<String>()
+
+        val registrations = contactIds.map { contactId ->
+            val chatRoomId = if (currentUserId < contactId) {
+                "${currentUserId}_${contactId}"
+            } else {
+                "${contactId}_${currentUserId}"
+            }
+
+            firestore.collection("chat_rooms")
+                .document(chatRoomId)
+                .collection("messages")
+                .orderBy("timestamp", Query.Direction.DESCENDING)
+                .limit(1)
+                .addSnapshotListener { snapshot, error ->
+                    val lastDoc = snapshot?.documents?.firstOrNull()
+                    if (error != null || lastDoc == null) {
+                        previews.remove(contactId)
+                    } else {
+                        previews[contactId] = ConversationPreview(
+                            lastMessage = lastDoc.getString("text") ?: "",
+                            lastTimestamp = lastDoc.getLong("timestamp") ?: 0L
+                        )
+                    }
+
+                    answered.add(contactId)
+                    if (answered.size == contactIds.size) {
+                        trySend(previews.toMap())
+                    }
+                }
+        }
+
+        awaitClose {
+            registrations.forEach { it.remove() }
         }
     }
 }

@@ -4,51 +4,50 @@ import android.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.firestore.firestore
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.scampy_hippos.deals.MainActivity
 
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
-    private val firestore: FirebaseFirestore
-        get() = try {
-            Firebase.firestore("scampiehipposdeals")
-        } catch (e: Exception) {
-            FirebaseFirestore.getInstance()
-        }
-
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        sendTokenToFirestore(token)
+        FirebaseAuth.getInstance().currentUser?.uid?.let { FcmTokenManager.saveToken(it, token) }
     }
 
-    // Called when a message or notification packet is received
+    // Called for every push, even when the app is closed (pushes are data-only, see functions/index.js)
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
+        val data = remoteMessage.data
 
-        // Handle both notification payloads and data payloads
-        val title = remoteMessage.notification?.title
-            ?: remoteMessage.data["title"]
-            ?: "New Message"
+        // Drop pushes addressed to a different account than the one signed in on this phone
+        val signedInUid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (data["recipientId"] != signedInUid) return
 
-        val body = remoteMessage.notification?.body
-            ?: remoteMessage.data["body"]
-            ?: remoteMessage.data["message"]
-            ?: ""
+        // Only notify while the user is away from the app
+        if (AppVisibility.isInForeground) return
 
-        if (body.isNotBlank() || remoteMessage.data.isNotEmpty()) {
-            showNotification(title, body)
+        val (title, body) = buildNotificationText(data)
+        showNotification(title, body)
+    }
+
+    /**
+     * What the notification says for each kind of message.
+     * Edit the wording here (e.g. to add cover text) - the server only sends the raw details.
+     */
+    private fun buildNotificationText(data: Map<String, String>): Pair<String, String> {
+        val senderName = data["senderName"].orEmpty()
+        val text = data["text"].orEmpty()
+
+        return when (data["type"]) {
+            "chat_message" -> Pair(senderName.ifBlank { "New Message" }, text)
+            "support_message" -> Pair("Support request from $senderName", text)
+            "support_reply" -> Pair("Support replied", text)
+            else -> Pair("New Message", text)
         }
     }
 
@@ -90,23 +89,5 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
 
         notificationManager.notify(System.currentTimeMillis().toInt(), notificationBuilder.build())
-    }
-
-    private fun sendTokenToFirestore(token: String) {
-        val currentUserId = FirebaseAuth.getInstance().currentUser?.uid
-        if (currentUserId != null) {
-            val data = mapOf(
-                "fcmToken" to token,
-                "lastTokenUpdate" to FieldValue.serverTimestamp()
-            )
-            firestore.collection("users").document(currentUserId)
-                .set(data, SetOptions.merge())
-                .addOnSuccessListener {
-                    Log.d("FCM", "Refreshed token successfully updated in Firestore.")
-                }
-                .addOnFailureListener { e ->
-                    Log.e("FCM", "Failed to update refreshed token: ${e.message}")
-                }
-        }
     }
 }

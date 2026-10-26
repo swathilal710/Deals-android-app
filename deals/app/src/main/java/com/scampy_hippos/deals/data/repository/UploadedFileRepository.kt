@@ -1,21 +1,15 @@
 package com.scampy_hippos.deals.data.repository
 
-import android.content.Context
-import com.scampy_hippos.deals.data.database.AppDatabase
+import javax.inject.Inject
 import com.scampy_hippos.deals.data.database.UploadedFileDao
 import com.scampy_hippos.deals.data.model.UploadedFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-class UploadedFileRepository(context: Context? = null) {
-
-    private val uploadedFileDao: UploadedFileDao? = context?.let { ctx ->
-        try {
-            AppDatabase.getDatabase(ctx).uploadedFileDao()
-        } catch (_: Throwable) {
-            null
-        }
-    }
+class UploadedFileRepository @Inject constructor(
+    // A null DAO (unit tests, previews) makes every call a no-op
+    private val uploadedFileDao: UploadedFileDao?
+) {
 
     val allUploadedFiles: Flow<List<UploadedFile>> =
         uploadedFileDao?.getAllUploadedFiles() ?: flowOf(emptyList())

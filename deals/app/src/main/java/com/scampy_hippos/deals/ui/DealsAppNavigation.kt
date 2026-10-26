@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,18 +20,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
+import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
+import com.scampy_hippos.deals.data.repository.UserRole
+import com.scampy_hippos.deals.ui.admin.AdminDashboardScreen
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
+import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.funds.FundsScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
+import com.scampy_hippos.deals.ui.login.FailedUnlockAttemptsDialog
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
+import com.scampy_hippos.deals.ui.messaging.AnonymousSupportChatScreen
+import com.scampy_hippos.deals.ui.messaging.ChatContactInfoScreen
+import com.scampy_hippos.deals.ui.messaging.ChatDetailScreen
+import com.scampy_hippos.deals.ui.messaging.MessagesEmptyScreen
 import com.scampy_hippos.deals.ui.notes.NotesScreen
 import com.scampy_hippos.deals.ui.resources.CanadaResourcesScreen
 import com.scampy_hippos.deals.ui.signup.CreateAccountScreen
@@ -44,6 +54,7 @@ enum class AppNavScreen {
     COVER_TUTORIAL,
     DEALS_TUTORIAL,
     COVER,
+    CART,
     LOGIN,
     CREATE_ACCOUNT,
     PASSCODE_SETUP,
@@ -54,25 +65,40 @@ enum class AppNavScreen {
     ALERTS,
     TRUSTED_CONTACTS,
     RESOURCES,
-    NOTES
+    NOTES,
+    MESSAGING_HOME,
+    MESSAGING_CHAT,
+    ANONYMOUS_SUPPORT_CHAT,
+    CONTACT_INFO,
+    ADMIN_DASHBOARD
 }
 
 @Composable
-fun DealsApp() {
-    val authRepository = remember { AuthRepository() }
+fun DealsApp(
+    authRepository: AuthRepository,
+    passcodeManager: PasscodeManager
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-
-    val passcodeManager = remember {
-        PasscodeManager(context)
-    }
+    val viewModelStoreOwner = LocalViewModelStoreOwner.current
 
     // Initialize the OnboardingManager to read first-time access state
     val onboardingManager = remember {
         OnboardingManager(context)
     }
 
-    var isCartFlow by remember { mutableStateOf(false) }
+    var selectedContactId by remember { mutableStateOf("") }
+    var selectedContactName by remember { mutableStateOf("Name") }
+
+    // Wrong passcode attempts before the latest unlock - shown once as a pop-up on the secure screen
+    var failedUnlockAttempts by remember { mutableIntStateOf(0) }
+
+    // Only used to show the admin menu entry. The dashboard re-checks, and the Firestore rules enforce it.
+    var signedInRole by remember { mutableStateOf<UserRole?>(null) }
+
+    // Contact Info can be opened from Contacts or from a chat, so remember where to go back to
+    var contactInfoContact by remember { mutableStateOf<ContactItem?>(null) }
+    var contactInfoReturnScreen by remember { mutableStateOf(AppNavScreen.TRUSTED_CONTACTS) }
 
     // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
@@ -86,11 +112,19 @@ fun DealsApp() {
         )
     }
 
+    // Every logout goes through here. Drops all ViewModels first (stopping their listeners and
+    // discarding in-memory chats/contacts), then signs out and wipes the on-device Firestore cache.
+    fun signOutAndWipe() {
+        signedInRole = null
+        viewModelStoreOwner?.viewModelStore?.clear()
+        authRepository.logoutUser()
+    }
+
     // If a user has not created a passcode upon opening the app, log them out
     LaunchedEffect(Unit) {
         if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
             passcodeManager.clearPasscode()
-            authRepository.logoutUser()
+            signOutAndWipe()
         }
     }
 
@@ -98,9 +132,45 @@ fun DealsApp() {
         scope.launch {
             if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
                 passcodeManager.clearPasscode()
-                authRepository.logoutUser()
+                signOutAndWipe()
             }
             currentScreen = AppNavScreen.COVER
+        }
+    }
+
+    // Hidden entrance to the safety app (cart Checkout, and Profile on the cover screens).
+    // Always requires a fresh password or passcode:
+    //  - signed in with a passcode    -> must enter it (PASSCODE_CART)
+    //  - signed in without a passcode -> sign out and log in again. Doesn't rely on the startup
+    //    sign-out having finished, so a quick tap after relaunch can't reach Skip.
+    //  - signed out                   -> login
+    fun openSecureEntrance() {
+        scope.launch {
+            val isLoggedIn = authRepository.getCurrentUser() != null
+
+            if (isLoggedIn && passcodeManager.isPasscodeSet()) {
+                currentScreen = AppNavScreen.PASSCODE_CART
+            } else {
+                if (isLoggedIn) {
+                    passcodeManager.clearPasscode()
+                    signOutAndWipe()
+                }
+                currentScreen = AppNavScreen.LOGIN
+            }
+        }
+    }
+
+    // Where a signed-in user goes next. Every route ends in the secure app - the cover app is
+    // only for someone who can't confirm a passcode they already created.
+    //  - passcode exists -> must enter it (PASSCODE_CART)
+    //  - no passcode yet -> create one, or confirm skipping (PASSCODE_SETUP)
+    fun routeSignedInUser() {
+        scope.launch {
+            currentScreen = if (passcodeManager.isPasscodeSet()) {
+                AppNavScreen.PASSCODE_CART
+            } else {
+                AppNavScreen.PASSCODE_SETUP
+            }
         }
     }
 
@@ -143,28 +213,10 @@ fun DealsApp() {
         AppNavScreen.COVER -> {
             HomeScreen(
                 onCartClick = {
-                    scope.launch {
-                        val isLoggedIn = authRepository.getCurrentUser() != null
-
-                        if (isLoggedIn) {
-                            currentScreen = AppNavScreen.PASSCODE_CART
-                        } else {
-                            isCartFlow = true
-                            currentScreen = AppNavScreen.LOGIN
-                        }
-                    }
+                    currentScreen = AppNavScreen.CART
                 },
                 onProfileClick = {
-                    scope.launch {
-                        val isLoggedIn = authRepository.getCurrentUser() != null
-
-                        if (isLoggedIn) {
-                            currentScreen = AppNavScreen.PASSCODE_CART
-                        } else {
-                            isCartFlow = true
-                            currentScreen = AppNavScreen.LOGIN
-                        }
-                    }
+                    openSecureEntrance()
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -172,39 +224,35 @@ fun DealsApp() {
             )
         }
 
-        // LOGIN
-        AppNavScreen.LOGIN -> {
-            LaunchedEffect(Unit) {
-                if (authRepository.getCurrentUser() != null) {
-                    val passcodeSet = passcodeManager.isPasscodeSet()
-                    val passcodeSkipped = passcodeManager.hasSkippedPasscode()
-                    if (passcodeSet || passcodeSkipped) {
-                        if (isCartFlow) {
-                            isCartFlow = false
-                            currentScreen = AppNavScreen.PASSCODE_CART
-                        } else {
-                            currentScreen = AppNavScreen.COVER
-                        }
-                    } else {
-                        currentScreen = AppNavScreen.PASSCODE_SETUP
-                    }
-                }
-            }
-
-            val localLoginViewModel: LoginViewModel = viewModel(
-                factory = remember {
-                    object : androidx.lifecycle.ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                            if (!modelClass.isAssignableFrom(LoginViewModel::class.java)) {
-                                throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-                            }
-                            // Pass passcodeManager alongside authRepository here:
-                            return LoginViewModel(authRepository, passcodeManager) as T
-                        }
-                    }
+        // GROCERY COVER APP - SHOPPING CART (Checkout is the hidden entrance)
+        AppNavScreen.CART -> {
+            CartScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onCheckoutClick = {
+                    openSecureEntrance()
                 }
             )
+        }
+
+        // LOGIN
+        AppNavScreen.LOGIN -> {
+            val localLoginViewModel: LoginViewModel = hiltViewModel()
+
+            LaunchedEffect(Unit) {
+                if (authRepository.getCurrentUser() != null) {
+                    routeSignedInUser()
+                } else {
+                    localLoginViewModel.resetState()
+                }
+            }
 
             LoginScreen(
                 authRepository = authRepository,
@@ -220,20 +268,10 @@ fun DealsApp() {
                 },
                 // 2. FIXED: Added 'role ->' to accept the UserRole parameter passed by LoginScreen
                 onLoginSuccess = { role ->
-                    scope.launch {
-                        val passcodeSet = passcodeManager.isPasscodeSet()
-                        val passcodeSkipped = passcodeManager.hasSkippedPasscode()
-
-                        if (passcodeSet || passcodeSkipped) {
-                            if (isCartFlow) {
-                                isCartFlow = false
-                                currentScreen = AppNavScreen.PASSCODE_CART
-                            } else {
-                                currentScreen = AppNavScreen.COVER
-                            }
-                        } else {
-                            currentScreen = AppNavScreen.PASSCODE_SETUP
-                        }
+                    if (authRepository.getCurrentUser() == null) {
+                        localLoginViewModel.resetState()
+                    } else {
+                        routeSignedInUser()
                     }
                 }
             )
@@ -247,7 +285,7 @@ fun DealsApp() {
                     currentScreen = AppNavScreen.LOGIN
                 },
                 onAccountCreated = {
-                    authRepository.logoutUser() //clear Firebase session so redirect to login right away after account creation
+                    signOutAndWipe() //clear Firebase session so redirect to login right away after account creation
                     currentScreen = AppNavScreen.LOGIN
                 }
             )
@@ -257,28 +295,16 @@ fun DealsApp() {
         AppNavScreen.PASSCODE_SETUP -> {
             PasscodeLoginScreen(
                 onCreationSuccess = {
-                    //when user clicks cart while logged out, isCartFlow becomes True
-                    //Takes them directly to DEALS
-                    if (isCartFlow) {
-                        isCartFlow = false
-                        currentScreen = AppNavScreen.SECURE_APP
-                    } else {
-                        currentScreen = AppNavScreen.COVER
-                    }
+                    currentScreen = AppNavScreen.SECURE_APP
                 },
-                onVerificationSuccess = {
-                    if (isCartFlow) {
-                        isCartFlow = false
-                        currentScreen = AppNavScreen.SECURE_APP
-                    } else {
-                        currentScreen = AppNavScreen.COVER
-                    }
+                onVerificationSuccess = { failedAttempts ->
+                    failedUnlockAttempts = failedAttempts
+                    currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
                     scope.launch {
                         passcodeManager.setSkippedPasscode(true)
                     }
-                    isCartFlow = false
                     currentScreen = AppNavScreen.SECURE_APP
                 }
             )
@@ -291,11 +317,13 @@ fun DealsApp() {
                 onCreationSuccess = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
-                onVerificationSuccess = {
+                onVerificationSuccess = { failedAttempts ->
+                    failedUnlockAttempts = failedAttempts
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
-                    handleExitToCover() //Should not be able to skip
+                    // Confirmed in the skip pop-up - same as skipping during setup
+                    currentScreen = AppNavScreen.SECURE_APP
                 }
             )
         }
@@ -314,6 +342,20 @@ fun DealsApp() {
 
         // SECURE DEALS APP
         AppNavScreen.SECURE_APP -> {
+            LaunchedEffect(Unit) {
+                val uid = authRepository.getCurrentUser()?.uid
+                if (uid != null && signedInRole == null) {
+                    authRepository.getUserRole(uid) { role, _ -> signedInRole = role }
+                }
+            }
+
+            if (failedUnlockAttempts > 0) {
+                FailedUnlockAttemptsDialog(
+                    failedAttempts = failedUnlockAttempts,
+                    onDismiss = { failedUnlockAttempts = 0 }
+                )
+            }
+
             DealsSecurityScreen(
                 onExitToCover = {
                     handleExitToCover()
@@ -327,7 +369,9 @@ fun DealsApp() {
                 onNotesClick = {
                     currentScreen = AppNavScreen.NOTES
                 },
-                onMessagesClick = {},
+                onMessagesClick = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
+                },
                 onTrustedContactsClick = {
                     currentScreen = AppNavScreen.TRUSTED_CONTACTS
                 },
@@ -341,10 +385,14 @@ fun DealsApp() {
                 onTutorialClick = {
                     currentScreen = AppNavScreen.DEALS_TUTORIAL
                 },
+                onAdminClick = if (signedInRole == UserRole.ADMIN) {
+                    { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
+                } else null,
                 onLogoutClick = {
                     scope.launch {
                         passcodeManager.clearPasscode()
-                        authRepository.logoutUser()
+                        passcodeManager.setSkippedPasscode(false)
+                        signOutAndWipe()
 
                         currentScreen = AppNavScreen.COVER
                     }
@@ -400,6 +448,11 @@ fun DealsApp() {
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
+                onContactClick = { contact ->
+                    contactInfoContact = contact
+                    contactInfoReturnScreen = AppNavScreen.TRUSTED_CONTACTS
+                    currentScreen = AppNavScreen.CONTACT_INFO
+                },
                 onExitToCover = {
                     handleExitToCover()
                 }
@@ -421,6 +474,89 @@ fun DealsApp() {
         // CANADA RESOURCES
         AppNavScreen.RESOURCES -> {
             CanadaResourcesScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                }
+            )
+        }
+
+        // Messaging Home
+        AppNavScreen.MESSAGING_HOME -> {
+            MessagesEmptyScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onSupportClick = {
+                    currentScreen = AppNavScreen.ANONYMOUS_SUPPORT_CHAT
+                },
+                onContactSelect = { contact ->
+                    contactInfoContact = contact
+                    selectedContactId = contact.id
+                    selectedContactName = contact.name.ifBlank { contact.username }
+                    currentScreen = AppNavScreen.MESSAGING_CHAT
+                }
+            )
+        }
+
+        // Messaging Chat
+        AppNavScreen.MESSAGING_CHAT -> {
+            ChatDetailScreen(
+                friendUserId = selectedContactId,
+                contactName = selectedContactName,
+                onBack = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
+                },
+                onProfileClick = {
+                    // Fall back to the basics we have if the full contact wasn't passed in
+                    if (contactInfoContact?.id != selectedContactId) {
+                        contactInfoContact = ContactItem(
+                            id = selectedContactId,
+                            username = "",
+                            name = selectedContactName
+                        )
+                    }
+                    contactInfoReturnScreen = AppNavScreen.MESSAGING_CHAT
+                    currentScreen = AppNavScreen.CONTACT_INFO
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // Anonymous Support Chat
+        AppNavScreen.ANONYMOUS_SUPPORT_CHAT -> {
+            AnonymousSupportChatScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.MESSAGING_HOME
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // Contact Info (from Contacts or the chat header)
+        AppNavScreen.CONTACT_INFO -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = contactInfoReturnScreen }
+            } else {
+                ChatContactInfoScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = contactInfoReturnScreen
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
+        }
+
+        // Admin Dashboard (admin accounts only)
+        AppNavScreen.ADMIN_DASHBOARD -> {
+            AdminDashboardScreen(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 }

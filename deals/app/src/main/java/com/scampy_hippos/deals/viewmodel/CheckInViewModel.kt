@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.checkin
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.CheckInRequest
@@ -9,8 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class CheckInViewModel(
-    private val repository: CheckInRepository = CheckInRepository()
+@HiltViewModel
+class CheckInViewModel @Inject constructor(
+    private val repository: CheckInRepository
 ) : ViewModel() {
 
     // Backing property to track UI state (Loading, Success, Error)

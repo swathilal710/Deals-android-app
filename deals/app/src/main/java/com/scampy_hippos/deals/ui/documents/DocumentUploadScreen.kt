@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.documents
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -86,12 +87,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.DocumentType
 import com.scampy_hippos.deals.data.model.FileCategory
 import com.scampy_hippos.deals.data.model.UploadedFile
-import com.scampy_hippos.deals.data.repository.UploadedFileRepository
 import com.scampy_hippos.deals.ui.components.InAppFilePreviewDialog
 import com.scampy_hippos.deals.ui.theme.DEALSTheme
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -127,11 +126,10 @@ enum class FileTypeCategory(val label: String) {
 fun DocumentUploadScreen(
     onBack: () -> Unit = {},
     onCoverBack: () -> Unit = {},
-    uploadedFilesViewModel: UploadedFilesViewModel = viewModel()
+    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember { UploadedFileRepository(context) }
 
     val prefs = remember { context.getSharedPreferences("document_folders_prefs", Context.MODE_PRIVATE) }
 
@@ -444,7 +442,7 @@ fun DocumentUploadScreen(
                                     formattedSize = fileSize ?: "",
                                     timestamp = System.currentTimeMillis()
                                 )
-                                repository.saveUploadedFile(newFile)
+                                uploadedFilesViewModel.saveFile(newFile)
 
                                 if (selectedFolder != "All Files") {
                                     val updatedMap = fileFolderMap.toMutableMap().apply { this[newFile.id] = selectedFolder }
@@ -1550,6 +1548,6 @@ private fun getFileNameAndSize(context: Context, uri: Uri): Pair<String?, String
 @Composable
 fun DocumentUploadScreenPreview() {
     DEALSTheme {
-        DocumentUploadScreen(onBack = {}, onCoverBack = {})
+        DocumentUploadScreen(onBack = {}, onCoverBack = {}, uploadedFilesViewModel = UploadedFilesViewModel())
     }
 }

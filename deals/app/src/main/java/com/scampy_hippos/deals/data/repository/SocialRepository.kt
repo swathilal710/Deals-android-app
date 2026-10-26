@@ -1,14 +1,21 @@
 package com.scampy_hippos.deals.data.repository
 
+import javax.inject.Inject
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
+import com.scampy_hippos.deals.data.model.ContactInfo
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.model.ContactStatus
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
-class SocialRepository {
-    private val firestore: FirebaseFirestore = Firebase.firestore("scampiehipposdeals")
+class SocialRepository @Inject constructor() {
+    private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
     fun findUserByUsername(username: String, onResult: (Boolean, Map<String, Any>?, String?) -> Unit) {
         val normalizedInput = username.trim().lowercase()
@@ -112,6 +119,11 @@ class SocialRepository {
     }
 
     fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
+        if (currentUserId.isBlank()) {
+            onUpdate(emptyList())
+            return
+        }
+
         firestore.collection("users").document(currentUserId)
             .collection("friend_requests")
             .whereEqualTo("status", "received")
@@ -124,10 +136,14 @@ class SocialRepository {
             }
     }
 
-    fun listenToContacts(currentUserId: String, onUpdate: (List<ContactItem>) -> Unit) {
+    /**
+     * Listens real-time to friends + friend requests, with each contact's profile filled in.
+     * Returns a registration so the caller can stop listening.
+     */
+    fun listenToContacts(currentUserId: String, onUpdate: (List<ContactItem>) -> Unit): ListenerRegistration {
         if (currentUserId.isBlank()) {
             onUpdate(emptyList())
-            return
+            return ListenerRegistration { }
         }
 
         val friendsRef = firestore.collection("users").document(currentUserId).collection("friends")
@@ -140,7 +156,7 @@ class SocialRepository {
             onUpdate((friendsList + requestsList).distinctBy { it.id })
         }
 
-        friendsRef.addSnapshotListener { snapshot, error ->
+        val friendsRegistration = friendsRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null) return@addSnapshotListener
             val friendDocs = snapshot.documents
             if (friendDocs.isEmpty()) {
@@ -189,7 +205,7 @@ class SocialRepository {
             }
         }
 
-        requestsRef.addSnapshotListener { snapshot, error ->
+        val requestsRegistration = requestsRef.addSnapshotListener { snapshot, error ->
             if (error != null || snapshot == null) return@addSnapshotListener
             val reqDocs = snapshot.documents
             if (reqDocs.isEmpty()) {
@@ -271,6 +287,50 @@ class SocialRepository {
                 }
             }
         }
+
+        return ListenerRegistration {
+            friendsRegistration.remove()
+            requestsRegistration.remove()
+        }
+    }
+
+    /**
+     * Listens real-time to just the IDs of everyone in the contact list (friends + requests).
+     * Much faster than [listenToContacts] since it doesn't wait on each contact's profile,
+     * so chat previews can start loading in parallel with the profiles.
+     */
+    fun listenToContactIds(currentUserId: String): Flow<Set<String>> = callbackFlow {
+        if (currentUserId.isBlank()) {
+            trySend(emptySet())
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        var friendIds: Set<String>? = null
+        var requestIds: Set<String>? = null
+
+        // Wait for both collections so the first emission is the complete list
+        fun publishCombined() {
+            val friends = friendIds ?: return
+            val requests = requestIds ?: return
+            trySend(friends + requests)
+        }
+
+        val userRef = firestore.collection("users").document(currentUserId)
+
+        val friendsRegistration = userRef.collection("friends").addSnapshotListener { snapshot, _ ->
+            friendIds = snapshot?.documents?.map { it.id }?.toSet() ?: emptySet()
+            publishCombined()
+        }
+        val requestsRegistration = userRef.collection("friend_requests").addSnapshotListener { snapshot, _ ->
+            requestIds = snapshot?.documents?.map { it.id }?.toSet() ?: emptySet()
+            publishCombined()
+        }
+
+        awaitClose {
+            friendsRegistration.remove()
+            requestsRegistration.remove()
+        }
     }
 
     /**
@@ -345,6 +405,57 @@ class SocialRepository {
                 onResult(false, e.localizedMessage)
             }
     }
+    /**
+     * Fetches the private contact card (custom name, phone, notes) for a contact.
+     * Lives in the same private doc as the friend note, so "content" is the notes text.
+     * Returns an empty ContactInfo if nothing has been saved yet.
+     */
+    fun getContactInfo(currentUserId: String, friendId: String, onResult: (Boolean, ContactInfo?, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, null, "Invalid user session or friend ID.")
+            return
+        }
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .get()
+            .addOnSuccessListener { doc ->
+                val info = ContactInfo(
+                    name = doc.getString("customName").orEmpty(),
+                    phone = doc.getString("phone").orEmpty(),
+                    notes = doc.getString("content").orEmpty()
+                )
+                onResult(true, info, null)
+            }
+            .addOnFailureListener { e ->
+                onResult(false, null, e.localizedMessage)
+            }
+    }
+
+    /**
+     * Saves the private contact card. Merges so any other fields on the note doc are kept.
+     */
+    fun saveContactInfo(currentUserId: String, friendId: String, info: ContactInfo, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or friend ID.")
+            return
+        }
+
+        val data = mapOf(
+            "friendId" to friendId,
+            "customName" to info.name.trim(),
+            "phone" to info.phone.trim(),
+            "content" to info.notes.trim(),
+            "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+        )
+
+        firestore.collection("users").document(currentUserId)
+            .collection("notes").document(friendId)
+            .set(data, SetOptions.merge())
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
     fun updateSafeStatusForFriend(currentUserId: String, friendId: String, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
         if (currentUserId.isBlank() || friendId.isBlank()) {
             onResult(false, "Invalid user session or friend ID.")

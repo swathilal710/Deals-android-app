@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -31,14 +32,14 @@ class PasscodeManager(
 
     private val appContext = context.applicationContext
 
-    // Requirement: Kept in memory so it is wiped automatically on a "quick exit"
-    @Volatile
-    private var failedAttemptsMemory = 0
-
     companion object {
         private val KEY_HASHED_PASSCODE = stringPreferencesKey("hashed_passcode")
         private val KEY_LOCKOUT_TIMESTAMP = longPreferencesKey("lockout_timestamp")
         private val KEY_HAS_SKIPPED = booleanPreferencesKey("has_skipped_passcode")
+
+        // Wrong passcode attempts since the last successful unlock. Saved (not kept in memory) so
+        // closing or killing the app can't hide failed attempts from the owner or reset the lockout.
+        private val KEY_FAILED_ATTEMPTS = intPreferencesKey("failed_attempts")
 
         private const val MAX_ATTEMPTS = 5
         private const val LOCKOUT_DURATION_MS = 30_000L // 30 seconds
@@ -63,9 +64,9 @@ class PasscodeManager(
         val hashed = BCrypt.withDefaults().hashToString(12, passcode.toCharArray())
 
         setSecureString(KEY_HASHED_PASSCODE, hashed)
-        failedAttemptsMemory = 0
         appContext.dataStore.edit { preferences ->
             preferences[KEY_LOCKOUT_TIMESTAMP] = 0L
+            preferences[KEY_FAILED_ATTEMPTS] = 0
         }
         return@withContext true
     }
@@ -91,22 +92,31 @@ class PasscodeManager(
         val isMatch = bcryptResult.verified
 
         return@withContext if (isMatch) {
-            failedAttemptsMemory = 0
+            // Report how many wrong guesses came before this unlock, then start counting afresh
+            var previousFailedAttempts = 0
             appContext.dataStore.edit { prefs ->
+                previousFailedAttempts = prefs[KEY_FAILED_ATTEMPTS] ?: 0
+                prefs[KEY_FAILED_ATTEMPTS] = 0
                 prefs[KEY_LOCKOUT_TIMESTAMP] = 0L
             }
-            VerificationResult.Success
+            VerificationResult.Success(previousFailedAttempts)
         } else {
-            failedAttemptsMemory += 1
-
-            if (failedAttemptsMemory >= MAX_ATTEMPTS) {
-                val newLockoutExpiration = System.currentTimeMillis() + LOCKOUT_DURATION_MS
-                appContext.dataStore.edit { prefs ->
-                    prefs[KEY_LOCKOUT_TIMESTAMP] = newLockoutExpiration
+            // Count and (if needed) lock out in one write, so the two can't get out of step
+            var failedAttempts = 0
+            var lockedOut = false
+            appContext.dataStore.edit { prefs ->
+                failedAttempts = (prefs[KEY_FAILED_ATTEMPTS] ?: 0) + 1
+                prefs[KEY_FAILED_ATTEMPTS] = failedAttempts
+                if (failedAttempts >= MAX_ATTEMPTS) {
+                    lockedOut = true
+                    prefs[KEY_LOCKOUT_TIMESTAMP] = System.currentTimeMillis() + LOCKOUT_DURATION_MS
                 }
+            }
+
+            if (lockedOut) {
                 VerificationResult.LockedOut(LOCKOUT_DURATION_MS)
             } else {
-                VerificationResult.InvalidPasscode(remainingAttempts = MAX_ATTEMPTS - failedAttemptsMemory)
+                VerificationResult.InvalidPasscode(remainingAttempts = MAX_ATTEMPTS - failedAttempts)
             }
         }
     }
@@ -115,7 +125,7 @@ class PasscodeManager(
      * Requirement Met: Clears everything permanently out of dataStore on logout.
      */
     suspend fun clearPasscode() = withContext(cryptoDispatcher) {
-        failedAttemptsMemory = 0
+        // Also wipes the failed attempt count along with everything else
         appContext.dataStore.edit { it.clear() }
     }
 
@@ -144,7 +154,7 @@ class PasscodeManager(
     }
 
     sealed interface VerificationResult {
-        data object Success : VerificationResult
+        data class Success(val previousFailedAttempts: Int) : VerificationResult
         data object NoPasscodeSet : VerificationResult
         data class InvalidPasscode(val remainingAttempts: Int) : VerificationResult
         data class LockedOut(val remainingMs: Long) : VerificationResult
@@ -186,17 +196,8 @@ class PasscodeManager(
     }
 
     /**
-     * Exposes the current volatile failed attempts total count to the ViewModel layer.
+     * Wrong passcode attempts since the last successful unlock.
      */
-    fun getFailedAttemptsCount(): Int {
-        return failedAttemptsMemory
-    }
-
-    /**
-     * Clear active volatile failed attempts historical counters completely.
-     * Fulfills Requirement: Wiped automatically on a "quick exit" or after successful notice readout.
-     */
-    fun clearFailedAttemptsMemory() {
-        failedAttemptsMemory = 0
-    }
+    suspend fun getFailedAttemptsCount(): Int =
+        appContext.dataStore.data.map { it[KEY_FAILED_ATTEMPTS] ?: 0 }.first()
 }

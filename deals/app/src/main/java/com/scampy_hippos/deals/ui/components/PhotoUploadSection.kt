@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.ui.components
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +52,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.PhotoItem
 import com.scampy_hippos.deals.data.model.UploadStatus
@@ -66,7 +66,7 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 fun PhotoUploadSection(
     modifier: Modifier = Modifier,
-    viewModel: PhotoUploadViewModel = viewModel(),
+    viewModel: PhotoUploadViewModel = hiltViewModel(),
     title: String = "Upload Photos"
 ) {
     val photos by viewModel.photos.collectAsState()

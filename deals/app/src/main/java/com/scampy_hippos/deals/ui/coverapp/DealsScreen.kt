@@ -2,8 +2,6 @@ package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -106,7 +105,9 @@ fun DealsSecurityScreen(
     onHomeClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
+    onLogoutClick: () -> Unit = {},
+    // Only passed for admin accounts - adds "Admin Dashboard" to the profile menu
+    onAdminClick: (() -> Unit)? = null
 ) {
     val features = listOf(
         SecurityFeature("Documents", Icons.Default.Description, onDocumentsClick),
@@ -117,8 +118,6 @@ fun DealsSecurityScreen(
         SecurityFeature("Safety Net", Icons.Default.PersonPin, onSafetyPlanClick)
     )
 
-    var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
     var isMenuExpanded by remember { mutableStateOf(false) }
 
     Box(
@@ -133,9 +132,9 @@ fun DealsSecurityScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
-                color = LavenderHeader,
-                shape = RoundedCornerShape(bottomEnd = 120.dp)
+                    .shadow(elevation = 2.dp),
+                color = PaleMint,
+                //shape = RoundedCornerShape(bottomEnd = 120.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -205,6 +204,21 @@ fun DealsSecurityScreen(
                             expanded = isProfileMenuExpanded,
                             onDismissRequest = { isProfileMenuExpanded = false }
                         ) {
+                            if (onAdminClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Admin Dashboard") },
+                                    onClick = {
+                                        isProfileMenuExpanded = false
+                                        onAdminClick()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.AdminPanelSettings,
+                                            contentDescription = "Admin Dashboard"
+                                        )
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Log Out") },
                                 onClick = {
@@ -241,10 +255,10 @@ fun DealsSecurityScreen(
                         onClick = feature.onClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(140.dp)
-                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(22.dp)),
+                            .height(140.dp),
+                            //.shadow(elevation = 6.dp, shape = RoundedCornerShape(22.dp)),
                         shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = PaleMint)
+                        colors = CardDefaults.cardColors(containerColor = Lavender)
                     ) {
                         Column(
                             modifier = Modifier
@@ -284,91 +298,101 @@ fun DealsSecurityScreen(
             Spacer(modifier = Modifier.height(80.dp))
         }
 
-        // Movable Quick Exit Button
-        FloatingActionButton(
-            onClick = onExitToCover,
-            containerColor = Purple,
-            contentColor = Color.White,
-            shape = CircleShape,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset { IntOffset(offsetX.toInt(), offsetY.toInt()) }
-                .padding(end = 24.dp, bottom = 100.dp)
-                .size(56.dp)
-                .shadow(elevation = 8.dp, shape = CircleShape)
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        offsetX += dragAmount.x
-                        offsetY += dragAmount.y
-                    }
-                }
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Quick Exit to Cover",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp)
-            )
-        }
-
-        // Bottom Navigation Bar
+        // Bottom Navigation Bar with centered Exit Button
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MintBackground)
-                .padding(vertical = 12.dp, horizontal = 16.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
+            // Pill background bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(PaleMint)
+                    .padding(vertical = 12.dp, horizontal = 12.dp)
             ) {
-                // Call
-                NavItem(
-                    icon = Icons.Default.Phone,
-                    label = "Call",
-                    isSelected = false,
-                    unselectedColor = Navy.copy(alpha = 0.7f),
-                    selectedColor = Navy,
-                    selectedContainerColor = PaleLavenderCard,
-                    onClick = onResourcesClick
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left group: Home and Contacts
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavItem(
+                            icon = Icons.Default.Home,
+                            label = "Home",
+                            isSelected = true,
+                            unselectedColor = Navy.copy(alpha = 0.7f),
+                            selectedColor = Navy,
+                            selectedContainerColor = White,
+                            onClick = onHomeClick
+                        )
+                        NavItem(
+                            icon = Icons.Default.People,
+                            label = "Contacts",
+                            isSelected = false,
+                            unselectedColor = Navy,
+                            selectedColor = Navy,
+                            selectedContainerColor = PaleLavenderCard,
+                            onClick = onTrustedContactsClick
+                        )
+                    }
 
-                // Contacts
-                NavItem(
-                    icon = Icons.Default.People,
-                    label = "Contacts",
-                    isSelected = false,
-                    unselectedColor = Navy.copy(alpha = 0.7f),
-                    selectedColor = Navy,
-                    selectedContainerColor = PaleLavenderCard,
-                    onClick = onTrustedContactsClick
-                )
+                    // Spacer in middle for centered Exit button
+                    Spacer(modifier = Modifier.width(56.dp))
 
-                // Profile
-                NavItem(
-                    icon = Icons.Default.Person,
-                    label = "Profile",
-                    isSelected = false,
-                    unselectedColor = Navy.copy(alpha = 0.7f),
-                    selectedColor = Navy,
-                    selectedContainerColor = PaleLavenderCard,
-                    onClick = {}
-                )
+                    // Right group: Call and Profile
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NavItem(
+                            icon = Icons.Default.Phone,
+                            label = "Call",
+                            isSelected = false,
+                            unselectedColor = Navy,
+                            selectedColor = Navy,
+                            selectedContainerColor = PaleLavenderCard,
+                            onClick = onResourcesClick
+                        )
+                        NavItem(
+                            icon = Icons.Default.Person,
+                            label = "Profile",
+                            isSelected = false,
+                            unselectedColor = Navy,
+                            selectedColor = Navy,
+                            selectedContainerColor = PaleLavenderCard,
+                            onClick = {}
+                        )
+                    }
+                }
+            }
 
-                // Home
-                NavItem(
-                    icon = Icons.Default.Home,
-                    label = "Home",
-                    isSelected = true,
-                    unselectedColor = Navy.copy(alpha = 0.7f),
-                    selectedColor = Navy,
-                    selectedContainerColor = PaleLavenderCard,
-                    onClick = onHomeClick
+            // Fixed Center Quick Exit Button
+            FloatingActionButton(
+                onClick = onExitToCover,
+                containerColor = Purple,
+                contentColor = Color.White,
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = (-10).dp)
+                    .size(56.dp)
+                    .shadow(elevation = 8.dp, shape = CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Quick Exit to Cover",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -644,10 +668,10 @@ private fun DealsBottomNavPreview(selectedTab: String) {
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NavTabItemPreview(icon = Icons.Default.Phone, label = "Call", isSelected = selectedTab == "Call")
-            NavTabItemPreview(icon = Icons.Default.People, label = "Contacts", isSelected = selectedTab == "Contacts")
-            NavTabItemPreview(icon = Icons.Default.Person, label = "Profile", isSelected = selectedTab == "Profile")
             NavTabItemPreview(icon = Icons.Default.Home, label = "Home", isSelected = selectedTab == "Home")
+            NavTabItemPreview(icon = Icons.Default.People, label = "Contacts", isSelected = selectedTab == "Contacts")
+            NavTabItemPreview(icon = Icons.Default.Phone, label = "Call", isSelected = selectedTab == "Call")
+            NavTabItemPreview(icon = Icons.Default.Person, label = "Profile", isSelected = selectedTab == "Profile")
         }
     }
 }

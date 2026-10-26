@@ -43,39 +43,14 @@ class RecipeTypeConverters {
 
 // Extension function to transform a Network API Meal into a Local DB Room Entity
 fun Meal.toFavoriteEntity(): FavoriteRecipeEntity {
-    val localIngredients = mutableListOf<LocalIngredient>()
-
-    // Loop through the 20 possible indexed ingredient pairs cleanly using reflection safely
-    for (i in 1..20) {
-        try {
-            val ingredientField = this::class.java.getDeclaredField("strIngredient$i").apply { isAccessible = true }
-            val measureField = this::class.java.getDeclaredField("strMeasure$i").apply { isAccessible = true }
-
-            val ingredient = ingredientField.get(this) as? String
-            val measure = measureField.get(this) as? String
-
-            if (!ingredient.isNullOrBlank()) {
-                localIngredients.add(
-                    LocalIngredient(
-                        name = ingredient.trim(),
-                        measure = measure?.trim() ?: ""
-                    )
-                )
-            }
-        } catch (e: NoSuchFieldException) {
-            // Fallback if fields aren't declared matching the exact name string
-            continue
-        }
-    }
-
     return FavoriteRecipeEntity(
         mealId = this.idMeal,
         title = this.strMeal,
         thumbnail = this.strMealThumb,
-        category = "Unknown", // Fixed: Set to placeholder since strCategory is not in your Meal class
-        area = "Unknown",     // Fixed: Set to placeholder since strArea is not in your Meal class
+        category = this.strCategory?.takeIf { it.isNotBlank() } ?: "Unknown",
+        area = this.strArea?.takeIf { it.isNotBlank() } ?: "Unknown",
         instructions = this.strInstructions,
-        ingredients = localIngredients
+        ingredients = this.ingredients
     )
 }
 

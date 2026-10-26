@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import android.util.Patterns
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -8,8 +10,9 @@ import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
 
 // Serves as a link between the UI and the repository
-class RegisterViewModel(
-    private val repository: AuthRepository = AuthRepository()
+@HiltViewModel
+class RegisterViewModel @Inject constructor(
+    private val repository: AuthRepository
 ) : ViewModel() {
 
     // UI elements will observe these states to know what to display
@@ -49,6 +52,12 @@ class RegisterViewModel(
         // 4. Check if passwords match
         if (password != confirmPassword) {
             _registrationResult.value = Pair(false, "Passwords do not match")
+            return
+        }
+
+        // 5. Guardrail: Admin and Support roles cannot be assigned during account creation
+        if (role == UserRole.ADMIN || role == UserRole.SUPPORT) {
+            _registrationResult.value = Pair(false, "Admin and Support roles cannot be selected during account creation.")
             return
         }
 

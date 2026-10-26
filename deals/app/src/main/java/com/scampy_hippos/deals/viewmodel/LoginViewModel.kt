@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -17,7 +19,14 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false
 )
 
-class LoginViewModel(
+data class PasswordResetUiState(
+    val isSending: Boolean = false,
+    val isSent: Boolean = false,
+    val error: String? = null
+)
+
+@HiltViewModel
+class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val passcodeManager: PasscodeManager
 ) : ViewModel() {
@@ -67,6 +76,26 @@ class LoginViewModel(
                 )
             }
         }
+    }
+
+    // "Forgot password?" dialog state, kept apart from the login state
+    private val _passwordResetState = MutableLiveData(PasswordResetUiState())
+    val passwordResetState: LiveData<PasswordResetUiState> = _passwordResetState
+
+    fun sendPasswordReset(emailOrUsername: String) {
+        if (_passwordResetState.value?.isSending == true) return
+        _passwordResetState.value = PasswordResetUiState(isSending = true)
+
+        authRepository.sendPasswordReset(emailOrUsername) { success, errorMessage ->
+            _passwordResetState.postValue(
+                if (success) PasswordResetUiState(isSent = true)
+                else PasswordResetUiState(error = errorMessage)
+            )
+        }
+    }
+
+    fun resetPasswordResetState() {
+        _passwordResetState.value = PasswordResetUiState()
     }
 
     /**

@@ -1,8 +1,11 @@
 package com.scampy_hippos.deals.viewmodel
 
+import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.ListenerRegistration
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.data.repository.SocialRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,8 +23,9 @@ sealed class SocialUiState {
     data class Error(val errorMessage: String) : SocialUiState()
 }
 
-class SocialViewModel(
-    private val repository: SocialRepository = SocialRepository()
+@HiltViewModel
+class SocialViewModel @Inject constructor(
+    private val repository: SocialRepository
 ) : ViewModel() {
 
     // Tracks search and button states
@@ -31,6 +35,13 @@ class SocialViewModel(
     // Real-time stream of contacts (friends + pending requests)
     private val _contacts = MutableStateFlow<List<ContactItem>>(emptyList())
     val contacts: StateFlow<List<ContactItem>> = _contacts.asStateFlow()
+
+    // False until the first contacts snapshot arrives, so screens can tell "loading" from "no contacts"
+    private val _contactsLoaded = MutableStateFlow(false)
+    val contactsLoaded: StateFlow<Boolean> = _contactsLoaded.asStateFlow()
+
+    private var contactsRegistration: ListenerRegistration? = null
+    private var contactsUid: String? = null
 
     // Real-time stream of incoming request user UIDs
     private val _incomingRequests = MutableStateFlow<List<String>>(emptyList())
@@ -45,8 +56,15 @@ class SocialViewModel(
      */
     fun startListeningForContacts(currentUserId: String? = Firebase.auth.currentUser?.uid) {
         val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: return
-        repository.listenToContacts(uid) { updatedContacts ->
+
+        // Already live for this user - the snapshot listener keeps contacts up to date on its own
+        if (uid == contactsUid) return
+
+        contactsRegistration?.remove()
+        contactsUid = uid
+        contactsRegistration = repository.listenToContacts(uid) { updatedContacts ->
             _contacts.value = updatedContacts
+            _contactsLoaded.value = true
         }
     }
 
@@ -286,5 +304,10 @@ class SocialViewModel(
                 _uiState.value = SocialUiState.Error(error ?: "Failed to sync safety toggle across contacts.")
             }
         }
+    }
+
+    override fun onCleared() {
+        contactsRegistration?.remove()
+        super.onCleared()
     }
 }
