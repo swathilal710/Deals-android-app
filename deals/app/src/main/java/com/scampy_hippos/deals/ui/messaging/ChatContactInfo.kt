@@ -3,8 +3,12 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import com.scampy_hippos.deals.data.model.SafeToStayStatus
+import com.scampy_hippos.deals.data.model.SafeToStay
+import androidx.compose.material.icons.outlined.Home
 import androidx.activity.compose.BackHandler
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -300,6 +304,11 @@ fun ChatContactInfoContent(
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // The contact's own "safe to stay" answer (set by them, not editable here)
+            SafeToStayRow(safeToStay = uiState.safeToStay)
+
             Spacer(modifier = Modifier.height(20.dp))
 
             // Green Information Box
@@ -379,7 +388,6 @@ fun ChatContactInfoContent(
     }
 }
 
-// --- Read-only field row inside the green card ---
 // e.g. ["notes"] or ["name", "phone number"]
 private fun changedFieldNames(uiState: ContactInfoUiState): List<String> = buildList {
     if (uiState.draft.name != uiState.saved.name) add("name")
@@ -424,6 +432,60 @@ private fun DiscardContactChangesDialog(
     )
 }
 
+// --- Safe to stay row: Yes / No / Not set ---
+@Composable
+private fun SafeToStayRow(safeToStay: SafeToStay) {
+    val (label, pillColor, textColor) = when (safeToStay.status) {
+        SafeToStayStatus.SAFE -> Triple("Yes", Color(0xFFCDE8D3), Color(0xFF1E6B34))
+        SafeToStayStatus.NOT_SAFE -> Triple("No", Color(0xFFF6D0D0), Color(0xFFB00020))
+        SafeToStayStatus.NOT_SET -> Triple("Not set", LightGrayBorder, Navy.copy(alpha = 0.7f))
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = White,
+        border = BorderStroke(1.dp, LightGrayBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Home,
+                contentDescription = null,
+                tint = Navy,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Safe to stay",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
+                val updated = safeToStay.updatedText()
+                Text(
+                    text = updated ?: "This contact hasn't shared a status",
+                    fontSize = 11.sp,
+                    color = Navy.copy(alpha = 0.6f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .background(pillColor, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textColor)
+            }
+        }
+    }
+}
+
+// --- Read-only field row inside the green card ---
 @Composable
 private fun ContactInfoField(
     label: String,

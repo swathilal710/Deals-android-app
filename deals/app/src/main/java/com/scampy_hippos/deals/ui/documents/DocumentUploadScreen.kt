@@ -1544,6 +1544,8 @@ private fun getFileNameAndSize(context: Context, uri: Uri): Pair<String?, String
     return Pair(name, sizeStr)
 }
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true, showSystemUi = false)
 @Composable
 fun DocumentUploadScreenPreview() {
