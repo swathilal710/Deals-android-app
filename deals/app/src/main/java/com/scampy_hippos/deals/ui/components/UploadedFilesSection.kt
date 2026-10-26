@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -317,6 +318,15 @@ fun UploadedFilesSection(
     }
 }
 
+// Reads the locale from the composition, so the date re-formats if the phone's language changes
+@Composable
+private fun rememberFileTimestamp(timestamp: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(timestamp, locale) {
+        SimpleDateFormat("MMM d, yyyy • h:mm a", locale).format(Date(timestamp))
+    }
+}
+
 @Composable
 fun UploadedFileCard(
     file: UploadedFile,
@@ -324,8 +334,7 @@ fun UploadedFileCard(
     onAddComment: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
-    val formattedTime = dateFormat.format(Date(file.timestamp))
+    val formattedTime = rememberFileTimestamp(file.timestamp)
 
     Surface(
         modifier = Modifier
@@ -571,8 +580,7 @@ fun InAppFilePreviewDialog(
     onUpdateComment: (String, String) -> Unit
 ) {
     val context = LocalContext.current
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
-    val formattedTime = dateFormat.format(Date(file.timestamp))
+    val formattedTime = rememberFileTimestamp(file.timestamp)
 
     var commentText by remember { mutableStateOf(file.userComment ?: "") }
     var isEditingComment by remember { mutableStateOf(false) }

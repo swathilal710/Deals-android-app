@@ -867,6 +867,8 @@ private fun NoteRowItem(
     }
 }
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true, widthDp = 392, heightDp = 800)
 @Composable
 fun NotesScreenPreview() {

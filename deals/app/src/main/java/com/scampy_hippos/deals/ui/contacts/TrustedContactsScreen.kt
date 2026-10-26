@@ -829,6 +829,8 @@ fun NavItem(
     }
 }
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true)
 @Composable
 fun TrustedContactsScreenPreview() {
