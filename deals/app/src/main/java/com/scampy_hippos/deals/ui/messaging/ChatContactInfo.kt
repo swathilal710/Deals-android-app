@@ -3,6 +3,7 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import androidx.activity.compose.BackHandler
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -111,6 +112,25 @@ fun ChatContactInfoContent(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Leaving mid-edit asks first. The quick-exit X never asks - it has to stay instant.
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val hasUnsavedEdits = uiState.isEditing && uiState.hasChanges
+    val requestBack = { if (hasUnsavedEdits) showDiscardDialog = true else onBack() }
+
+    BackHandler(enabled = hasUnsavedEdits) { showDiscardDialog = true }
+
+    if (showDiscardDialog) {
+        DiscardContactChangesDialog(
+            changedFields = changedFieldNames(uiState),
+            onDiscard = {
+                showDiscardDialog = false
+                onCancelEdit()
+                onBack()
+            },
+            onKeepEditing = { showDiscardDialog = false }
+        )
+    }
+
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -144,7 +164,7 @@ fun ChatContactInfoContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onBack,
+                    onClick = requestBack,
                     modifier = Modifier
                         .size(48.dp)
                         .shadow(4.dp, RoundedCornerShape(14.dp))
@@ -360,6 +380,50 @@ fun ChatContactInfoContent(
 }
 
 // --- Read-only field row inside the green card ---
+// e.g. ["notes"] or ["name", "phone number"]
+private fun changedFieldNames(uiState: ContactInfoUiState): List<String> = buildList {
+    if (uiState.draft.name != uiState.saved.name) add("name")
+    if (uiState.draft.phone != uiState.saved.phone) add("phone number")
+    if (uiState.draft.notes != uiState.saved.notes) add("notes")
+}
+
+@Composable
+private fun DiscardContactChangesDialog(
+    changedFields: List<String>,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit
+) {
+    val fieldText = when (changedFields.size) {
+        0 -> "this contact"
+        1 -> "the ${changedFields[0]}"
+        else -> "the " + changedFields.dropLast(1).joinToString(", ") + " and " + changedFields.last()
+    }
+
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text("Discard changes?", fontWeight = FontWeight.Bold, color = Navy) },
+        text = {
+            Text(
+                text = "You haven't saved your changes to $fieldText.",
+                fontSize = 16.sp,
+                color = Navy
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text("Discard", fontWeight = FontWeight.Bold, color = Purple)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) {
+                Text("Keep Editing", fontWeight = FontWeight.Bold, color = Navy)
+            }
+        },
+        containerColor = White,
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
 @Composable
 private fun ContactInfoField(
     label: String,

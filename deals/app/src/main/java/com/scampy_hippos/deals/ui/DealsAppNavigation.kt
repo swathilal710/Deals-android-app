@@ -1,5 +1,8 @@
 package com.scampy_hippos.deals.ui
 
+import com.scampy_hippos.deals.viewmodel.LogoutViewModel
+import com.scampy_hippos.deals.ui.components.LogoutConfirmationDialog
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -342,6 +345,26 @@ fun DealsApp(
 
         // SECURE DEALS APP
         AppNavScreen.SECURE_APP -> {
+            val logoutViewModel: LogoutViewModel = hiltViewModel()
+            val logoutState by logoutViewModel.uiState.collectAsState()
+
+            logoutState.warning?.let { warning ->
+                LogoutConfirmationDialog(
+                    warning = warning,
+                    onConfirm = {
+                        logoutViewModel.dismiss()
+                        scope.launch {
+                            passcodeManager.clearPasscode()
+                            passcodeManager.setSkippedPasscode(false)
+                            signOutAndWipe()
+
+                            currentScreen = AppNavScreen.COVER
+                        }
+                    },
+                    onDismiss = logoutViewModel::dismiss
+                )
+            }
+
             LaunchedEffect(Unit) {
                 val uid = authRepository.getCurrentUser()?.uid
                 if (uid != null && signedInRole == null) {
@@ -389,13 +412,8 @@ fun DealsApp(
                     { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
                 } else null,
                 onLogoutClick = {
-                    scope.launch {
-                        passcodeManager.clearPasscode()
-                        passcodeManager.setSkippedPasscode(false)
-                        signOutAndWipe()
-
-                        currentScreen = AppNavScreen.COVER
-                    }
+                    // Confirms first, warning about unsent messages the wipe would delete
+                    logoutViewModel.requestLogout()
                 }
             )
         }
