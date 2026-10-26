@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.messaging
 
+import com.scampy_hippos.deals.viewmodel.MessageDeliveryStatus
+import androidx.compose.material.icons.filled.Schedule
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,6 +75,7 @@ fun ChatDetailScreen(
     }
 
     val messageList by chatViewModel.messageThread.collectAsState()
+    val pendingStatus by chatViewModel.pendingMessageStatus.collectAsState()
 
     // Auto-scroll to latest message when message list updates
     LaunchedEffect(messageList.size) {
@@ -149,12 +152,17 @@ fun ChatDetailScreen(
                                 hasTail = true
                             )
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = message.getFormattedDateTime(),
-                                fontSize = 10.sp,
-                                color = Navy.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
+                            val deliveryStatus = if (isIncoming) null else pendingStatus[message.messageId]
+                            if (deliveryStatus != null) {
+                                MessageDeliveryStatusLabel(deliveryStatus)
+                            } else {
+                                Text(
+                                    text = message.getFormattedDateTime(),
+                                    fontSize = 10.sp,
+                                    color = Navy.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -172,6 +180,31 @@ fun ChatDetailScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             )
         }
+    }
+}
+
+// --- Delivery status under your own unsent messages (replaces the timestamp until it's sent) ---
+@Composable
+fun MessageDeliveryStatusLabel(status: MessageDeliveryStatus) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Schedule,
+            contentDescription = null,
+            tint = Navy.copy(alpha = 0.5f),
+            modifier = Modifier.size(11.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = when (status) {
+                MessageDeliveryStatus.SENDING -> "Sending..."
+                MessageDeliveryStatus.WAITING_FOR_NETWORK -> "Waiting for connection"
+            },
+            fontSize = 10.sp,
+            color = Navy.copy(alpha = 0.5f)
+        )
     }
 }
 
