@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,13 +35,19 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -60,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,10 +79,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -90,14 +98,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.data.model.FundCard
 import com.scampy_hippos.deals.data.repository.FundCardRepository
-import com.scampy_hippos.deals.ui.theme.Navy
-import com.scampy_hippos.deals.ui.theme.PaleMint
-import com.scampy_hippos.deals.ui.theme.Purple
+import com.scampy_hippos.deals.ui.theme.SoftGreenHeader
 
-private val LavenderHeader = Color(0xFFE2D5F8)
-private val DarkPurple = Color(0xFF343063)
-private val AccentPurple = Color(0xFFC9A8EE)
-private val SoftPurple = Color(0xFFE5CEF7)
+// Color definitions matching Figma design
+private val LightMintHeader = Color(0xFFD8ECE1)
+private val LightPurpleCard = Color(0xFFE8DEF8)
+private val MagentaButton = Color(0xFFAC479B)
+private val DarkNavyText = Color(0xFF2C396B)
+private val SoftPurpleChip = Color(0xFFD6C0EC)
+private val InputFieldBackground = Color(0xFFFFFFFF)
 
 @Composable
 fun FundsScreen(
@@ -160,6 +169,7 @@ fun FundsScreen(
     var pinVisibleInput by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
+    var showAddCardSection by remember { mutableStateOf(false) }
     var showSavedCardsSection by remember { mutableStateOf(true) }
 
     // Dialog states
@@ -174,10 +184,10 @@ fun FundsScreen(
     if (showCreateFolderDialog) {
         AlertDialog(
             onDismissRequest = { showCreateFolderDialog = false },
-            title = { Text("Create New Folder", color = DarkPurple, fontWeight = FontWeight.Bold) },
+            title = { Text("Create New Folder", color = DarkNavyText, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Enter folder name:", fontSize = 13.sp, color = DarkPurple.copy(alpha = 0.7f))
+                    Text("Enter folder name:", fontSize = 13.sp, color = DarkNavyText.copy(alpha = 0.7f))
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = newFolderNameInput,
@@ -207,8 +217,9 @@ fun FundsScreen(
                         }
                         newFolderNameInput = ""
                         showCreateFolderDialog = false
-                    }
-                ) { Text("Create") }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MagentaButton)
+                ) { Text("Create", color = Color.White) }
             },
             dismissButton = {
                 OutlinedButton(
@@ -226,14 +237,14 @@ fun FundsScreen(
     if (showMoveFolderDialog && cardToMove != null) {
         AlertDialog(
             onDismissRequest = { showMoveFolderDialog = false },
-            title = { Text("Move Fund Card", color = DarkPurple, fontWeight = FontWeight.Bold) },
+            title = { Text("Move Fund Card", color = DarkNavyText, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Select a folder for this card:", fontSize = 13.sp, color = DarkPurple.copy(alpha = 0.7f))
+                    Text("Select a folder for this card:", fontSize = 13.sp, color = DarkNavyText.copy(alpha = 0.7f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     if (folderList.isEmpty()) {
-                        Text("No folders created yet. Tap '+ Folder' first.", fontSize = 12.sp, color = DarkPurple.copy(alpha = 0.5f))
+                        Text("No folders created yet. Tap '+ Folder' first.", fontSize = 12.sp, color = DarkNavyText.copy(alpha = 0.5f))
                     } else {
                         folderList.forEach { folderName ->
                             DropdownMenuItem(
@@ -271,12 +282,9 @@ fun FundsScreen(
 
         AlertDialog(
             onDismissRequest = { editingCard = null },
-            title = { Text("Edit Card", color = DarkPurple, fontWeight = FontWeight.Bold) },
+            title = { Text("Edit Card", color = DarkNavyText, fontWeight = FontWeight.Bold) },
             text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Type selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box {
                         OutlinedButton(
                             onClick = { editTypeDropdown = true },
@@ -341,11 +349,11 @@ fun FundsScreen(
                             Icon(
                                 imageVector = if (editNoExpiry) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
                                 contentDescription = null,
-                                tint = Navy,
+                                tint = DarkNavyText,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("No Expiry Date (None)", fontSize = 12.sp, color = Navy)
+                            Text("No Expiry Date (None)", fontSize = 12.sp, color = DarkNavyText)
                         }
                         if (!editNoExpiry) {
                             OutlinedTextField(
@@ -425,9 +433,10 @@ fun FundsScreen(
                         repository.updateFundCard(updated)
                         editingCard = null
                         Toast.makeText(context, "Card updated!", Toast.LENGTH_SHORT).show()
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MagentaButton)
                 ) {
-                    Text("Save Changes")
+                    Text("Save Changes", color = Color.White)
                 }
             },
             dismissButton = {
@@ -455,467 +464,488 @@ fun FundsScreen(
         }.sortedByDescending { it.timestamp }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // Header Bar matching other screens
+    Scaffold(
+        bottomBar = { CustomBottomNavigationBar(onClose = onCoverBack) },
+        containerColor = Color(0xFFF9F9F9)
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // Mint Top Navigation Bar
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
-                    .shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
-                color = LavenderHeader,
-                shape = RoundedCornerShape(bottomEnd = 120.dp)
+                    .height(90.dp),
+                color = LightMintHeader
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 20.dp, bottom = 12.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
-                            .size(48.dp)
-                            .shadow(12.dp, RoundedCornerShape(14.dp))
-                            .background(Purple, RoundedCornerShape(14.dp))
+                            .size(40.dp)
+                            .background(MagentaButton, CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Secure Home",
-                            tint = Color.White
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(24.dp))
+                    Spacer(modifier = Modifier.width(20.dp))
 
                     Text(
-                        text = "Funds & Cards",
-                        fontSize = 28.sp,
+                        text = "Funds",
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Navy
+                        color = DarkNavyText
                     )
                 }
             }
 
-            // Scrollable Body
+            // Scrollable Content
             LazyVerticalGrid(
                 columns = GridCells.Fixed(6),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 90.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // Add Card Form Card
+                // Collapsible / Expandable "Add New Funds" Box
                 item(span = { GridItemSpan(6) }) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(elevation = 8.dp, shape = RoundedCornerShape(20.dp)),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PaleMint)
+                            .shadow(elevation = 2.dp, shape = RoundedCornerShape(16.dp)),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = LightPurpleCard)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
+                                .padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AccountBalance,
-                                    contentDescription = "Add Fund Card",
-                                    modifier = Modifier.size(28.dp),
-                                    tint = Navy
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Add New Card / Fund",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    color = Navy
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Card Type Dropdown Selector
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text("Card Type:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Navy)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
-                                        onClick = { cardTypeDropdownExpanded = true },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)
-                                    ) {
-                                        Text(cardTypeInput, color = Navy, fontWeight = FontWeight.Bold)
-                                    }
-                                    DropdownMenu(
-                                        expanded = cardTypeDropdownExpanded,
-                                        onDismissRequest = { cardTypeDropdownExpanded = false }
-                                    ) {
-                                        cardTypeOptions.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option, fontWeight = FontWeight.Medium) },
-                                                onClick = {
-                                                    cardTypeInput = option
-                                                    cardTypeDropdownExpanded = false
-                                                }
+                            // Header Clickable area to toggle add section
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showAddCardSection = !showAddCardSection },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(contentAlignment = Alignment.BottomEnd) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountBalance,
+                                            contentDescription = "Add Funds Icon",
+                                            tint = DarkNavyText,
+                                            modifier = Modifier.size(54.dp)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .background(MagentaButton, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = "Add",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Text(
+                                        text = "Add New Funds",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = DarkNavyText
+                                    )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            // Form inputs display when expanded
+                            if (showAddCardSection) {
+                                Spacer(modifier = Modifier.height(16.dp))
 
-                            // Title input
-                            OutlinedTextField(
-                                value = titleInput,
-                                onValueChange = { titleInput = it.replace("\n", "").replace("\r", "") },
-                                label = { Text(if (cardTypeInput == "Credit/Debit") "Card Name (e.g. Visa, Mastercard)" else "Title", color = Navy) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Navy,
-                                    unfocusedTextColor = Navy,
-                                    focusedLabelColor = Navy,
-                                    unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                    focusedBorderColor = Navy,
-                                    unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White
-                                )
-                            )
-
-                            // Balance input (Only for Gift Card & Other, NOT Credit/Debit)
-                            if (cardTypeInput != "Credit/Debit") {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedTextField(
-                                    value = balanceInput,
-                                    onValueChange = { input ->
-                                        val digitsAndDot = input.filter { char -> char.isDigit() || char == '.' }
-                                        if (digitsAndDot.count { char -> char == '.' } <= 1) {
-                                            balanceInput = digitsAndDot.replace("\n", "").replace("\r", "")
-                                        }
-                                    },
-                                    label = { Text("Balance Amount (numbers only, e.g. 250.00)", color = Navy) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Decimal,
-                                        imeAction = ImeAction.Next
-                                    ),
-                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Navy,
-                                        unfocusedTextColor = Navy,
-                                        focusedLabelColor = Navy,
-                                        unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                        focusedBorderColor = Navy,
-                                        unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                        focusedContainerColor = Color.White,
-                                        unfocusedContainerColor = Color.White
-                                    )
-                                )
-                            }
-
-                            // Expiry Date (for Gift Card or Credit/Debit expiration date)
-                            if (cardTypeInput == "Gift Card") {
-                                Spacer(modifier = Modifier.height(10.dp))
+                                // Card Type Dropdown Selector
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .clickable {
-                                                isNoExpiry = !isNoExpiry
-                                                if (isNoExpiry) expiryDateInput = "None"
-                                            }
-                                            .padding(vertical = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isNoExpiry) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                            contentDescription = "No Expiry",
-                                            tint = Navy,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("No Expiry Date (None)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Navy)
-                                    }
-
-                                    if (!isNoExpiry) {
-                                        Spacer(modifier = Modifier.height(6.dp))
+                                    Box(modifier = Modifier.fillMaxWidth()) {
                                         OutlinedTextField(
-                                            value = expiryDateInput,
-                                            onValueChange = { expiryDateInput = it.replace("\n", "").replace("\r", "") },
-                                            label = { Text("Expiry Date (e.g. 12/26)", color = Navy) },
-                                            singleLine = true,
-                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            value = cardTypeInput,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text("Card Type", color = DarkNavyText.copy(alpha = 0.6f)) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { cardTypeDropdownExpanded = true },
+                                            enabled = false,
                                             shape = RoundedCornerShape(12.dp),
                                             colors = OutlinedTextFieldDefaults.colors(
-                                                focusedTextColor = Navy,
-                                                unfocusedTextColor = Navy,
-                                                focusedLabelColor = Navy,
-                                                unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                                focusedBorderColor = Navy,
-                                                unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                                focusedContainerColor = Color.White,
-                                                unfocusedContainerColor = Color.White
+                                                disabledTextColor = DarkNavyText,
+                                                disabledContainerColor = InputFieldBackground,
+                                                disabledBorderColor = Color.Transparent,
+                                                disabledLabelColor = DarkNavyText.copy(alpha = 0.6f)
                                             )
                                         )
+                                        DropdownMenu(
+                                            expanded = cardTypeDropdownExpanded,
+                                            onDismissRequest = { cardTypeDropdownExpanded = false }
+                                        ) {
+                                            cardTypeOptions.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(option, fontWeight = FontWeight.Medium) },
+                                                    onClick = {
+                                                        cardTypeInput = option
+                                                        cardTypeDropdownExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                            } else if (cardTypeInput == "Credit/Debit") {
+
                                 Spacer(modifier = Modifier.height(10.dp))
+
+                                // Title input
                                 OutlinedTextField(
-                                    value = expiryDateInput,
-                                    onValueChange = { expiryDateInput = it.replace("\n", "").replace("\r", "") },
-                                    label = { Text("Expiration Date (e.g. 12/26)", color = Navy) },
+                                    value = titleInput,
+                                    onValueChange = { titleInput = it.replace("\n", "").replace("\r", "") },
+                                    placeholder = {
+                                        Text(
+                                            if (cardTypeInput == "Credit/Debit") "Card Name (e.g. Visa, Mastercard)" else "Title",
+                                            color = DarkNavyText.copy(alpha = 0.5f)
+                                        )
+                                    },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Navy,
-                                        unfocusedTextColor = Navy,
-                                        focusedLabelColor = Navy,
-                                        unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                        focusedBorderColor = Navy,
-                                        unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                        focusedContainerColor = Color.White,
-                                        unfocusedContainerColor = Color.White
+                                        focusedTextColor = DarkNavyText,
+                                        unfocusedTextColor = DarkNavyText,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = InputFieldBackground,
+                                        unfocusedContainerColor = InputFieldBackground
                                     )
                                 )
-                            }
 
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Card Number
-                            OutlinedTextField(
-                                value = cardNumberInput,
-                                onValueChange = { cardNumberInput = it.replace("\n", "").replace("\r", "") },
-                                label = { Text("Card Number", color = Navy) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                    imeAction = ImeAction.Next
-                                ),
-                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Navy,
-                                    unfocusedTextColor = Navy,
-                                    focusedLabelColor = Navy,
-                                    unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                    focusedBorderColor = Navy,
-                                    unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White
-                                )
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // PIN or CVV with visibility toggle
-                            OutlinedTextField(
-                                value = pinOrCvvInput,
-                                onValueChange = { pinOrCvvInput = it.replace("\n", "").replace("\r", "") },
-                                label = { Text(if (cardTypeInput == "Credit/Debit") "CVV" else "PIN", color = Navy) },
-                                singleLine = true,
-                                visualTransformation = if (pinVisibleInput) VisualTransformation.None else PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.NumberPassword,
-                                    imeAction = ImeAction.Done
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    }
-                                ),
-                                trailingIcon = {
-                                    IconButton(onClick = { pinVisibleInput = !pinVisibleInput }) {
-                                        Icon(
-                                            imageVector = if (pinVisibleInput) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                            contentDescription = "Toggle Visibility",
-                                            tint = Navy
+                                // Balance input (Only for Gift Card & Other, NOT Credit/Debit)
+                                if (cardTypeInput != "Credit/Debit") {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    OutlinedTextField(
+                                        value = balanceInput,
+                                        onValueChange = { input ->
+                                            val digitsAndDot = input.filter { char -> char.isDigit() || char == '.' }
+                                            if (digitsAndDot.count { char -> char == '.' } <= 1) {
+                                                balanceInput = digitsAndDot.replace("\n", "").replace("\r", "")
+                                            }
+                                        },
+                                        placeholder = { Text("Balance Amount (numbers only)", color = DarkNavyText.copy(alpha = 0.5f)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = DarkNavyText,
+                                            unfocusedTextColor = DarkNavyText,
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedContainerColor = InputFieldBackground,
+                                            unfocusedContainerColor = InputFieldBackground
                                         )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Navy,
-                                    unfocusedTextColor = Navy,
-                                    focusedLabelColor = Navy,
-                                    unfocusedLabelColor = Navy.copy(alpha = 0.6f),
-                                    focusedBorderColor = Navy,
-                                    unfocusedBorderColor = Navy.copy(alpha = 0.4f),
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White
-                                )
-                            )
+                                    )
+                                }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                                // Expiry Date (for Gift Card or Credit/Debit expiration date)
+                                if (cardTypeInput == "Gift Card") {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .clickable {
+                                                    isNoExpiry = !isNoExpiry
+                                                    if (isNoExpiry) expiryDateInput = "None"
+                                                }
+                                                .padding(vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isNoExpiry) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                                contentDescription = "No Expiry",
+                                                tint = DarkNavyText,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("No Expiry Date (None)", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = DarkNavyText)
+                                        }
 
-                            Button(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-
-                                    if (titleInput.isBlank()) {
-                                        Toast.makeText(context, "Please enter a title or card name", Toast.LENGTH_SHORT).show()
-                                        return@Button
-                                    }
-
-                                    val formattedBalance = if (cardTypeInput == "Credit/Debit") "$0.00" else {
-                                        if (balanceInput.isBlank()) "$0.00" else {
-                                            if (balanceInput.startsWith("$")) balanceInput.trim() else "$${balanceInput.trim()}"
+                                        if (!isNoExpiry) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            OutlinedTextField(
+                                                value = expiryDateInput,
+                                                onValueChange = { expiryDateInput = it.replace("\n", "").replace("\r", "") },
+                                                placeholder = { Text("Expiry Date (e.g. 12/26)", color = DarkNavyText.copy(alpha = 0.5f)) },
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = OutlinedTextFieldDefaults.colors(
+                                                    focusedTextColor = DarkNavyText,
+                                                    unfocusedTextColor = DarkNavyText,
+                                                    focusedBorderColor = Color.Transparent,
+                                                    unfocusedBorderColor = Color.Transparent,
+                                                    focusedContainerColor = InputFieldBackground,
+                                                    unfocusedContainerColor = InputFieldBackground
+                                                )
+                                            )
                                         }
                                     }
-
-                                    val finalExpiry = if (cardTypeInput == "Credit/Debit") {
-                                        expiryDateInput.trim().ifEmpty { "None" }
-                                    } else if (cardTypeInput == "Gift Card") {
-                                        if (isNoExpiry || expiryDateInput.isBlank()) "None" else expiryDateInput.trim()
-                                    } else {
-                                        expiryDateInput.trim().ifEmpty { "None" }
-                                    }
-
-                                    val newCard = FundCard(
-                                        cardType = cardTypeInput,
-                                        title = titleInput.trim(),
-                                        balance = formattedBalance,
-                                        expiryDate = finalExpiry,
-                                        cardNumber = cardNumberInput.trim(),
-                                        pinOrCvv = pinOrCvvInput.trim()
+                                } else if (cardTypeInput == "Credit/Debit") {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    OutlinedTextField(
+                                        value = expiryDateInput,
+                                        onValueChange = { expiryDateInput = it.replace("\n", "").replace("\r", "") },
+                                        placeholder = { Text("Expiration Date (e.g. 12/26)", color = DarkNavyText.copy(alpha = 0.5f)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = DarkNavyText,
+                                            unfocusedTextColor = DarkNavyText,
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            focusedContainerColor = InputFieldBackground,
+                                            unfocusedContainerColor = InputFieldBackground
+                                        )
                                     )
+                                }
 
-                                    repository.addFundCard(newCard)
+                                Spacer(modifier = Modifier.height(10.dp))
 
-                                    if (selectedFolder != "All Cards") {
-                                        val updatedMap = fileFolderMap.toMutableMap().apply { this[newCard.id] = selectedFolder }
-                                        saveFoldersAndMap(folderList, updatedMap)
-                                    }
-
-                                    Toast.makeText(context, "Card saved successfully!", Toast.LENGTH_SHORT).show()
-
-                                    // Reset inputs
-                                    titleInput = ""
-                                    balanceInput = ""
-                                    expiryDateInput = ""
-                                    isNoExpiry = false
-                                    cardNumberInput = ""
-                                    pinOrCvvInput = ""
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Navy),
-                                shape = RoundedCornerShape(20.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Save,
-                                    contentDescription = "Save Card",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
+                                // Card Number
+                                OutlinedTextField(
+                                    value = cardNumberInput,
+                                    onValueChange = { cardNumberInput = it.replace("\n", "").replace("\r", "") },
+                                    placeholder = { Text("Card Number", color = DarkNavyText.copy(alpha = 0.5f)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = DarkNavyText,
+                                        unfocusedTextColor = DarkNavyText,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = InputFieldBackground,
+                                        unfocusedContainerColor = InputFieldBackground
+                                    )
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Save Card to My App", color = Color.White, fontWeight = FontWeight.Bold)
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // PIN or CVV with visibility toggle
+                                OutlinedTextField(
+                                    value = pinOrCvvInput,
+                                    onValueChange = { pinOrCvvInput = it.replace("\n", "").replace("\r", "") },
+                                    placeholder = { Text(if (cardTypeInput == "Credit/Debit") "CVV" else "PIN", color = DarkNavyText.copy(alpha = 0.5f)) },
+                                    singleLine = true,
+                                    visualTransformation = if (pinVisibleInput) VisualTransformation.None else PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.NumberPassword,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                        }
+                                    ),
+                                    trailingIcon = {
+                                        IconButton(onClick = { pinVisibleInput = !pinVisibleInput }) {
+                                            Icon(
+                                                imageVector = if (pinVisibleInput) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                contentDescription = "Toggle Visibility",
+                                                tint = DarkNavyText
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = DarkNavyText,
+                                        unfocusedTextColor = DarkNavyText,
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = InputFieldBackground,
+                                        unfocusedContainerColor = InputFieldBackground
+                                    )
+                                )
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+
+                                            if (titleInput.isBlank()) {
+                                                Toast.makeText(context, "Please enter a title or card name", Toast.LENGTH_SHORT).show()
+                                                return@Button
+                                            }
+
+                                            val formattedBalance = if (cardTypeInput == "Credit/Debit") "$0.00" else {
+                                                if (balanceInput.isBlank()) "$0.00" else {
+                                                    if (balanceInput.startsWith("$")) balanceInput.trim() else "$${balanceInput.trim()}"
+                                                }
+                                            }
+
+                                            val finalExpiry = if (cardTypeInput == "Credit/Debit") {
+                                                expiryDateInput.trim().ifEmpty { "None" }
+                                            } else if (cardTypeInput == "Gift Card") {
+                                                if (isNoExpiry || expiryDateInput.isBlank()) "None" else expiryDateInput.trim()
+                                            } else {
+                                                expiryDateInput.trim().ifEmpty { "None" }
+                                            }
+
+                                            val newCard = FundCard(
+                                                cardType = cardTypeInput,
+                                                title = titleInput.trim(),
+                                                balance = formattedBalance,
+                                                expiryDate = finalExpiry,
+                                                cardNumber = cardNumberInput.trim(),
+                                                pinOrCvv = pinOrCvvInput.trim()
+                                            )
+
+                                            repository.addFundCard(newCard)
+
+                                            if (selectedFolder != "All Cards") {
+                                                val updatedMap = fileFolderMap.toMutableMap().apply { this[newCard.id] = selectedFolder }
+                                                saveFoldersAndMap(folderList, updatedMap)
+                                            }
+
+                                            Toast.makeText(context, "Card saved successfully!", Toast.LENGTH_SHORT).show()
+
+                                            // Reset inputs & close drawer
+                                            titleInput = ""
+                                            balanceInput = ""
+                                            expiryDateInput = ""
+                                            isNoExpiry = false
+                                            cardNumberInput = ""
+                                            pinOrCvvInput = ""
+                                            showAddCardSection = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = DarkNavyText),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Add Funds", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                // Banner Section Toggle
+                // Banner Toggle for "My Saved Cards & Funds"
                 item(span = { GridItemSpan(6) }) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
-                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(16.dp))
+                            .height(52.dp)
+                            .shadow(elevation = 1.dp, shape = RoundedCornerShape(12.dp))
                             .clickable {
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
                                 showSavedCardsSection = !showSavedCardsSection
                             },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = AccentPurple)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = LightMintHeader)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "My Saved Cards & Funds",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                color = Navy
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = DarkNavyText
                             )
 
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .background(Navy, CircleShape),
+                                    .background(DarkNavyText, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Go",
-                                    tint = AccentPurple,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .rotate(if (showSavedCardsSection) 90f else 0f)
+                                    imageVector = if (showSavedCardsSection) Icons.Default.ArrowDownward else Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Toggle Section",
+                                    tint = LightMintHeader,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // Saved Cards List
+                // Saved Cards List & Folders Bar
                 if (showSavedCardsSection) {
                     item(span = { GridItemSpan(6) }) {
                         Column(modifier = Modifier.fillMaxWidth()) {
 
-                            // Folder Filter Row Bar
+                            // Folder Filter Horizontal Scroll
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Button(
+                                IconButton(
                                     onClick = { showCreateFolderDialog = true },
-                                    modifier = Modifier.height(36.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Add,
+                                        imageVector = Icons.Default.CreateNewFolder,
                                         contentDescription = "New Folder",
-                                        modifier = Modifier.size(16.dp)
+                                        tint = DarkNavyText,
+                                        modifier = Modifier.size(24.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Folder", fontSize = 12.sp)
                                 }
 
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
 
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -924,15 +954,15 @@ fun FundsScreen(
                                     item {
                                         Surface(
                                             modifier = Modifier.clickable { selectedFolder = "All Cards" },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (selectedFolder == "All Cards") AccentPurple else SoftPurple.copy(alpha = 0.5f)
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = if (selectedFolder == "All Cards") MagentaButton else SoftPurpleChip
                                         ) {
                                             Text(
                                                 text = "All Cards",
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (selectedFolder == "All Cards") Color.White else Navy,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                             )
                                         }
                                     }
@@ -946,16 +976,16 @@ fun FundsScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             // Search Bar
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it.replace("\n", "").replace("\r", "") },
                                 singleLine = true,
-                                placeholder = { Text("Search cards...", color = Navy.copy(alpha = 0.5f)) },
+                                placeholder = { Text("Search for...", fontSize = 13.sp, color = DarkNavyText.copy(alpha = 0.4f)) },
                                 leadingIcon = {
-                                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = Navy)
+                                    Icon(imageVector = Icons.Default.Search, contentDescription = "Search", tint = DarkNavyText.copy(alpha = 0.5f))
                                 },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(
@@ -966,49 +996,59 @@ fun FundsScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                    .height(46.dp),
+                                shape = RoundedCornerShape(22.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Navy,
-                                    unfocusedTextColor = Navy,
-                                    focusedBorderColor = Navy,
-                                    unfocusedBorderColor = Navy.copy(alpha = 0.3f),
-                                    focusedContainerColor = Color(0xFFF8F8F8),
-                                    unfocusedContainerColor = Color(0xFFF8F8F8)
+                                    focusedTextColor = DarkNavyText,
+                                    unfocusedTextColor = DarkNavyText,
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color(0xFFF0F0F0),
+                                    unfocusedContainerColor = Color(0xFFF0F0F0)
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(28.dp))
 
+                            // Empty view matching screenshot
                             if (filteredCards.isEmpty()) {
-                                Card(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(120.dp)
-                                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(16.dp)),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                                        .padding(vertical = 40.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AccountBalance,
-                                            contentDescription = "No cards",
-                                            modifier = Modifier.size(36.dp),
-                                            tint = DarkPurple.copy(alpha = 0.4f)
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
                                         Text(
-                                            text = "No cards or funds saved yet. Add one above!",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = DarkPurple.copy(alpha = 0.6f),
-                                            textAlign = TextAlign.Center
+                                            text = "Press ",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DarkNavyText
+                                        )
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .background(MagentaButton, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = "Add",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
+                                        Text(
+                                            text = " above to add funds.",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DarkNavyText
                                         )
                                     }
                                 }
@@ -1039,24 +1079,81 @@ fun FundsScreen(
                 }
             }
         }
+    }
+}
 
-        // Floating Quick Exit Button
-        FloatingActionButton(
-            onClick = onCoverBack,
-            containerColor = Purple,
-            contentColor = Color.White,
-            shape = CircleShape,
+// Exact Bottom Navigation Bar extracted from the messaging screen
+@Composable
+fun CustomBottomNavigationBar(onClose: () -> Unit = {}) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp)
+                .fillMaxWidth()
+                .height(64.dp)
+                .background(SoftGreenHeader, shape = RoundedCornerShape(32.dp))
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            BottomNavItem(icon = Icons.Default.Home, label = "Home", isSelected = false)
+            BottomNavItem(icon = Icons.Default.People, label = "Contacts", isSelected = false)
+
+            // Spacer for floating center button
+            Spacer(modifier = Modifier.width(48.dp))
+
+            BottomNavItem(icon = Icons.Default.Call, label = "Call", isSelected = false)
+            BottomNavItem(icon = Icons.Default.Person, label = "Profile", isSelected = false)
+        }
+
+        // Floating Center Button (X)
+        FloatingActionButton(
+            onClick = onClose,
+            shape = CircleShape,
+            containerColor = MagentaButton,
+            contentColor = Color.White,
+            modifier = Modifier
                 .size(56.dp)
-                .shadow(elevation = 8.dp, shape = CircleShape)
+                .offset(y = (-12).dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Back to Cover Page"
+                contentDescription = "Close",
+                modifier = Modifier.size(24.dp)
             )
         }
+    }
+}
+
+@Composable
+fun BottomNavItem(
+    icon: ImageVector,
+    label: String,
+    isSelected: Boolean
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .clickable { }
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) MagentaButton else DarkNavyText,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isSelected) MagentaButton else DarkNavyText
+        )
     }
 }
 
@@ -1068,25 +1165,18 @@ private fun FundFolderChipItem(
 ) {
     Surface(
         modifier = Modifier.clickable { onClick() },
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) AccentPurple else SoftPurple.copy(alpha = 0.5f)
+        shape = RoundedCornerShape(20.dp),
+        color = if (isSelected) MagentaButton else SoftPurpleChip
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = if (isSelected) Icons.Default.Folder else Icons.Outlined.Folder,
-                contentDescription = name,
-                modifier = Modifier.size(16.dp),
-                tint = if (isSelected) Color.White else Navy
-            )
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = name,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isSelected) Color.White else Navy
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
             )
         }
     }
@@ -1115,9 +1205,9 @@ private fun FundCardRowItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp)),
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9F7FD))
+        colors = CardDefaults.cardColors(containerColor = LightPurpleCard)
     ) {
         Column(
             modifier = Modifier
@@ -1135,16 +1225,16 @@ private fun FundCardRowItem(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SoftPurple),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AccountBalance,
                             contentDescription = "Card",
-                            tint = DarkPurple,
-                            modifier = Modifier.size(26.dp)
+                            tint = DarkNavyText,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
 
@@ -1154,31 +1244,30 @@ private fun FundCardRowItem(
                         Text(
                             text = card.title,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = Navy,
+                            fontSize = 16.sp,
+                            color = DarkNavyText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${card.cardType}${if (!currentFolder.isNullOrEmpty()) " • $currentFolder" else ""}",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DarkPurple
+                            fontWeight = FontWeight.Medium,
+                            color = DarkNavyText.copy(alpha = 0.7f)
                         )
                     }
                 }
 
                 // Balance Badge (for Gift Card / Other) or Expiry (for Credit/Debit)
                 Surface(
-                    color = PaleMint,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Navy.copy(alpha = 0.2f))
+                    color = LightMintHeader,
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = if (card.cardType == "Credit/Debit") "Exp: ${card.expiryDate}" else card.balance,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Navy,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkNavyText,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -1188,7 +1277,7 @@ private fun FundCardRowItem(
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Options",
-                            tint = Navy
+                            tint = DarkNavyText
                         )
                     }
 
@@ -1232,7 +1321,6 @@ private fun FundCardRowItem(
             Surface(
                 color = Color.White,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Navy.copy(alpha = 0.12f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1249,13 +1337,13 @@ private fun FundCardRowItem(
                                 text = "Expiry Date:",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Navy.copy(alpha = 0.7f)
+                                color = DarkNavyText.copy(alpha = 0.7f)
                             )
                             Text(
                                 text = card.expiryDate,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkPurple
+                                color = DarkNavyText
                             )
                         }
                     }
@@ -1271,14 +1359,14 @@ private fun FundCardRowItem(
                                 text = "Card Number:",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Navy.copy(alpha = 0.7f)
+                                color = DarkNavyText.copy(alpha = 0.7f)
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (showCardNumber) card.cardNumber else if (card.cardNumber.length > 4) "•••• •••• ${card.cardNumber.takeLast(4)}" else "••••",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Navy
+                                    color = DarkNavyText
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 IconButton(
@@ -1288,7 +1376,7 @@ private fun FundCardRowItem(
                                     Icon(
                                         imageVector = if (showCardNumber) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                         contentDescription = "Toggle Card Number",
-                                        tint = Navy,
+                                        tint = DarkNavyText,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1299,7 +1387,7 @@ private fun FundCardRowItem(
                                     Icon(
                                         imageVector = Icons.Default.ContentCopy,
                                         contentDescription = "Copy Card Number",
-                                        tint = Navy,
+                                        tint = DarkNavyText,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1318,14 +1406,14 @@ private fun FundCardRowItem(
                                 text = if (card.cardType == "Credit/Debit") "CVV:" else "PIN:",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Navy.copy(alpha = 0.7f)
+                                color = DarkNavyText.copy(alpha = 0.7f)
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (showPinOrCvv) card.pinOrCvv else "•••",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Navy
+                                    color = DarkNavyText
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 IconButton(
@@ -1335,7 +1423,7 @@ private fun FundCardRowItem(
                                     Icon(
                                         imageVector = if (showPinOrCvv) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                         contentDescription = "Toggle PIN/CVV",
-                                        tint = Navy,
+                                        tint = DarkNavyText,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -1346,7 +1434,7 @@ private fun FundCardRowItem(
                                     Icon(
                                         imageVector = Icons.Default.ContentCopy,
                                         contentDescription = "Copy PIN/CVV",
-                                        tint = Navy,
+                                        tint = DarkNavyText,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
