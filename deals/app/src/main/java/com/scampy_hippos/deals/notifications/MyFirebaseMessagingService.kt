@@ -1,6 +1,5 @@
 package com.scampy_hippos.deals.notifications
 
-import android.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.scampy_hippos.deals.MainActivity
+import com.scampy_hippos.deals.R
 
 class MyFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -31,27 +31,24 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // Only notify while the user is away from the app
         if (AppVisibility.isInForeground) return
 
-        val (title, body) = buildNotificationText(data)
-        showNotification(title, body)
+        val type = data["type"].orEmpty()
+        showNotification(type, coverText(type))
     }
 
     /**
-     * What the notification says for each kind of message.
-     * Edit the wording here (e.g. to add cover text) - the server only sends the raw details.
+     * Every push is worded as the grocery cover app - never a sender, message text or anything
+     * that hints at messaging, since notifications show on the lock screen. The server doesn't
+     * even send the message details (see functions/index.js).
      */
-    private fun buildNotificationText(data: Map<String, String>): Pair<String, String> {
-        val senderName = data["senderName"].orEmpty()
-        val text = data["text"].orEmpty()
-
-        return when (data["type"]) {
-            "chat_message" -> Pair(senderName.ifBlank { "New Message" }, text)
-            "support_message" -> Pair("Support request from $senderName", text)
-            "support_reply" -> Pair("Support replied", text)
-            else -> Pair("New Message", text)
-        }
+    private fun coverText(type: String): String = when (type) {
+        "support_reply" -> "Your order has an update"
+        "support_message" -> "You have a new order to review"
+        else -> "New deals are waiting for you"   // chat_message and anything new
     }
 
-    private fun showNotification(title: String, message: String) {
+    private fun showNotification(type: String, message: String) {
+        // Channel id is unchanged so existing installs keep the user's settings; the visible
+        // name/description (shown in system settings) are updated to cover wording.
         val channelId = "chat_messages_channel"
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
@@ -59,10 +56,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Chat & Social Messages",
+                "Deals & order updates",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifications for incoming messages and friend updates"
+                description = "New deals and updates to your orders"
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -80,14 +77,16 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         )
 
         val notificationBuilder = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.stat_notify_chat)
-            .setContentTitle(title)
+            .setSmallIcon(R.drawable.ic_notification_cart)
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(message)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
 
-        notificationManager.notify(System.currentTimeMillis().toInt(), notificationBuilder.build())
+        // One notification per kind, replaced rather than stacked - a pile of identical
+        // "new deals" notifications would look odd for a grocery app
+        notificationManager.notify(type.hashCode(), notificationBuilder.build())
     }
 }

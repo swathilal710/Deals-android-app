@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui
 
+import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
+import com.scampy_hippos.deals.ui.location.ContactMapScreen
 import com.scampy_hippos.deals.viewmodel.LogoutViewModel
 import com.scampy_hippos.deals.ui.components.LogoutConfirmationDialog
 import androidx.compose.runtime.collectAsState
@@ -73,6 +75,7 @@ enum class AppNavScreen {
     MESSAGING_CHAT,
     ANONYMOUS_SUPPORT_CHAT,
     CONTACT_INFO,
+    CONTACT_MAP,
     ADMIN_DASHBOARD
 }
 
@@ -95,6 +98,9 @@ fun DealsApp(
 
     // Wrong passcode attempts before the latest unlock - shown once as a pop-up on the secure screen
     var failedUnlockAttempts by remember { mutableIntStateOf(0) }
+
+    // Location permission is requested once per app session, the first time the secure app opens
+    var askedForLocationPermission by remember { mutableStateOf(false) }
 
     // Only used to show the admin menu entry. The dashboard re-checks, and the Firestore rules enforce it.
     var signedInRole by remember { mutableStateOf<UserRole?>(null) }
@@ -372,6 +378,11 @@ fun DealsApp(
                 }
             }
 
+            RequestLocationPermissionOnce(
+                alreadyAsked = askedForLocationPermission,
+                onAsked = { askedForLocationPermission = true }
+            )
+
             if (failedUnlockAttempts > 0) {
                 FailedUnlockAttemptsDialog(
                     failedAttempts = failedUnlockAttempts,
@@ -564,6 +575,27 @@ fun DealsApp(
                     contact = contact,
                     onBack = {
                         currentScreen = contactInfoReturnScreen
+                    },
+                    onLocationClick = {
+                        currentScreen = AppNavScreen.CONTACT_MAP
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
+        }
+
+        // Contact's shared location on Google Maps (from Contact Info)
+        AppNavScreen.CONTACT_MAP -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = AppNavScreen.TRUSTED_CONTACTS }
+            } else {
+                ContactMapScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = AppNavScreen.CONTACT_INFO
                     },
                     onExitToCover = {
                         handleExitToCover()

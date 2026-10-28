@@ -42,6 +42,11 @@
         </activity>
 
 
+        <!-- Google Maps key, from MAPS_API_KEY in local.properties (see app/build.gradle.kts) -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
         <service
             android:name=".notifications.MyFirebaseMessagingService"
             android:exported="false">
