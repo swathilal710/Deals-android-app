@@ -51,6 +51,11 @@ fun MessagesEmptyScreen(
     onBack: () -> Unit = {},
     onSupportClick: () -> Unit = {},
     onContactSelect: (ContactItem) -> Unit = {},
+    onHomeClick: () -> Unit = {},
+    onContactsClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onExitToCover: () -> Unit = {},
     socialViewModel: SocialViewModel = hiltViewModel(),
     chatViewModel: ChatViewModel = hiltViewModel()
 ) {
@@ -78,7 +83,15 @@ fun MessagesEmptyScreen(
 
     Scaffold(
         topBar = { TopHeaderBar(onBack = onBack) },
-        bottomBar = { CustomBottomNavigationBar() },
+        bottomBar = {
+            CustomBottomNavigationBar(
+                onHomeClick = onHomeClick,
+                onContactsClick = onContactsClick,
+                onCallClick = onCallClick,
+                onProfileClick = onProfileClick,
+                onExitClick = onExitToCover
+            )
+        },
         containerColor = White
     ) { innerPadding ->
         Column(
@@ -526,7 +539,13 @@ fun TopHeaderBar(
 
 // --- Bottom Navigation Bar --- TO BE REPLACED LATER TO MATCH NEW SECURE HOMESCREEN!
 @Composable
-fun CustomBottomNavigationBar() {
+fun CustomBottomNavigationBar(
+    onHomeClick: () -> Unit = {},
+    onContactsClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onExitClick: () -> Unit = {}
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -542,19 +561,19 @@ fun CustomBottomNavigationBar() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround
         ) {
-            BottomNavItem(icon = Icons.Default.Home, label = "Home", isSelected = false)
-            BottomNavItem(icon = Icons.Default.Person, label = "Contacts", isSelected = false)
+            BottomNavItem(icon = Icons.Default.Home, label = "Home", isSelected = false, onClick = onHomeClick)
+            BottomNavItem(icon = Icons.Default.Person, label = "Contacts", isSelected = false, onClick = onContactsClick)
 
             // Spacer for floating center button
             Spacer(modifier = Modifier.width(48.dp))
 
-            BottomNavItem(icon = Icons.Default.Call, label = "Call", isSelected = false)
-            BottomNavItem(icon = Icons.Default.Person, label = "Profile", isSelected = false)
+            BottomNavItem(icon = Icons.Default.Call, label = "Call", isSelected = false, onClick = onCallClick)
+            BottomNavItem(icon = Icons.Default.Person, label = "Profile", isSelected = false, onClick = onProfileClick)
         }
 
         // Floating Center Button (X)
         FloatingActionButton(
-            onClick = { /* Close action */ },
+            onClick = onExitClick, // Quick exit to the cover app
             shape = CircleShape,
             containerColor = Purple,
             contentColor = White,
@@ -575,14 +594,15 @@ fun CustomBottomNavigationBar() {
 fun BottomNavItem(
     icon: ImageVector,
     label: String,
-    isSelected: Boolean
+    isSelected: Boolean,
+    onClick: () -> Unit = {}
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .padding(horizontal = 4.dp)
-            .clickable { }
+            .clickable(onClick = onClick)
     ) {
         Icon(
             imageVector = icon,
