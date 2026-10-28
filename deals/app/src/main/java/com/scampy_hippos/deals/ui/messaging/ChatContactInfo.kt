@@ -66,7 +66,7 @@ fun ChatContactInfoScreen(
     onCallClick: () -> Unit = {},
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
-    onSafetyNetClick: () -> Unit = {},
+    onLocationClick: () -> Unit = {},
     contactInfoViewModel: ContactInfoViewModel = hiltViewModel()
 ) {
     LaunchedEffect(contact.id) {
@@ -84,7 +84,7 @@ fun ChatContactInfoScreen(
         onCallClick = onCallClick,
         onContactCardClick = onContactCardClick,
         onNotificationClick = onNotificationClick,
-        onSafetyNetClick = onSafetyNetClick,
+        onLocationClick = onLocationClick,
         onEditClick = contactInfoViewModel::startEditing,
         onCancelEdit = contactInfoViewModel::cancelEditing,
         onSave = { contactInfoViewModel.save() },
@@ -105,7 +105,7 @@ fun ChatContactInfoContent(
     onCallClick: () -> Unit = {},
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
-    onSafetyNetClick: () -> Unit = {},
+    onLocationClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onSave: () -> Unit = {},
@@ -255,9 +255,9 @@ fun ChatContactInfoContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Location + SafetyNet Pink Banner
+            // Location banner - opens this contact's shared location on the map
             Surface(
-                onClick = onSafetyNetClick,
+                onClick = onLocationClick,
                 shape = RoundedCornerShape(14.dp),
                 color = Color(0xFFE2B8D8), // Light Purple/Pink tint matching screenshot
                 modifier = Modifier
@@ -280,7 +280,7 @@ fun ChatContactInfoContent(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Edmonton, AB",
+                            text = "View location",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Navy
@@ -289,7 +289,7 @@ fun ChatContactInfoContent(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "SafetyNet",
+                            text = "Map",
                             fontSize = 12.sp,
                             color = Navy.copy(alpha = 0.8f)
                         )

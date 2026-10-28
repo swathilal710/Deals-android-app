@@ -61,8 +61,8 @@ import com.scampy_hippos.deals.ui.theme.SoftBlue
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.ui.coverapp.CoverTutorialHighlight
 import com.scampy_hippos.deals.ui.coverapp.CoverTutorialPreview
-import com.scampy_hippos.deals.ui.coverapp.DealsTutorialHighlight
-import com.scampy_hippos.deals.ui.coverapp.DealsTutorialPreview
+import com.scampy_hippos.deals.ui.User.DealsTutorialHighlight
+import com.scampy_hippos.deals.ui.User.DealsTutorialPreview
 //import com.scampy_hippos.deals.ui.theme.ExitPink
 
 // ============================================================================
