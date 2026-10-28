@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Firebase Storage access. Anything not matched below is denied.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Files shared with a Trusted User: a private copy per recipient.
+    // shared/{ownerId}/{recipientId}/{shareId}/{fileName}
+    // Only the owner and that one recipient can read it. Firestore (shared_files) enforces that the
+    // recipient is one of the owner's contacts with the TRUSTED_USER role before the share is shown.
+    match /shared/{ownerId}/{recipientId}/{shareId}/{fileName} {
+      allow read: if request.auth != null
+        && (request.auth.uid == ownerId || request.auth.uid == recipientId);
+
+      // Keep the size limit in sync with SharedFilesRepository.MAX_FILE_BYTES
+      allow create: if request.auth != null
+        && request.auth.uid == ownerId
+        && request.auth.uid != recipientId
+        && request.resource.size <= 15 * 1024 * 1024;
+
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == ownerId;
+    }
+
+    // Note: the older uploads/ folder (DocumentStorageRepository / PhotoStorageRepository) is
+    // deliberately not allowed - those uploads fall back to the on-phone copy. Step 3 replaces them
+    // with per-user private paths.
+  }
+}

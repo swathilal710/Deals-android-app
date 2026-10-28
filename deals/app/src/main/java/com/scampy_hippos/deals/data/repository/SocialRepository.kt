@@ -199,6 +199,9 @@ class SocialRepository @Inject constructor() {
                         val username = doc.getString("username") ?: friendId
                         val name = doc.getString("name") ?: ""
                         val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+                        val role = doc.getString("role")
+                            ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
+                            ?: UserRole.USER
 
                         items.add(
                             ContactItem(
@@ -206,7 +209,8 @@ class SocialRepository @Inject constructor() {
                                 username = username,
                                 name = name,
                                 initials = initials,
-                                status = ContactStatus.TRUSTED
+                                status = ContactStatus.TRUSTED,
+                                role = role
                             )
                         )
                     }

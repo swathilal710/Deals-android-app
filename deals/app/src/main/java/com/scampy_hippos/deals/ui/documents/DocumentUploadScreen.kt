@@ -1,5 +1,11 @@
 package com.scampy_hippos.deals.ui.documents
 
+import com.scampy_hippos.deals.ui.notes.ShareWithTrustedUsersDialog
+import com.scampy_hippos.deals.viewmodel.SharingViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalInspectionMode
+import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Context
 import android.net.Uri
@@ -126,10 +132,41 @@ enum class FileTypeCategory(val label: String) {
 fun DocumentUploadScreen(
     onBack: () -> Unit = {},
     onCoverBack: () -> Unit = {},
-    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel()
+    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel(),
+    // Null in previews, where hiltViewModel() can't run
+    sharingViewModel: SharingViewModel? =
+        if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // ---- Sharing documents/photos with Trusted Users ----
+    LaunchedEffect(Unit) { sharingViewModel?.startOwnerSide() }
+    val myFileShares by (sharingViewModel?.myFileShares ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val shareTargets by (sharingViewModel?.shareTargets ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val isSavingShare by (sharingViewModel?.isSaving ?: remember { MutableStateFlow(false) }).collectAsState()
+    val shareMessage by (sharingViewModel?.message ?: remember { MutableStateFlow(null) }).collectAsState()
+    var fileToShare by remember { mutableStateOf<UploadedFile?>(null) }
+
+    LaunchedEffect(shareMessage) {
+        shareMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            sharingViewModel?.clearMessage()
+            fileToShare = null
+        }
+    }
+
+    fileToShare?.let { file ->
+        ShareWithTrustedUsersDialog(
+            noteTitle = file.name,
+            itemKind = if (file.category == FileCategory.PHOTO) "photo" else "file",
+            trustedUsers = shareTargets,
+            currentlySharedWith = myFileShares[file.id].orEmpty(),
+            isSaving = isSavingShare,
+            onSave = { selected -> sharingViewModel?.saveFileSharing(file, selected) },
+            onDismiss = { if (!isSavingShare) fileToShare = null }
+        )
+    }
 
     val prefs = remember { context.getSharedPreferences("document_folders_prefs", Context.MODE_PRIVATE) }
 
@@ -954,8 +991,10 @@ fun DocumentUploadScreen(
                                                 showMoveFolderDialog = true
                                             },
                                             onPreview = { activePreviewFile = file },
+                                            onShare = { fileToShare = file },
                                             onDelete = {
                                                 uploadedFilesViewModel.deleteFile(file.id)
+                                                sharingViewModel?.onFileDeleted(file.id)
                                                 if (fileFolderMap.containsKey(file.id)) {
                                                     val updatedMap = fileFolderMap.toMutableMap().apply { remove(file.id) }
                                                     saveFoldersAndMap(folderList, updatedMap)
@@ -1041,8 +1080,10 @@ fun DocumentUploadScreen(
                                 showMoveFolderDialog = true
                             },
                             onPreview = { activePreviewFile = file },
+                            onShare = { fileToShare = file },
                             onDelete = {
                                 uploadedFilesViewModel.deleteFile(file.id)
+                                sharingViewModel?.onFileDeleted(file.id)
                                 if (fileFolderMap.containsKey(file.id)) {
                                     val updatedMap = fileFolderMap.toMutableMap().apply { remove(file.id) }
                                     saveFoldersAndMap(folderList, updatedMap)
@@ -1128,6 +1169,7 @@ private fun FullGalleryFileRow(
     onToggleThumbnail: () -> Unit,
     onMoveToFolder: () -> Unit,
     onPreview: () -> Unit,
+    onShare: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -1283,6 +1325,15 @@ private fun FullGalleryFileRow(
                                 onMoveToFolder()
                             }
                         )
+                        if (file.category != FileCategory.NOTE) {
+                            DropdownMenuItem(
+                                text = { Text("Share with trusted users") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onShare()
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Delete", color = Color.Red) },
                             onClick = {
@@ -1319,6 +1370,7 @@ private fun FileCardItem(
     onToggleThumbnail: () -> Unit,
     onMoveToFolder: () -> Unit,
     onPreview: () -> Unit,
+    onShare: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -1449,6 +1501,15 @@ private fun FileCardItem(
                             onMoveToFolder()
                         }
                     )
+                    if (file.category != FileCategory.NOTE) {
+                        DropdownMenuItem(
+                            text = { Text("Share with trusted users") },
+                            onClick = {
+                                menuExpanded = false
+                                onShare()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Delete", color = Color.Red) },
                         onClick = {

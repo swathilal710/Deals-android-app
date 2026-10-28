@@ -47,7 +47,7 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.rememberMarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.scampy_hippos.deals.data.model.ContactItem
 import com.scampy_hippos.deals.ui.messaging.ContactInfoBottomBar
@@ -100,9 +100,13 @@ fun ContactMapScreen(
         position = CameraPosition.fromLatLngZoom(DEFAULT_MAP_CENTER, 10f)
     }
 
+    // One pin, remembered across redraws and moved when the contact's location changes
+    val markerState = rememberMarkerState()
+
     // Jump to the contact when their location first arrives, then follow it as it moves
     LaunchedEffect(contactLatLng) {
         contactLatLng?.let {
+            markerState.position = it
             cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, CONTACT_ZOOM))
         }
     }
@@ -123,9 +127,9 @@ fun ContactMapScreen(
                 properties = MapProperties(isMyLocationEnabled = isSharing && hasLocationPermission(context)),
                 uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false)
             ) {
-                contactLatLng?.let { position ->
+                if (contactLatLng != null) {
                     Marker(
-                        state = MarkerState(position = position),
+                        state = markerState,
                         title = displayName,
                         snippet = timeStatus
                     )

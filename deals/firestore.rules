@@ -21,6 +21,13 @@ service cloud.firestore {
       return role in ['USER', 'TRUSTED_USER', 'SUPPORT'];
     }
 
+    // Sharing notes/files: the recipient must be in my friends list AND have the TRUSTED_USER role
+    function canShareWithTrustedUser(recipientId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(recipientId))
+        && get(/databases/$(database)/documents/users/$(recipientId)).data.get('role', 'USER') == 'TRUSTED_USER';
+    }
+
     function isSupportRequester() {
       return request.auth != null && supportRole() in ['USER', 'TRUSTED_USER'];
     }
@@ -171,6 +178,58 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if isStatusOwner();
+    }
+
+    // 3c. Notes shared with Trusted Users. One document per note per recipient:
+    // shared_notes/{noteId}_{recipientId}. Only the owner and that recipient can read it.
+    match /shared_notes/{shareId} {
+      function isShareParticipant() {
+        return request.auth != null
+          && (resource.data.ownerId == request.auth.uid || resource.data.recipientId == request.auth.uid);
+      }
+
+      allow read: if isShareParticipant();
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['ownerId', 'recipientId', 'noteId', 'title', 'content', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.recipientId != request.auth.uid
+        && shareId == request.resource.data.noteId + '_' + request.resource.data.recipientId
+        && request.resource.data.title is string && request.resource.data.title.size() <= 200
+        && request.resource.data.content is string && request.resource.data.content.size() <= 20000
+        && request.resource.data.createdAt == request.time
+        && canShareWithTrustedUser(request.resource.data.recipientId);
+
+      // Shares are snapshots: re-sharing creates, unsharing deletes - never edited in place
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    // 3d. Documents/photos shared with Trusted Users. One record per file per recipient:
+    // shared_files/{fileId}_{recipientId}. The file is a private copy in Storage at storagePath
+    // (see storage.rules). Only the owner and that recipient can read the record.
+    match /shared_files/{shareId} {
+      allow read: if request.auth != null
+        && (resource.data.ownerId == request.auth.uid || resource.data.recipientId == request.auth.uid);
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['ownerId', 'recipientId', 'fileId', 'name', 'category',
+             'documentType', 'formattedSize', 'storagePath', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.recipientId != request.auth.uid
+        && shareId == request.resource.data.fileId + '_' + request.resource.data.recipientId
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.category in ['PHOTO', 'DOCUMENT', 'VIDEO']
+        && request.resource.data.documentType is string
+        && request.resource.data.formattedSize is string && request.resource.data.formattedSize.size() <= 30
+        // The file must live in this share's own private folder
+        && request.resource.data.storagePath.matches(
+             'shared/' + request.auth.uid + '/' + request.resource.data.recipientId + '/' + shareId + '/[^/]+')
+        && request.resource.data.createdAt == request.time
+        && canShareWithTrustedUser(request.resource.data.recipientId);
+
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
     // 4. Secure Private Chat Rooms Collection

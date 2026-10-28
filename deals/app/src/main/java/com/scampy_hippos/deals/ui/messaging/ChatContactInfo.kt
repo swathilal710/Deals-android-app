@@ -3,6 +3,7 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import com.scampy_hippos.deals.viewmodel.SharingViewModel
 import com.scampy_hippos.deals.data.model.SafeToStayStatus
 import com.scampy_hippos.deals.data.model.SafeToStay
 import androidx.compose.material.icons.outlined.Home
@@ -67,13 +68,19 @@ fun ChatContactInfoScreen(
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onLocationClick: () -> Unit = {},
-    contactInfoViewModel: ContactInfoViewModel = hiltViewModel()
+    onSharedNotesClick: () -> Unit = {},
+    contactInfoViewModel: ContactInfoViewModel = hiltViewModel(),
+    sharingViewModel: SharingViewModel = hiltViewModel()
 ) {
     LaunchedEffect(contact.id) {
         contactInfoViewModel.load(contact.id)
+        // Notes this contact has shared with me (only ever non-empty for Trusted User accounts)
+        sharingViewModel.startListeningToItemsFrom(contact.id)
     }
 
     val uiState by contactInfoViewModel.uiState.collectAsState()
+    val sharedNotes by sharingViewModel.sharedWithMe.collectAsState()
+    val sharedFiles by sharingViewModel.filesSharedWithMe.collectAsState()
 
     ChatContactInfoContent(
         contact = contact,
@@ -85,6 +92,9 @@ fun ChatContactInfoScreen(
         onContactCardClick = onContactCardClick,
         onNotificationClick = onNotificationClick,
         onLocationClick = onLocationClick,
+        sharedNotesCount = sharedNotes.size,
+        sharedFilesCount = sharedFiles.size,
+        onSharedNotesClick = onSharedNotesClick,
         onEditClick = contactInfoViewModel::startEditing,
         onCancelEdit = contactInfoViewModel::cancelEditing,
         onSave = { contactInfoViewModel.save() },
@@ -106,6 +116,9 @@ fun ChatContactInfoContent(
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onLocationClick: () -> Unit = {},
+    sharedNotesCount: Int = 0,
+    sharedFilesCount: Int = 0,
+    onSharedNotesClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onSave: () -> Unit = {},
@@ -309,6 +322,16 @@ fun ChatContactInfoContent(
             // The contact's own "safe to stay" answer (set by them, not editable here)
             SafeToStayRow(safeToStay = uiState.safeToStay)
 
+            // Only shown when this contact has shared notes or files with me
+            if (sharedNotesCount + sharedFilesCount > 0) {
+                Spacer(modifier = Modifier.height(12.dp))
+                SharedItemsRow(
+                    noteCount = sharedNotesCount,
+                    fileCount = sharedFilesCount,
+                    onClick = onSharedNotesClick
+                )
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
 
             // Green Information Box
@@ -430,6 +453,52 @@ private fun DiscardContactChangesDialog(
         containerColor = White,
         shape = RoundedCornerShape(24.dp)
     )
+}
+
+// --- "Notes shared with you" row ---
+@Composable
+private fun SharedItemsRow(noteCount: Int, fileCount: Int, onClick: () -> Unit) {
+    // e.g. "2 notes and 1 file shared with you"
+    val parts = buildList {
+        if (fileCount > 0) add(if (fileCount == 1) "1 file" else "$fileCount files")
+        if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")
+    }
+    val label = parts.joinToString(" and ") + " shared with you"
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = White,
+        border = BorderStroke(1.dp, LightGrayBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Description,
+                contentDescription = null,
+                tint = Navy,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Navy.copy(alpha = 0.8f)
+            )
+        }
+    }
 }
 
 // --- Safe to stay row: Yes / No / Not set ---
