@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.viewmodel
 
+import java.util.UUID
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.net.Uri
@@ -30,7 +31,7 @@ class DocumentUploadViewModel @Inject constructor(
 ) : ViewModel() {
 
     // No-context version for unit tests and previews: storage calls do nothing
-    constructor() : this(DocumentStorageRepository(null), UploadedFileRepository(null))
+    constructor() : this(DocumentStorageRepository(null, null), UploadedFileRepository(null))
 
     private val _documents = MutableStateFlow<List<DocumentItem>>(emptyList())
     val documents: StateFlow<List<DocumentItem>> = _documents.asStateFlow()
@@ -88,7 +89,9 @@ class DocumentUploadViewModel @Inject constructor(
                 updatedList[index] = item.copy(status = UploadStatus.UPLOADING, progress = 0f)
                 _documents.value = updatedList.toList()
 
-                val result = repository.uploadDocument(item) { progress ->
+                // Same id for the saved record and its private cloud backup folder
+                val fileId = UUID.randomUUID().toString()
+                val result = repository.uploadDocument(item, fileId) { progress ->
                     updatedList[index] = updatedList[index].copy(progress = progress)
                     _documents.value = updatedList.toList()
 
@@ -98,20 +101,21 @@ class DocumentUploadViewModel @Inject constructor(
 
                 if (result.isSuccess) {
                     completedCount++
-                    val downloadUrl = result.getOrNull() ?: ""
+                    val backupPath = result.getOrNull().orEmpty()
                     val permanentLocalUri = item.uri?.let { repository.saveFileToLocalStorage(it, item.name) } ?: item.uri?.toString()
 
                     updatedList[index] = updatedList[index].copy(
                         status = UploadStatus.SUCCESS,
                         progress = 1f,
-                        uploadUrl = downloadUrl
+                        uploadUrl = backupPath
                     )
 
                     // Persist uploaded document record with permanent local file URI
                     fileRepository.saveUploadedFile(
                         UploadedFile(
+                            id = fileId,
                             name = item.name,
-                            downloadUrl = downloadUrl,
+                            downloadUrl = "",   // no public links - the backup is private
                             localUriString = permanentLocalUri,
                             category = FileCategory.DOCUMENT,
                             documentType = item.fileType,

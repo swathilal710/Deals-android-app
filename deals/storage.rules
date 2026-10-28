@@ -22,8 +22,17 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == ownerId;
     }
 
-    // Note: the older uploads/ folder (DocumentStorageRepository / PhotoStorageRepository) is
-    // deliberately not allowed - those uploads fall back to the on-phone copy. Step 3 replaces them
-    // with per-user private paths.
+    // Private cloud backup of the user's own documents/photos (CloudBackupRepository).
+    // users/{uid}/uploads/{fileId}/{fileName} - only the owner can read, list, add or delete.
+    // (A ** match so listing a file's folder, used when deleting its backup, is covered too.)
+    // The old public uploads/ folder is no longer allowed at all.
+    match /users/{uid}/uploads/{allPaths=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      // Keep the size limit in sync with CloudBackupRepository.MAX_BACKUP_BYTES
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size <= 25 * 1024 * 1024;
+      allow update: if false;
+    }
   }
 }

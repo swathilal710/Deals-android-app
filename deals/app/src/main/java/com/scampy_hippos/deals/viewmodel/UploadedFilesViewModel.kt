@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.viewmodel
 
+import kotlinx.coroutines.flow.first
+import com.scampy_hippos.deals.data.repository.CloudBackupRepository
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
@@ -26,11 +28,12 @@ enum class FileFilter {
 
 @HiltViewModel
 class UploadedFilesViewModel @Inject constructor(
-    private val repository: UploadedFileRepository
+    private val repository: UploadedFileRepository,
+    private val cloudBackup: CloudBackupRepository?
 ) : ViewModel() {
 
     // No-context version for unit tests and previews: storage calls do nothing
-    constructor() : this(UploadedFileRepository(null))
+    constructor() : this(UploadedFileRepository(null), null)
 
     private val _selectedFilter = MutableStateFlow(FileFilter.ALL)
     val selectedFilter: StateFlow<FileFilter> = _selectedFilter.asStateFlow()
@@ -87,15 +90,19 @@ class UploadedFilesViewModel @Inject constructor(
         }
     }
 
+    // Deleting a file also deletes its private cloud backup, if it has one
     fun deleteFile(id: String) {
         viewModelScope.launch {
             repository.deleteFile(id)
         }
+        cloudBackup?.delete(id)
     }
 
     fun clearAllHistory() {
         viewModelScope.launch {
+            val ids = repository.allUploadedFiles.first().map { it.id }
             repository.clearAll()
+            ids.forEach { cloudBackup?.delete(it) }
         }
     }
 }

@@ -5,19 +5,14 @@ import javax.inject.Inject
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.google.firebase.FirebaseApp
-import com.google.firebase.storage.FirebaseStorage
 import com.scampy_hippos.deals.data.model.DocumentItem
 import com.scampy_hippos.deals.data.model.DocumentType
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
-import java.io.InputStream
-import java.util.UUID
-import kotlin.coroutines.resume
 
 class DocumentStorageRepository @Inject constructor(
-    @ApplicationContext private val context: Context?
+    @ApplicationContext private val context: Context?,
+    private val cloudBackup: CloudBackupRepository?
 ) {
     // A null context (unit tests, previews) makes every call a no-op
 
@@ -76,90 +71,18 @@ class DocumentStorageRepository @Inject constructor(
     }
 
     /**
-     * Uploads a document URI to Firebase Storage with progress tracking.
+     * Backs up a document to the user's private cloud folder (see CloudBackupRepository).
+     * Returns the storage path, or "" when it's saved on the phone only.
      */
     suspend fun uploadDocument(
         documentItem: DocumentItem,
+        fileId: String,
         onProgress: (Float) -> Unit
     ): Result<String> {
         val uri = documentItem.uri ?: return simulateUpload(onProgress)
-
-        return try {
-            val isFirebaseReady = try {
-                val app = FirebaseApp.getInstance()
-                val bucket = app.options.storageBucket
-                !bucket.isNullOrEmpty() && !bucket.contains("placeholder")
-            } catch (e: Exception) {
-                false
-            }
-
-            if (isFirebaseReady) {
-                val uploadResult = uploadToFirebaseStorage(uri, documentItem.name, onProgress)
-                if (uploadResult.isSuccess) {
-                    uploadResult
-                } else {
-                    simulateUpload(onProgress)
-                }
-            } else {
-                simulateUpload(onProgress)
-            }
-        } catch (e: Exception) {
-            simulateUpload(onProgress)
-        }
-    }
-
-    private suspend fun uploadToFirebaseStorage(
-        uri: Uri,
-        fileName: String,
-        onProgress: (Float) -> Unit
-    ): Result<String> = suspendCancellableCoroutine { continuation ->
-        try {
-            val storageRef = FirebaseStorage.getInstance().reference
-            val docRef = storageRef.child("uploads/documents/${UUID.randomUUID()}_$fileName")
-
-            val inputStream: InputStream? = context?.contentResolver?.openInputStream(uri)
-
-            val uploadTask = if (inputStream != null) {
-                docRef.putStream(inputStream)
-            } else {
-                docRef.putFile(uri)
-            }
-
-            uploadTask.addOnProgressListener { taskSnapshot ->
-                val progress = if (taskSnapshot.totalByteCount > 0) {
-                    (100.0 * taskSnapshot.bytesTransferred / taskSnapshot.totalByteCount).toFloat() / 100f
-                } else {
-                    0.5f
-                }
-                onProgress(progress)
-            }.addOnSuccessListener {
-                docRef.downloadUrl.addOnSuccessListener { downloadUri ->
-                    inputStream?.close()
-                    if (continuation.isActive) {
-                        continuation.resume(Result.success(downloadUri.toString()))
-                    }
-                }.addOnFailureListener { downloadEx ->
-                    inputStream?.close()
-                    if (continuation.isActive) {
-                        continuation.resume(Result.failure(downloadEx))
-                    }
-                }
-            }.addOnFailureListener { uploadEx ->
-                inputStream?.close()
-                if (continuation.isActive) {
-                    continuation.resume(Result.failure(uploadEx))
-                }
-            }
-
-            continuation.invokeOnCancellation {
-                inputStream?.close()
-                uploadTask.cancel()
-            }
-        } catch (e: Exception) {
-            if (continuation.isActive) {
-                continuation.resume(Result.failure(e))
-            }
-        }
+        val path = cloudBackup?.upload(uri, fileId, documentItem.name, onProgress)
+        onProgress(1f)
+        return Result.success(path.orEmpty())
     }
 
     private suspend fun simulateUpload(onProgress: (Float) -> Unit): Result<String> {
@@ -167,8 +90,7 @@ class DocumentStorageRepository @Inject constructor(
             delay(100)
             onProgress(i / 10f)
         }
-        val simulatedUrl = "https://example.com/documents/uploaded_${UUID.randomUUID()}"
-        return Result.success(simulatedUrl)
+        return Result.success("")   // nothing uploaded (no file to read, e.g. tests)
     }
 
     private fun formatFileSize(bytes: Long): String {
