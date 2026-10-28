@@ -1,3 +1,11 @@
+import java.util.Properties
+
+// MAPS_API_KEY lives in local.properties (git-ignored) so the key never reaches GitHub
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -18,6 +26,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Filled into AndroidManifest.xml. Without a key the app still builds; maps just show blank.
+        manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
     }
 
     buildTypes {
@@ -96,6 +107,7 @@ dependencies {
 
     // For location features
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.maps.android:maps-compose:6.2.1")
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
 
