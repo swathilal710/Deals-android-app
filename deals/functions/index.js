@@ -1,8 +1,8 @@
 // Push notifications for new messages. Runs on Firebase, not on the phone, so it can use
 // the server credentials needed to send through Firebase Cloud Messaging (FCM).
 //
-// Pushes are data-only: the app decides what the notification actually says
-// (see MyFirebaseMessagingService.buildNotificationText), so cover wording lives in the app.
+// Pushes are data-only and carry NO message content or sender details: the app always shows
+// grocery cover wording (see MyFirebaseMessagingService.coverText), so there's nothing to send.
 
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
@@ -12,7 +12,6 @@ const { getMessaging } = require("firebase-admin/messaging");
 
 const DATABASE = "scampiehipposdeals";
 const ANONYMOUS_SENDER_ID = "ANONYMOUS";
-const MAX_TEXT_LENGTH = 500; // FCM payloads are capped at 4KB
 
 // Triggers must run in the same region as the database
 setGlobalOptions({ region: "us-west1" });
@@ -35,13 +34,9 @@ exports.notifyChatMessage = onDocumentCreated(
     if (senderId !== userA && senderId !== userB) return;
     const recipientId = senderId === userA ? userB : userA;
 
-    const sender = await db.doc(`users/${senderId}`).get();
-
     await sendToUser(recipientId, {
       type: "chat_message",
       chatRoomId: event.params.roomId,
-      senderName: sender.get("username") ?? "",
-      text: message.text ?? "",
     });
   }
 );
@@ -68,8 +63,6 @@ exports.notifySupportMessage = onDocumentCreated(
       await sendToUser(staffId, {
         type: "support_message",
         conversationId: convId,
-        senderName: conversation.get("anonymousAlias") ?? "Anonymous",
-        text: message.text ?? "",
       });
     } else {
       // Ownership links live at users/{uid}/support_conversations/{convId}
@@ -85,8 +78,6 @@ exports.notifySupportMessage = onDocumentCreated(
       await sendToUser(requesterId, {
         type: "support_reply",
         conversationId: convId,
-        senderName: "Support",
-        text: message.text ?? "",
       });
     }
   }
@@ -105,7 +96,6 @@ async function sendToUser(uid, data) {
   // FCM data values must all be strings. recipientId lets the app drop pushes meant for
   // a different account (e.g. a stale token left behind by an offline logout).
   const payload = { ...data, recipientId: uid };
-  payload.text = String(payload.text).slice(0, MAX_TEXT_LENGTH);
   for (const key of Object.keys(payload)) payload[key] = String(payload[key]);
 
   const response = await getMessaging().sendEachForMulticast({
