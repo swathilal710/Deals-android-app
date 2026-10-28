@@ -632,6 +632,9 @@ fun DealsApp(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
+                onHomeClick = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
                 onContactClick = { contact ->
                     contactInfoContact = contact
                     contactInfoReturnScreen = AppNavScreen.TRUSTED_CONTACTS
@@ -678,6 +681,16 @@ fun DealsApp(
                     selectedContactId = contact.id
                     selectedContactName = contact.name.ifBlank { contact.username }
                     currentScreen = AppNavScreen.MESSAGING_CHAT
+                },
+                onHomeClick = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onContactsClick = {
+                    currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                },
+                // Call and Profile have no screens yet
+                onExitToCover = {
+                    handleExitToCover()
                 }
             )
         }
