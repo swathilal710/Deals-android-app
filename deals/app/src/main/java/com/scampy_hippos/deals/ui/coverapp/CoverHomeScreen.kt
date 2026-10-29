@@ -428,13 +428,13 @@ fun CustomBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             BottomBarItem(
-                painter = painterResource(id = R.drawable.home_icon),
+                painter = painterResource(id = R.drawable.apple),
                 label = "Home",
                 isSelected = selectedTab == 0
             ) { onTabSelected(0) }
 
             BottomBarItem(
-                painter = painterResource(id = R.drawable.search_icon), // replace with your search icon drawable
+                painter = painterResource(id = R.drawable.apple), // replace with your search icon drawable
                 label = "Search",
                 isSelected = selectedTab == 1
             ) { onTabSelected(1) }
@@ -443,13 +443,13 @@ fun CustomBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             Spacer(modifier = Modifier.width(36.dp))
 
             BottomBarItem(
-                painter = painterResource(id = R.drawable.apple_icon), // replace with your pantry/kitchen icon drawable
+                painter = painterResource(id = R.drawable.apple), // replace with your pantry/kitchen icon drawable
                 label = "Pantry",
                 isSelected = selectedTab == 3
             ) { onTabSelected(3) }
 
             BottomBarItem(
-                painter = painterResource(id = R.drawable.user_icon),
+                painter = painterResource(id = R.drawable.apple),
                 label = "Profile",
                 isSelected = selectedTab == 4
             ) { onTabSelected(4) }
@@ -464,7 +464,7 @@ fun CustomBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.book_icon),
+                painter = painterResource(id = R.drawable.apple),
                 contentDescription = "Recipes",
                 tint = Color.White,
                 modifier = Modifier.size(30.dp)
