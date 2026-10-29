@@ -1,5 +1,6 @@
 package com.scampy_hippos.deals.viewmodel
 
+import com.scampy_hippos.deals.data.network.ConnectivityObserver
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
@@ -24,10 +25,17 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Shown under your own messages that haven't reached the server yet. Sent messages have no status.
+enum class MessageDeliveryStatus {
+    SENDING,              // online, Firestore is still confirming it
+    WAITING_FOR_NETWORK   // offline - saved on the phone, sends automatically on reconnect
+}
+
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
-    private val socialRepository: SocialRepository
+    private val socialRepository: SocialRepository,
+    connectivityObserver: ConnectivityObserver
 ) : ViewModel() {
 
     private val firebaseAuth = FirebaseAuth.getInstance()
@@ -35,6 +43,15 @@ class ChatViewModel @Inject constructor(
     // Holds the historical thread stream list of messages for the active screen
     private val _messageThread = MutableStateFlow<List<MessagePayload>>(emptyList())
     val messageThread: StateFlow<List<MessagePayload>> = _messageThread.asStateFlow()
+
+    private val _pendingMessageIds = MutableStateFlow<Set<String>>(emptySet())
+
+    // messageId -> status, only for messages not yet confirmed by the server
+    val pendingMessageStatus: StateFlow<Map<String, MessageDeliveryStatus>> =
+        combine(_pendingMessageIds, connectivityObserver.isOnline) { pendingIds, isOnline ->
+            val status = if (isOnline) MessageDeliveryStatus.SENDING else MessageDeliveryStatus.WAITING_FOR_NETWORK
+            pendingIds.associateWith { status }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     // null = not loaded yet. Contacts come from SocialViewModel, previews are loaded here in parallel.
     private val _contacts = MutableStateFlow<List<ContactItem>?>(null)
@@ -107,12 +124,14 @@ class ChatViewModel @Inject constructor(
         // Stop the previous room's listener so they don't pile up, and don't flash the old thread
         messageThreadJob?.cancel()
         _messageThread.value = emptyList()
+        _pendingMessageIds.value = emptySet()
 
         messageThreadJob = viewModelScope.launch {
             chatRepository.listenToChatRoom(currentChatRoomId)
                 .catch { e -> println("CHAT ERROR: ${e.message}") }
-                .collect { incomingList ->
-                    _messageThread.value = incomingList
+                .collect { thread ->
+                    _messageThread.value = thread.messages
+                    _pendingMessageIds.value = thread.pendingMessageIds
                 }
         }
     }

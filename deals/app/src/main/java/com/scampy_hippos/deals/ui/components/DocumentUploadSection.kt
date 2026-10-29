@@ -404,6 +404,8 @@ fun AddDocumentTile(onClick: () -> Unit) {
 // PREVIEWS
 // ==========================================
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true, backgroundColor = 0xFFDCE5F8)
 @Composable
 @Suppress("ViewModelConstructorInComposable")

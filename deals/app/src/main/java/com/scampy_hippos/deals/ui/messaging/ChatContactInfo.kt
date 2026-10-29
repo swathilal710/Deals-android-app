@@ -3,7 +3,13 @@
 
 package com.scampy_hippos.deals.ui.messaging
 
+import com.scampy_hippos.deals.viewmodel.SharingViewModel
+import com.scampy_hippos.deals.data.model.SafeToStayStatus
+import com.scampy_hippos.deals.data.model.SafeToStay
+import androidx.compose.material.icons.outlined.Home
+import androidx.activity.compose.BackHandler
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,14 +67,20 @@ fun ChatContactInfoScreen(
     onCallClick: () -> Unit = {},
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
-    onSafetyNetClick: () -> Unit = {},
-    contactInfoViewModel: ContactInfoViewModel = hiltViewModel()
+    onLocationClick: () -> Unit = {},
+    onSharedNotesClick: () -> Unit = {},
+    contactInfoViewModel: ContactInfoViewModel = hiltViewModel(),
+    sharingViewModel: SharingViewModel = hiltViewModel()
 ) {
     LaunchedEffect(contact.id) {
         contactInfoViewModel.load(contact.id)
+        // Notes this contact has shared with me (only ever non-empty for Trusted User accounts)
+        sharingViewModel.startListeningToItemsFrom(contact.id)
     }
 
     val uiState by contactInfoViewModel.uiState.collectAsState()
+    val sharedNotes by sharingViewModel.sharedWithMe.collectAsState()
+    val sharedFiles by sharingViewModel.filesSharedWithMe.collectAsState()
 
     ChatContactInfoContent(
         contact = contact,
@@ -79,7 +91,10 @@ fun ChatContactInfoScreen(
         onCallClick = onCallClick,
         onContactCardClick = onContactCardClick,
         onNotificationClick = onNotificationClick,
-        onSafetyNetClick = onSafetyNetClick,
+        onLocationClick = onLocationClick,
+        sharedNotesCount = sharedNotes.size,
+        sharedFilesCount = sharedFiles.size,
+        onSharedNotesClick = onSharedNotesClick,
         onEditClick = contactInfoViewModel::startEditing,
         onCancelEdit = contactInfoViewModel::cancelEditing,
         onSave = { contactInfoViewModel.save() },
@@ -100,7 +115,10 @@ fun ChatContactInfoContent(
     onCallClick: () -> Unit = {},
     onContactCardClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
-    onSafetyNetClick: () -> Unit = {},
+    onLocationClick: () -> Unit = {},
+    sharedNotesCount: Int = 0,
+    sharedFilesCount: Int = 0,
+    onSharedNotesClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onSave: () -> Unit = {},
@@ -110,6 +128,25 @@ fun ChatContactInfoContent(
     onErrorShown: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Leaving mid-edit asks first. The quick-exit X never asks - it has to stay instant.
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val hasUnsavedEdits = uiState.isEditing && uiState.hasChanges
+    val requestBack = { if (hasUnsavedEdits) showDiscardDialog = true else onBack() }
+
+    BackHandler(enabled = hasUnsavedEdits) { showDiscardDialog = true }
+
+    if (showDiscardDialog) {
+        DiscardContactChangesDialog(
+            changedFields = changedFieldNames(uiState),
+            onDiscard = {
+                showDiscardDialog = false
+                onCancelEdit()
+                onBack()
+            },
+            onKeepEditing = { showDiscardDialog = false }
+        )
+    }
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
@@ -144,7 +181,7 @@ fun ChatContactInfoContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onBack,
+                    onClick = requestBack,
                     modifier = Modifier
                         .size(48.dp)
                         .shadow(4.dp, RoundedCornerShape(14.dp))
@@ -231,9 +268,9 @@ fun ChatContactInfoContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Location + SafetyNet Pink Banner
+            // Location banner - opens this contact's shared location on the map
             Surface(
-                onClick = onSafetyNetClick,
+                onClick = onLocationClick,
                 shape = RoundedCornerShape(14.dp),
                 color = Color(0xFFE2B8D8), // Light Purple/Pink tint matching screenshot
                 modifier = Modifier
@@ -256,7 +293,7 @@ fun ChatContactInfoContent(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Edmonton, AB",
+                            text = "View location",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Navy
@@ -265,7 +302,7 @@ fun ChatContactInfoContent(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "SafetyNet",
+                            text = "Map",
                             fontSize = 12.sp,
                             color = Navy.copy(alpha = 0.8f)
                         )
@@ -278,6 +315,21 @@ fun ChatContactInfoContent(
                         )
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // The contact's own "safe to stay" answer (set by them, not editable here)
+            SafeToStayRow(safeToStay = uiState.safeToStay)
+
+            // Only shown when this contact has shared notes or files with me
+            if (sharedNotesCount + sharedFilesCount > 0) {
+                Spacer(modifier = Modifier.height(12.dp))
+                SharedItemsRow(
+                    noteCount = sharedNotesCount,
+                    fileCount = sharedFilesCount,
+                    onClick = onSharedNotesClick
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -355,6 +407,149 @@ fun ChatContactInfoContent(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+// e.g. ["notes"] or ["name", "phone number"]
+private fun changedFieldNames(uiState: ContactInfoUiState): List<String> = buildList {
+    if (uiState.draft.name != uiState.saved.name) add("name")
+    if (uiState.draft.phone != uiState.saved.phone) add("phone number")
+    if (uiState.draft.notes != uiState.saved.notes) add("notes")
+}
+
+@Composable
+private fun DiscardContactChangesDialog(
+    changedFields: List<String>,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit
+) {
+    val fieldText = when (changedFields.size) {
+        0 -> "this contact"
+        1 -> "the ${changedFields[0]}"
+        else -> "the " + changedFields.dropLast(1).joinToString(", ") + " and " + changedFields.last()
+    }
+
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text("Discard changes?", fontWeight = FontWeight.Bold, color = Navy) },
+        text = {
+            Text(
+                text = "You haven't saved your changes to $fieldText.",
+                fontSize = 16.sp,
+                color = Navy
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text("Discard", fontWeight = FontWeight.Bold, color = Purple)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) {
+                Text("Keep Editing", fontWeight = FontWeight.Bold, color = Navy)
+            }
+        },
+        containerColor = White,
+        shape = RoundedCornerShape(24.dp)
+    )
+}
+
+// --- "Notes shared with you" row ---
+@Composable
+private fun SharedItemsRow(noteCount: Int, fileCount: Int, onClick: () -> Unit) {
+    // e.g. "2 notes and 1 file shared with you"
+    val parts = buildList {
+        if (fileCount > 0) add(if (fileCount == 1) "1 file" else "$fileCount files")
+        if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")
+    }
+    val label = parts.joinToString(" and ") + " shared with you"
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = White,
+        border = BorderStroke(1.dp, LightGrayBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Description,
+                contentDescription = null,
+                tint = Navy,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Navy.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+// --- Safe to stay row: Yes / No / Not set ---
+@Composable
+private fun SafeToStayRow(safeToStay: SafeToStay) {
+    val (label, pillColor, textColor) = when (safeToStay.status) {
+        SafeToStayStatus.SAFE -> Triple("Yes", Color(0xFFCDE8D3), Color(0xFF1E6B34))
+        SafeToStayStatus.NOT_SAFE -> Triple("No", Color(0xFFF6D0D0), Color(0xFFB00020))
+        SafeToStayStatus.NOT_SET -> Triple("Not set", LightGrayBorder, Navy.copy(alpha = 0.7f))
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = White,
+        border = BorderStroke(1.dp, LightGrayBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Home,
+                contentDescription = null,
+                tint = Navy,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Safe to stay",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
+                val updated = safeToStay.updatedText()
+                Text(
+                    text = updated ?: "This contact hasn't shared a status",
+                    fontSize = 11.sp,
+                    color = Navy.copy(alpha = 0.6f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .background(pillColor, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = textColor)
+            }
         }
     }
 }

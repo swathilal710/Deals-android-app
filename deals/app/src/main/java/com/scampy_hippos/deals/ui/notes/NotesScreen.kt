@@ -1,5 +1,9 @@
 package com.scampy_hippos.deals.ui.notes
 
+import com.scampy_hippos.deals.viewmodel.SharingViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Context
 import android.widget.Toast
@@ -102,10 +106,45 @@ private val ChipGreen = Color(0xFFC7E3D4)
 fun NotesScreen(
     onBack: () -> Unit = {},
     onCoverBack: () -> Unit = {},
-    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel()
+    uploadedFilesViewModel: UploadedFilesViewModel = hiltViewModel(),
+    // Null in previews, where hiltViewModel() can't run
+    sharingViewModel: SharingViewModel? =
+        if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // ---- Sharing notes with Trusted Users ----
+    LaunchedEffect(Unit) { sharingViewModel?.startOwnerSide() }
+    val myShares by (sharingViewModel?.myShares ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val shareTargets by (sharingViewModel?.shareTargets ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val isSavingShare by (sharingViewModel?.isSaving ?: remember { MutableStateFlow(false) }).collectAsState()
+    val shareMessage by (sharingViewModel?.message ?: remember { MutableStateFlow(null) }).collectAsState()
+    var noteToShare by remember { mutableStateOf<UploadedFile?>(null) }
+
+    LaunchedEffect(shareMessage) {
+        shareMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            sharingViewModel?.clearMessage()
+            noteToShare = null
+        }
+    }
+
+    noteToShare?.let { note ->
+        ShareWithTrustedUsersDialog(
+            noteTitle = note.name,
+            trustedUsers = shareTargets,
+            currentlySharedWith = myShares[note.id].orEmpty(),
+            isSaving = isSavingShare,
+            onSave = { selected -> sharingViewModel?.saveSharing(note, selected) },
+            onDismiss = { noteToShare = null }
+        )
+    }
+
+    fun deleteNote(note: UploadedFile) {
+        uploadedFilesViewModel.deleteFile(note.id)
+        sharingViewModel?.onNoteDeleted(note.id)   // remove any shared copies too
+    }
 
     val prefs = remember { context.getSharedPreferences("notes_folders_prefs", Context.MODE_PRIVATE) }
 
@@ -591,9 +630,9 @@ fun NotesScreen(
                                                 showMoveFolderDialog = true
                                             },
                                             onPreview = { activePreviewFile = note },
-                                            onDelete = {
-                                                uploadedFilesViewModel.deleteFile(note.id)
-                                            }
+                                            sharedWithCount = myShares[note.id]?.size ?: 0,
+                                            onShare = { noteToShare = note },
+                                            onDelete = { deleteNote(note) }
                                         )
                                     }
                                 }
@@ -662,9 +701,9 @@ fun NotesScreen(
                                 showMoveFolderDialog = true
                             },
                             onPreview = { activePreviewFile = note },
-                            onDelete = {
-                                uploadedFilesViewModel.deleteFile(note.id)
-                            }
+                            sharedWithCount = myShares[note.id]?.size ?: 0,
+                            onShare = { noteToShare = note },
+                            onDelete = { deleteNote(note) }
                         )
                     }
                 }
@@ -740,6 +779,8 @@ private fun NoteRowItem(
     currentFolder: String?,
     onMoveToFolder: () -> Unit,
     onPreview: () -> Unit,
+    sharedWithCount: Int = 0,
+    onShare: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -810,6 +851,15 @@ private fun NoteRowItem(
                                     color = DarkPurple
                                 )
                             }
+                            if (sharedWithCount > 0) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "• Shared with $sharedWithCount",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DarkPurple
+                                )
+                            }
                         }
                     }
                 }
@@ -832,6 +882,13 @@ private fun NoteRowItem(
                             onClick = {
                                 menuExpanded = false
                                 onMoveToFolder()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Share with trusted users") },
+                            onClick = {
+                                menuExpanded = false
+                                onShare()
                             }
                         )
                         DropdownMenuItem(
@@ -867,6 +924,8 @@ private fun NoteRowItem(
     }
 }
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true, widthDp = 392, heightDp = 800)
 @Composable
 @Suppress("ViewModelConstructorInComposable")

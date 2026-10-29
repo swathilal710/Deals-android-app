@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders whose files can be handed to other apps (share / open with) through the FileProvider.
+     Other apps only ever get access to the single file the user chose, never the folder. -->
+<paths>
+    <!-- The user's own documents/photos (saved_uploads/ and files saved at the top level) -->
+    <files-path name="app_files" path="." />
+    <!-- Files other people shared with this account (wiped at logout) -->
+    <cache-path name="shared_downloads" path="shared_downloads/" />
+</paths>

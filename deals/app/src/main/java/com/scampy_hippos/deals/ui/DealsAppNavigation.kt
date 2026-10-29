@@ -1,5 +1,12 @@
 package com.scampy_hippos.deals.ui
 
+import com.scampy_hippos.deals.data.repository.SharedFilesRepository
+import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
+import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
+import com.scampy_hippos.deals.ui.location.ContactMapScreen
+import com.scampy_hippos.deals.viewmodel.LogoutViewModel
+import com.scampy_hippos.deals.ui.components.LogoutConfirmationDialog
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +37,9 @@ import com.scampy_hippos.deals.data.repository.UserRole
 import com.scampy_hippos.deals.ui.admin.AdminDashboardScreen
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.coverapp.CartScreen
-import com.scampy_hippos.deals.ui.coverapp.DealsSecurityScreen
+import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.TrustedUser.TrustedUserHomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.funds.FundsScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
@@ -48,6 +56,7 @@ import com.scampy_hippos.deals.ui.tutorial.CoverTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
+import com.scampy_hippos.deals.viewmodel.SocialViewModel
 import kotlinx.coroutines.launch
 
 enum class AppNavScreen {
@@ -60,6 +69,7 @@ enum class AppNavScreen {
     PASSCODE_SETUP,
     PASSCODE_CART,
     SECURE_APP,
+    TRUSTED_USER_HOME,
     DOCUMENT_UPLOAD,
     FUNDS,
     ALERTS,
@@ -70,6 +80,8 @@ enum class AppNavScreen {
     MESSAGING_CHAT,
     ANONYMOUS_SUPPORT_CHAT,
     CONTACT_INFO,
+    CONTACT_MAP,
+    SHARED_NOTES,
     ADMIN_DASHBOARD
 }
 
@@ -92,6 +104,9 @@ fun DealsApp(
 
     // Wrong passcode attempts before the latest unlock - shown once as a pop-up on the secure screen
     var failedUnlockAttempts by remember { mutableIntStateOf(0) }
+
+    // Location permission is requested once per app session, the first time the secure app opens
+    var askedForLocationPermission by remember { mutableStateOf(false) }
 
     // Only used to show the admin menu entry. The dashboard re-checks, and the Firestore rules enforce it.
     var signedInRole by remember { mutableStateOf<UserRole?>(null) }
@@ -116,6 +131,7 @@ fun DealsApp(
     // discarding in-memory chats/contacts), then signs out and wipes the on-device Firestore cache.
     fun signOutAndWipe() {
         signedInRole = null
+        SharedFilesRepository.clearDownloads(context)   // files other people shared with this account
         viewModelStoreOwner?.viewModelStore?.clear()
         authRepository.logoutUser()
     }
@@ -302,8 +318,11 @@ fun DealsApp(
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onSkip = {
+                    //Confirmed in the skip pop-up
                     scope.launch {
-                        passcodeManager.setSkippedPasscode(true)
+                        passcodeManager.setSkippedPasscode(true) //Mark the passcode as skipped
+                        //take user back to cover screen
+                        currentScreen = AppNavScreen.COVER
                     }
                     currentScreen = AppNavScreen.SECURE_APP
                 }
@@ -342,12 +361,37 @@ fun DealsApp(
 
         // SECURE DEALS APP
         AppNavScreen.SECURE_APP -> {
+            val logoutViewModel: LogoutViewModel = hiltViewModel()
+            val logoutState by logoutViewModel.uiState.collectAsState()
+
+            logoutState.warning?.let { warning ->
+                LogoutConfirmationDialog(
+                    warning = warning,
+                    onConfirm = {
+                        logoutViewModel.dismiss()
+                        scope.launch {
+                            passcodeManager.clearPasscode()
+                            passcodeManager.setSkippedPasscode(false)
+                            signOutAndWipe()
+
+                            currentScreen = AppNavScreen.COVER
+                        }
+                    },
+                    onDismiss = logoutViewModel::dismiss
+                )
+            }
+
             LaunchedEffect(Unit) {
                 val uid = authRepository.getCurrentUser()?.uid
                 if (uid != null && signedInRole == null) {
                     authRepository.getUserRole(uid) { role, _ -> signedInRole = role }
                 }
             }
+
+            RequestLocationPermissionOnce(
+                alreadyAsked = askedForLocationPermission,
+                onAsked = { askedForLocationPermission = true }
+            )
 
             if (failedUnlockAttempts > 0) {
                 FailedUnlockAttemptsDialog(
@@ -356,46 +400,190 @@ fun DealsApp(
                 )
             }
 
-            DealsSecurityScreen(
-                onExitToCover = {
-                    handleExitToCover()
-                },
-                onDocumentsClick = {
-                    currentScreen = AppNavScreen.DOCUMENT_UPLOAD
-                },
-                onFundsClick = {
-                    currentScreen = AppNavScreen.FUNDS
-                },
-                onNotesClick = {
-                    currentScreen = AppNavScreen.NOTES
-                },
-                onMessagesClick = {
-                    currentScreen = AppNavScreen.MESSAGING_HOME
+            //View all contacts
+            val socialViewModel: SocialViewModel = hiltViewModel() //Initialize the ViewModel
+            val contacts by socialViewModel.contacts.collectAsState() //View the contacts
+            val currentUserId = authRepository.getCurrentUser()?.uid //Get the current user's ID
+
+            LaunchedEffect(currentUserId) {
+                if (currentUserId != null) {
+                    socialViewModel.startListeningForContacts(currentUserId)
+                }
+            }
+
+            if (signedInRole == UserRole.TRUSTED_USER) {
+                TrustedUserHomeScreen(
+                    connectedContacts = contacts.filter { it.isTrusted },
+                    onContactClick = { contact ->
+                        contactInfoContact = contact
+                        contactInfoReturnScreen = AppNavScreen.TRUSTED_USER_HOME
+                        currentScreen = AppNavScreen.CONTACT_INFO
+                    },
+                    onTrustedContactsClick = {
+                        currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                    },
+                    onHomeClick = {
+                        currentScreen = AppNavScreen.TRUSTED_USER_HOME
+                    },
+                    //location should show a map screen of the users location
+                    onLocationClick = {
+                        currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                    },
+                    //checkins should show a list of checkins of the trusted user
+                    //tab in Alerts screen
+                    onCheckInsClick = {
+                        currentScreen = AppNavScreen.ALERTS
+                    },
+                    onAlertsClick = {
+                        currentScreen = AppNavScreen.ALERTS
+                    },
+                    //should also show articles about how to handle the user + scenarios
+                    onSafetyGuideClick = {
+                        currentScreen = AppNavScreen.RESOURCES
+                    },
+                    //should open the emergency contact screen
+                    onCallClick = {
+                        currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    },
+                    /*
+                    onTutorialClick = {
+                        currentScreen = AppNavScreen.DEALS_TUTORIAL
+                    },
+
+
+                    onAdminClick = if (signedInRole == UserRole.ADMIN) {
+                        { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
+                    } else null,
+                     */
+                    onLogoutClick = {
+                        logoutViewModel.requestLogout()
+                    }
+                )
+            } else {
+                DealsSecurityScreen(
+                    onHomeClick = {
+                        currentScreen = AppNavScreen.SECURE_APP
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    },
+                    onDocumentsClick = {
+                        currentScreen = AppNavScreen.DOCUMENT_UPLOAD
+                    },
+                    onFundsClick = {
+                        currentScreen = AppNavScreen.FUNDS
+                    },
+                    onNotesClick = {
+                        currentScreen = AppNavScreen.NOTES
+                    },
+                    onMessagesClick = {
+                        currentScreen = AppNavScreen.MESSAGING_HOME
+                    },
+                    onTrustedContactsClick = {
+                        currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                    },
+                    onResourcesClick = {
+                        currentScreen = AppNavScreen.RESOURCES
+                    },
+                    onSafetyPlanClick = {},
+                    onAlertsClick = {
+                        currentScreen = AppNavScreen.ALERTS
+                    },
+                    onTutorialClick = {
+                        currentScreen = AppNavScreen.DEALS_TUTORIAL
+                    },
+                    /*
+                    onAdminClick = if (signedInRole == UserRole.ADMIN) {
+                        { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
+                    } else null,
+
+                     */
+                    onLogoutClick = {
+                        // Confirms first, warning about unsent messages the wipe would delete
+                        logoutViewModel.requestLogout()
+                    }
+                )
+            }
+        }
+
+        // TRUSTED USER HOMESCREEN
+        AppNavScreen.TRUSTED_USER_HOME -> {
+            val logoutViewModel: LogoutViewModel = hiltViewModel()
+            val logoutState by logoutViewModel.uiState.collectAsState()
+
+            logoutState.warning?.let { warning ->
+                LogoutConfirmationDialog(
+                    warning = warning,
+                    onConfirm = {
+                        logoutViewModel.dismiss()
+                        scope.launch {
+                            passcodeManager.clearPasscode()
+                            passcodeManager.setSkippedPasscode(false)
+                            signOutAndWipe()
+
+                            currentScreen = AppNavScreen.COVER
+                        }
+                    },
+                    onDismiss = logoutViewModel::dismiss
+                )
+            }
+
+            val socialViewModel: SocialViewModel = hiltViewModel()
+            val contacts by socialViewModel.contacts.collectAsState()
+            val currentUserId = authRepository.getCurrentUser()?.uid
+
+            LaunchedEffect(currentUserId) {
+                if (currentUserId != null) {
+                    socialViewModel.startListeningForContacts(currentUserId)
+                }
+            }
+
+            TrustedUserHomeScreen(
+                connectedContacts = contacts.filter { it.isTrusted }, //Filter out non-trusted contacts
+                onContactClick = { contact ->
+                    contactInfoContact = contact
+                    contactInfoReturnScreen = AppNavScreen.TRUSTED_USER_HOME
+                    currentScreen = AppNavScreen.CONTACT_INFO
                 },
                 onTrustedContactsClick = {
                     currentScreen = AppNavScreen.TRUSTED_CONTACTS
                 },
-                onResourcesClick = {
-                    currentScreen = AppNavScreen.RESOURCES
+                onHomeClick = {
+                    currentScreen = AppNavScreen.TRUSTED_USER_HOME
                 },
-                onSafetyPlanClick = {},
+                onLocationClick = {
+                    currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                },
+                onCheckInsClick = {
+                    currentScreen = AppNavScreen.ALERTS
+                },
                 onAlertsClick = {
                     currentScreen = AppNavScreen.ALERTS
+                },
+                onSafetyGuideClick = {
+                    currentScreen = AppNavScreen.RESOURCES
+                },
+                onCallClick = {
+                    currentScreen = AppNavScreen.RESOURCES
+                },
+                onExitToCover = {
+                    handleExitToCover()
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.DEALS_TUTORIAL
                 },
+                /*
                 onAdminClick = if (signedInRole == UserRole.ADMIN) {
                     { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
                 } else null,
-                onLogoutClick = {
-                    scope.launch {
-                        passcodeManager.clearPasscode()
-                        passcodeManager.setSkippedPasscode(false)
-                        signOutAndWipe()
 
-                        currentScreen = AppNavScreen.COVER
-                    }
+                 */
+                onLogoutClick = {
+                    //Confirms first, warning about unsent messages the wipe would delete
+                    logoutViewModel.requestLogout()
                 }
             )
         }
@@ -448,6 +636,9 @@ fun DealsApp(
                 onBack = {
                     currentScreen = AppNavScreen.SECURE_APP
                 },
+                onHomeClick = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
                 onContactClick = { contact ->
                     contactInfoContact = contact
                     contactInfoReturnScreen = AppNavScreen.TRUSTED_CONTACTS
@@ -494,6 +685,16 @@ fun DealsApp(
                     selectedContactId = contact.id
                     selectedContactName = contact.name.ifBlank { contact.username }
                     currentScreen = AppNavScreen.MESSAGING_CHAT
+                },
+                onHomeClick = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onContactsClick = {
+                    currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                },
+                // Call and Profile have no screens yet
+                onExitToCover = {
+                    handleExitToCover()
                 }
             )
         }
@@ -546,6 +747,48 @@ fun DealsApp(
                     contact = contact,
                     onBack = {
                         currentScreen = contactInfoReturnScreen
+                    },
+                    onLocationClick = {
+                        currentScreen = AppNavScreen.CONTACT_MAP
+                    },
+                    onSharedNotesClick = {
+                        currentScreen = AppNavScreen.SHARED_NOTES
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
+        }
+
+        // Contact's shared location on Google Maps (from Contact Info)
+        AppNavScreen.CONTACT_MAP -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = AppNavScreen.TRUSTED_CONTACTS }
+            } else {
+                ContactMapScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = AppNavScreen.CONTACT_INFO
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
+        }
+
+        // Notes a contact has shared with me (Trusted Users, from Contact Info)
+        AppNavScreen.SHARED_NOTES -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = AppNavScreen.TRUSTED_CONTACTS }
+            } else {
+                SharedNotesScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = AppNavScreen.CONTACT_INFO
                     },
                     onExitToCover = {
                         handleExitToCover()

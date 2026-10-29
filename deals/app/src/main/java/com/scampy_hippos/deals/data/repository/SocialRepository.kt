@@ -1,5 +1,9 @@
 package com.scampy_hippos.deals.data.repository
 
+import com.google.firebase.firestore.DocumentReference
+import com.scampy_hippos.deals.data.model.SafeToStayStatus
+import com.scampy_hippos.deals.data.model.SafeToStay
+import com.google.firebase.firestore.FieldValue
 import javax.inject.Inject
 import android.util.Log
 import com.google.firebase.Firebase
@@ -70,47 +74,67 @@ class SocialRepository @Inject constructor() {
             .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
     }
 
+    /**
+     * Accepts a request from [friendId]. Writes both people's friends entries in one batch, so the
+     * friendship is two-sided straight away (safe to stay and location sharing depend on it).
+     * If that's refused (e.g. older rules), falls back to the "accepted" signal, which the
+     * requester's app turns into their side of the friendship the next time it loads contacts.
+     */
     fun acceptFriendRequest(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
         if (currentUserId.isBlank() || friendId.isBlank()) {
             onResult(false, "Invalid user session or contact ID.")
             return
         }
 
-        val batch = firestore.batch()
-
-        // 1. Local references (User B accepting the request)
         val myRequestRef = firestore.collection("users").document(currentUserId)
             .collection("friend_requests").document(friendId)
         val myFriendRef = firestore.collection("users").document(currentUserId)
             .collection("friends").document(friendId)
-
-        // 2. Remote reference (User A who originally sent the request)
         val theirRequestRef = firestore.collection("users").document(friendId)
             .collection("friend_requests").document(currentUserId)
+        val theirFriendRef = firestore.collection("users").document(friendId)
+            .collection("friends").document(currentUserId)
 
-        // Remove B's inbound request and create B's active friend entry
-        batch.delete(myRequestRef)
-        batch.set(myFriendRef, mapOf("status" to "active"))
+        val bothSides = firestore.batch().apply {
+            delete(myRequestRef)
+            set(myFriendRef, mapOf("status" to "active"))
+            set(theirFriendRef, mapOf("status" to "active"))
+            delete(theirRequestRef)
+        }
 
-        // Update A's request status to "accepted" so A's app learns B accepted in real time
-        batch.set(theirRequestRef, mapOf("status" to "accepted"))
-
-        batch.commit()
+        bothSides.commit()
             .addOnSuccessListener {
-                Log.d("SocialRepository", "Friend request accepted and signaling status written for sender.")
+                Log.d("SocialRepository", "Friend request accepted on both sides.")
                 onResult(true, null)
             }
             .addOnFailureListener { e ->
-                Log.e("SocialRepository", "Batch accept write failed: ${e.message}. Performing local update fallback...")
-                val fallbackBatch = firestore.batch()
-                fallbackBatch.delete(myRequestRef)
-                fallbackBatch.set(myFriendRef, mapOf("status" to "active"))
+                Log.w("SocialRepository", "Two-sided accept refused: ${e.message}. Falling back to accepted signal...")
+                acceptWithSignal(myRequestRef, myFriendRef, theirRequestRef, onResult)
+            }
+    }
 
-                fallbackBatch.commit()
-                    .addOnSuccessListener {
-                        Log.d("SocialRepository", "Fallback accept succeeded locally.")
-                        onResult(true, null)
-                    }
+    // Older flow: my side now, their side when their app sees status "accepted"
+    private fun acceptWithSignal(
+        myRequestRef: DocumentReference,
+        myFriendRef: DocumentReference,
+        theirRequestRef: DocumentReference,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        val batch = firestore.batch().apply {
+            delete(myRequestRef)
+            set(myFriendRef, mapOf("status" to "active"))
+            set(theirRequestRef, mapOf("status" to "accepted"))
+        }
+
+        batch.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e ->
+                Log.e("SocialRepository", "Accept with signal failed: ${e.message}. Performing local update fallback...")
+                firestore.batch().apply {
+                    delete(myRequestRef)
+                    set(myFriendRef, mapOf("status" to "active"))
+                }.commit()
+                    .addOnSuccessListener { onResult(true, null) }
                     .addOnFailureListener { fallbackErr ->
                         Log.e("SocialRepository", "Fallback accept failed: ${fallbackErr.message}")
                         onResult(false, fallbackErr.localizedMessage)
@@ -170,14 +194,14 @@ class SocialRepository @Inject constructor() {
             for (friendDoc in friendDocs) {
                 val friendId = friendDoc.id
 
-                // 1. Read the real-time status flag written by your friend from the friendship document
-                val friendSafeStatus = friendDoc.getBoolean("isSafeToStay") ?: true
-
                 firestore.collection("users").document(friendId).get().addOnSuccessListener { doc ->
                     if (doc.exists()) {
                         val username = doc.getString("username") ?: friendId
                         val name = doc.getString("name") ?: ""
                         val initials = if (username.length >= 2) username.take(2).uppercase() else username.uppercase()
+                        val role = doc.getString("role")
+                            ?.let { runCatching { UserRole.valueOf(it) }.getOrNull() }
+                            ?: UserRole.USER
 
                         items.add(
                             ContactItem(
@@ -186,7 +210,7 @@ class SocialRepository @Inject constructor() {
                                 name = name,
                                 initials = initials,
                                 status = ContactStatus.TRUSTED,
-                                isSafeToStay = friendSafeStatus // 2. Pass it safely into your UI model mapping
+                                role = role
                             )
                         )
                     }
@@ -235,14 +259,13 @@ class SocialRepository @Inject constructor() {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.TRUSTED,
-                                        isSafeToStay = true // Pending requests default to true initially
+                                        status = ContactStatus.TRUSTED
                                     )
                                 )
                                 // Promote locally to friends and cleanup request
                                 firestore.collection("users").document(currentUserId)
                                     .collection("friends").document(reqId)
-                                    .set(mapOf("status" to "active", "isSafeToStay" to true))
+                                    .set(mapOf("status" to "active"))
                                 firestore.collection("users").document(currentUserId)
                                     .collection("friend_requests").document(reqId)
                                     .delete()
@@ -254,8 +277,7 @@ class SocialRepository @Inject constructor() {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.PENDING_RECEIVED,
-                                        isSafeToStay = true
+                                        status = ContactStatus.PENDING_RECEIVED
                                     )
                                 )
                             }
@@ -266,8 +288,7 @@ class SocialRepository @Inject constructor() {
                                         username = username,
                                         name = name,
                                         initials = initials,
-                                        status = ContactStatus.PENDING_SENT,
-                                        isSafeToStay = true
+                                        status = ContactStatus.PENDING_SENT
                                     )
                                 )
                             }
@@ -456,44 +477,58 @@ class SocialRepository @Inject constructor() {
             .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
     }
 
-    fun updateSafeStatusForFriend(currentUserId: String, friendId: String, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
-        if (currentUserId.isBlank() || friendId.isBlank()) {
-            onResult(false, "Invalid user session or friend ID.")
-            return
+    // ---------------------------------------------------------------------------------------------
+    // Safe to stay status: safety_status/{uid} = { safeToStay: Boolean, updatedAt }
+    // Readable by the owner and the people in the owner's friends list (see firestore.rules).
+    // No document = the user hasn't set one.
+    // ---------------------------------------------------------------------------------------------
+
+    /** Real-time "safe to stay" status for [userId]. Anything unreadable counts as not set. */
+    fun listenToSafeToStay(userId: String): Flow<SafeToStay> = callbackFlow {
+        if (userId.isBlank()) {
+            trySend(SafeToStay())
+            awaitClose { }
+            return@callbackFlow
         }
 
-        // Write directly into the friend's subcollection folder under our ID node
-        firestore.collection("users").document(friendId)
-            .collection("friends").document(currentUserId)
-            .update("isSafeToStay", isSafe)
-            .addOnSuccessListener {
-                onResult(true, null)
+        val registration = firestore.collection("safety_status").document(userId)
+            .addSnapshotListener { doc, error ->
+                if (error != null) {
+                    // e.g. permission denied once they've removed you as a contact
+                    Log.w("SocialRepository", "Safe to stay listener failed: ${error.message}")
+                    trySend(SafeToStay())
+                    return@addSnapshotListener
+                }
+                val status = when (doc?.getBoolean("safeToStay")) {
+                    true -> SafeToStayStatus.SAFE
+                    false -> SafeToStayStatus.NOT_SAFE
+                    null -> SafeToStayStatus.NOT_SET
+                }
+                trySend(
+                    SafeToStay(
+                        status = status,
+                        updatedAtMillis = if (status == SafeToStayStatus.NOT_SET) null
+                            else doc?.getTimestamp("updatedAt")?.toDate()?.time
+                    )
+                )
             }
-            .addOnFailureListener { e ->
-                onResult(false, e.localizedMessage)
-            }
+
+        awaitClose { registration.remove() }
     }
-    fun updateMySafeStatusForFriends(currentUserId: String, friendIds: List<String>, isSafe: Boolean, onResult: (Boolean, String?) -> Unit) {
+
+    /** Sets the signed-in user's own status. [isSafe] = null clears it back to "not set". */
+    fun setMySafeToStay(currentUserId: String, isSafe: Boolean?, onResult: (Boolean, String?) -> Unit) {
         if (currentUserId.isBlank()) {
             onResult(false, "Invalid user session.")
             return
         }
-        if (friendIds.isEmpty()) {
-            onResult(true, null) // No friends to update yet, succeed silently
-            return
+        val ref = firestore.collection("safety_status").document(currentUserId)
+        val task = if (isSafe == null) {
+            ref.delete()
+        } else {
+            ref.set(mapOf("safeToStay" to isSafe, "updatedAt" to FieldValue.serverTimestamp()))
         }
-
-        val batch = firestore.batch()
-
-        // Loop through each friend ID and apply the update to our folder inside their subcollection
-        for (friendId in friendIds) {
-            val friendRef = firestore.collection("users").document(friendId)
-                .collection("friends").document(currentUserId)
-            batch.update(friendRef, "isSafeToStay", isSafe)
-        }
-
-        batch.commit()
-            .addOnSuccessListener { onResult(true, null) }
+        task.addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
     }
 }

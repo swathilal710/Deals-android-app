@@ -1,5 +1,10 @@
 package com.scampy_hippos.deals.data.repository
 
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.android.gms.tasks.Tasks
+import android.os.Looper
+import android.os.Handler
 import javax.inject.Inject
 import android.util.Patterns
 import com.google.firebase.Firebase
@@ -17,6 +22,15 @@ enum class UserRole {
     TRUSTED_USER,
     SUPPORT,
     ADMIN
+}
+
+// Local changes that haven't reached the server yet - logout would delete them.
+// Location updates are deliberately not counted: only the latest position matters.
+data class UnsyncedChanges(
+    val unsentMessages: Int = 0,
+    val unsavedContactEdits: Int = 0
+) {
+    val isEmpty: Boolean get() = unsentMessages == 0 && unsavedContactEdits == 0
 }
 
 class AuthRepository @Inject constructor(
@@ -245,6 +259,47 @@ class AuthRepository @Inject constructor(
         FcmTokenManager.invalidateCurrentToken()
         auth.signOut()
         wipeOfflineCache(onComplete)
+    }
+
+    /**
+     * Counts the signed-in user's messages and contact edits that haven't reached the server.
+     * First gives pending writes up to [graceMillis] to finish (so a quick sync while online doesn't
+     * cause a warning), then reads only the on-device cache - works offline, and skips locations.
+     * Covers messages queued in earlier sessions too, since Firestore keeps them across restarts.
+     */
+    fun checkForUnsyncedChanges(graceMillis: Long = 1_500, onResult: (UnsyncedChanges) -> Unit) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onResult(UnsyncedChanges())
+            return
+        }
+
+        val handler = Handler(Looper.getMainLooper())
+        var started = false
+        fun countPendingInCache() {
+            if (started) return
+            started = true
+            handler.removeCallbacksAndMessages(null)
+
+            val db = firestore
+            // Chat messages and the requester's own support messages (sent as ANONYMOUS)
+            val messagesTask = db.collectionGroup("messages")
+                .whereIn("senderId", listOf(uid, SupportChatRepository.ANONYMOUS_SENDER_ID))
+                .get(Source.CACHE)
+            // Contact info (name, phone, notes) lives in users/{me}/notes
+            val contactEditsTask = db.collection("users").document(uid).collection("notes")
+                .get(Source.CACHE)
+
+            Tasks.whenAllComplete(messagesTask, contactEditsTask).addOnCompleteListener {
+                fun pendingCount(task: com.google.android.gms.tasks.Task<QuerySnapshot>) =
+                    if (task.isSuccessful) task.result.documents.count { it.metadata.hasPendingWrites() } else 0
+
+                onResult(UnsyncedChanges(pendingCount(messagesTask), pendingCount(contactEditsTask)))
+            }
+        }
+
+        handler.postDelayed({ countPendingInCache() }, graceMillis)
+        firestore.waitForPendingWrites().addOnCompleteListener { countPendingInCache() }
     }
 
     private fun wipeOfflineCache(onComplete: () -> Unit) {

@@ -13,8 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,8 +42,6 @@ import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.ActiveConversation
 import com.scampy_hippos.deals.data.model.ContactItem
-import com.scampy_hippos.deals.ui.components.AppBottomNavigationBar
-import com.scampy_hippos.deals.ui.components.AppHeaderBar
 import com.scampy_hippos.deals.ui.theme.*
 import com.scampy_hippos.deals.viewmodel.ChatViewModel
 import com.scampy_hippos.deals.viewmodel.SocialViewModel
@@ -47,6 +51,11 @@ fun MessagesEmptyScreen(
     onBack: () -> Unit = {},
     onSupportClick: () -> Unit = {},
     onContactSelect: (ContactItem) -> Unit = {},
+    onHomeClick: () -> Unit = {},
+    onContactsClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onExitToCover: () -> Unit = {},
     socialViewModel: SocialViewModel = hiltViewModel(),
     chatViewModel: ChatViewModel = hiltViewModel()
 ) {
@@ -72,20 +81,26 @@ fun MessagesEmptyScreen(
     val activeConversations by chatViewModel.activeConversations.collectAsState()
     val conversationsLoaded by chatViewModel.activeConversationsLoaded.collectAsState()
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(White)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            AppHeaderBar(title = "Messages", onBack = onBack)
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Spacer(modifier = Modifier.height(16.dp))
+    Scaffold(
+        topBar = { TopHeaderBar(onBack = onBack) },
+        bottomBar = {
+            CustomBottomNavigationBar(
+                onHomeClick = onHomeClick,
+                onContactsClick = onContactsClick,
+                onCallClick = onCallClick,
+                onProfileClick = onProfileClick,
+                onExitClick = onExitToCover
+            )
+        },
+        containerColor = White
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Search Bar + Add Button Row
             Row(
@@ -351,10 +366,6 @@ fun MessagesEmptyScreen(
         }
     }
 
-        // Sticky floating nav bar - overlays the scrollable list instead of docking in a reserved slot
-        AppBottomNavigationBar(modifier = Modifier.align(Alignment.BottomCenter))
-    }
-
     if (showContactPicker) {
         AlertDialog(
             onDismissRequest = { showContactPicker = false },
@@ -475,6 +486,135 @@ fun MessagesEmptyScreen(
                 }
             },
             confirmButton = {}
+        )
+    }
+}
+
+// --- Top Header ---
+@Composable
+fun TopHeaderBar(
+    onBack: () -> Unit = {}
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(110.dp)
+            .shadow(4.dp, RectangleShape)
+            .background(
+                color = SoftGreenHeader,
+                shape = RectangleShape
+            )
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.BottomStart
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(8.dp, RoundedCornerShape(14.dp))
+                    .background(Purple, RoundedCornerShape(14.dp))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back to Secure Home",
+                    tint = White
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = "Messages",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy
+            )
+        }
+    }
+}
+
+// --- Bottom Navigation Bar --- TO BE REPLACED LATER TO MATCH NEW SECURE HOMESCREEN!
+@Composable
+fun CustomBottomNavigationBar(
+    onHomeClick: () -> Unit = {},
+    onContactsClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onExitClick: () -> Unit = {}
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .background(SoftGreenHeader, shape = RoundedCornerShape(32.dp))
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            BottomNavItem(icon = Icons.Default.Home, label = "Home", isSelected = false, onClick = onHomeClick)
+            BottomNavItem(icon = Icons.Default.Person, label = "Contacts", isSelected = false, onClick = onContactsClick)
+
+            // Spacer for floating center button
+            Spacer(modifier = Modifier.width(48.dp))
+
+            BottomNavItem(icon = Icons.Default.Call, label = "Call", isSelected = false, onClick = onCallClick)
+            BottomNavItem(icon = Icons.Default.Person, label = "Profile", isSelected = false, onClick = onProfileClick)
+        }
+
+        // Floating Center Button (X)
+        FloatingActionButton(
+            onClick = onExitClick, // Quick exit to the cover app
+            shape = CircleShape,
+            containerColor = Purple,
+            contentColor = White,
+            modifier = Modifier
+                .size(56.dp)
+                .offset(y = (-12).dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+@Composable // Just creates the icons and labels on the temporary home bar.
+fun BottomNavItem(
+    icon: ImageVector,
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit = {}
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .clickable(onClick = onClick)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) Purple else Navy,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isSelected) Purple else Navy
         )
     }
 }

@@ -1,5 +1,9 @@
 package com.scampy_hippos.deals.viewmodel
 
+import com.scampy_hippos.deals.data.model.SafeToStay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
@@ -268,40 +272,36 @@ class SocialViewModel @Inject constructor(
     fun clearNoteError() {
         _noteUiState.update { it.copy(errorMessage = null) }
     }
-    private val _isSafeToStay = MutableStateFlow(true)
-    val isSafeToStay: StateFlow<Boolean> = _isSafeToStay.asStateFlow()
+    // ---- My own "safe to stay" status, shared with my trusted contacts ----
 
-    /**
-     * Toggles the "safe to stay" status and pushes the update to a specific friend.
-     */
-    fun toggleMySafeStatus(currentUserId: String? = Firebase.auth.currentUser?.uid) {
-        val uid = currentUserId ?: Firebase.auth.currentUser?.uid ?: ""
+    private val _mySafeToStay = MutableStateFlow(SafeToStay())
+    val mySafeToStay: StateFlow<SafeToStay> = _mySafeToStay.asStateFlow()
+
+    private var mySafeToStayJob: Job? = null
+    private var mySafeToStayUid: String? = null
+
+    fun startListeningForMySafeToStay(currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: return
+        if (uid.isBlank() || uid == mySafeToStayUid) return
+        mySafeToStayUid = uid
+
+        mySafeToStayJob?.cancel()
+        mySafeToStayJob = viewModelScope.launch {
+            // Local writes show up here straight away, even offline
+            repository.listenToSafeToStay(uid).collect { _mySafeToStay.value = it }
+        }
+    }
+
+    /** [isSafe] = true (Yes), false (No) or null (Not set). */
+    fun setMySafeToStay(isSafe: Boolean?, currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: ""
         if (uid.isBlank()) {
-            _uiState.value = SocialUiState.Error("Must be logged in to modify safety status.")
+            _uiState.value = SocialUiState.Error("Must be logged in to update your status.")
             return
         }
-
-        // 1. Gather all currently active trusted friend IDs from your existing contact stream
-        val activeFriendIds = _contacts.value
-            .filter { it.status == ContactStatus.TRUSTED }
-            .map { it.id }
-
-        // 2. Look at the current state of a friend to determine the opposite switch target (simulate toggle action)
-        // If your own status is tracked elsewhere, replace this with your preference source.
-        // For now, we will look at whether any active friend is currently displaying true/false to reverse it.
-        val currentStatusValue = _contacts.value.firstOrNull { it.isTrusted }?.isSafeToStay ?: true
-        val targetSafeState = !currentStatusValue
-
-        _uiState.value = SocialUiState.Loading
-
-        // 3. Fire the bulk repository command
-        repository.updateMySafeStatusForFriends(uid, activeFriendIds, targetSafeState) { success, error ->
-            if (success) {
-                _uiState.value = SocialUiState.Success("Safety status updated successfully.")
-                // Refresh contacts list to synchronize local view changes immediately
-                startListeningForContacts(uid)
-            } else {
-                _uiState.value = SocialUiState.Error(error ?: "Failed to sync safety toggle across contacts.")
+        repository.setMySafeToStay(uid, isSafe) { success, error ->
+            if (!success) {
+                _uiState.value = SocialUiState.Error(error ?: "Couldn't update your safe to stay status.")
             }
         }
     }

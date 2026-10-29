@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui.contacts
 
+import com.scampy_hippos.deals.data.model.SafeToStayStatus
+import com.scampy_hippos.deals.data.model.SafeToStay
 import com.scampy_hippos.deals.data.repository.SocialRepository
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
@@ -95,10 +97,12 @@ fun TrustedContactsScreen(
     LaunchedEffect(currentUserId) {
         if (currentUserId.isNotBlank()) {
             viewModel.startListeningForContacts(currentUserId)
+            viewModel.startListeningForMySafeToStay(currentUserId)
         }
     }
 
     val allContacts by viewModel.contacts.collectAsState()
+    val mySafeToStay by viewModel.mySafeToStay.collectAsState()
     val socialUiState by viewModel.uiState.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -340,6 +344,14 @@ fun TrustedContactsScreen(
                     else -> {}
                 }
             }
+
+            // My own "safe to stay" answer, visible to my trusted contacts on their Contact Info screen
+            MySafeToStayCard(
+                safeToStay = mySafeToStay,
+                onSelect = { isSafe -> viewModel.setMySafeToStay(isSafe, currentUserId) }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // Search Bar
             OutlinedTextField(
@@ -584,6 +596,54 @@ fun TrustedContactsScreen(
 }
 
 @Composable
+private fun MySafeToStayCard(
+    safeToStay: SafeToStay,
+    onSelect: (Boolean?) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Am I safe to stay?",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Navy
+                )
+                Text(
+                    text = safeToStay.updatedText()?.let { "Shared with your trusted contacts · $it" }
+                        ?: "Shared with your trusted contacts",
+                    fontSize = 11.sp,
+                    color = Navy.copy(alpha = 0.7f)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterPill(
+                label = "Yes",
+                isSelected = safeToStay.status == SafeToStayStatus.SAFE,
+                onClick = { onSelect(true) }
+            )
+            FilterPill(
+                label = "No",
+                isSelected = safeToStay.status == SafeToStayStatus.NOT_SAFE,
+                onClick = { onSelect(false) }
+            )
+            FilterPill(
+                label = "Not set",
+                isSelected = safeToStay.status == SafeToStayStatus.NOT_SET,
+                onClick = { onSelect(null) }
+            )
+        }
+    }
+}
+
+@Composable
 private fun FilterPill(
     label: String,
     isSelected: Boolean,
@@ -769,6 +829,8 @@ fun NavItem(
     }
 }
 
+// hiltViewModel() can't run in previews, so the preview builds its ViewModel by hand
+@Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true)
 @Composable
 @Suppress("ViewModelConstructorInComposable")
