@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -324,7 +325,8 @@ fun UploadedFileCard(
     onAddComment: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormat = remember(locale) { SimpleDateFormat("MMM d, yyyy • h:mm a", locale) }
     val formattedTime = dateFormat.format(Date(file.timestamp))
 
     Surface(
@@ -571,7 +573,8 @@ fun InAppFilePreviewDialog(
     onUpdateComment: (String, String) -> Unit
 ) {
     val context = LocalContext.current
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormat = remember(locale) { SimpleDateFormat("MMM d, yyyy • h:mm a", locale) }
     val formattedTime = dateFormat.format(Date(file.timestamp))
 
     var commentText by remember { mutableStateOf(file.userComment ?: "") }

@@ -406,6 +406,7 @@ fun AddDocumentTile(onClick: () -> Unit) {
 
 @Preview(showBackground = true, backgroundColor = 0xFFDCE5F8)
 @Composable
+@Suppress("ViewModelConstructorInComposable")
 fun DocumentUploadSectionPreview() {
     DEALSTheme {
         Box(modifier = Modifier.padding(16.dp)) {

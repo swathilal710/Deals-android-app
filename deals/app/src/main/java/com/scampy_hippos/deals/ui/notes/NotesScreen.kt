@@ -869,6 +869,7 @@ private fun NoteRowItem(
 
 @Preview(showBackground = true, widthDp = 392, heightDp = 800)
 @Composable
+@Suppress("ViewModelConstructorInComposable")
 fun NotesScreenPreview() {
     MaterialTheme {
         NotesScreen(uploadedFilesViewModel = UploadedFilesViewModel())

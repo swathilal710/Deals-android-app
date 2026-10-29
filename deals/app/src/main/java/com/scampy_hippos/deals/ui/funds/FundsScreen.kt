@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,23 +30,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
@@ -60,14 +53,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +73,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -98,10 +88,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.data.model.FundCard
 import com.scampy_hippos.deals.data.repository.FundCardRepository
+import com.scampy_hippos.deals.ui.components.AppBottomNavigationBar
+import com.scampy_hippos.deals.ui.components.AppHeaderBar
 import com.scampy_hippos.deals.ui.theme.SoftGreenHeader
 
 // Color definitions matching Figma design
-private val LightMintHeader = Color(0xFFD8ECE1)
 private val LightPurpleCard = Color(0xFFE8DEF8)
 private val MagentaButton = Color(0xFFAC479B)
 private val DarkNavyText = Color(0xFF2C396B)
@@ -464,58 +455,19 @@ fun FundsScreen(
         }.sortedByDescending { it.timestamp }
     }
 
-    Scaffold(
-        bottomBar = { CustomBottomNavigationBar(onClose = onCoverBack) },
-        containerColor = Color(0xFFF9F9F9)
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            // Mint Top Navigation Bar
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(90.dp),
-                color = LightMintHeader
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(MagentaButton, CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF9F9F9))
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            AppHeaderBar(title = "Funds", onBack = onBack)
 
-                    Spacer(modifier = Modifier.width(20.dp))
-
-                    Text(
-                        text = "Funds",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkNavyText
-                    )
-                }
-            }
-
-            // Scrollable Content
+            // Scrollable Content - bottom padding keeps the last row reachable above the floating nav bar
             LazyVerticalGrid(
                 columns = GridCells.Fixed(6),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -888,7 +840,7 @@ fun FundsScreen(
                                 showSavedCardsSection = !showSavedCardsSection
                             },
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = LightMintHeader)
+                        colors = CardDefaults.cardColors(containerColor = SoftGreenHeader)
                     ) {
                         Row(
                             modifier = Modifier
@@ -913,7 +865,7 @@ fun FundsScreen(
                                 Icon(
                                     imageVector = if (showSavedCardsSection) Icons.Default.ArrowDownward else Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = "Toggle Section",
-                                    tint = LightMintHeader,
+                                    tint = SoftGreenHeader,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1079,80 +1031,11 @@ fun FundsScreen(
                 }
             }
         }
-    }
-}
 
-// Exact Bottom Navigation Bar extracted from the messaging screen
-@Composable
-fun CustomBottomNavigationBar(onClose: () -> Unit = {}) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .background(SoftGreenHeader, shape = RoundedCornerShape(32.dp))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceAround
-        ) {
-            BottomNavItem(icon = Icons.Default.Home, label = "Home", isSelected = false)
-            BottomNavItem(icon = Icons.Default.People, label = "Contacts", isSelected = false)
-
-            // Spacer for floating center button
-            Spacer(modifier = Modifier.width(48.dp))
-
-            BottomNavItem(icon = Icons.Default.Call, label = "Call", isSelected = false)
-            BottomNavItem(icon = Icons.Default.Person, label = "Profile", isSelected = false)
-        }
-
-        // Floating Center Button (X)
-        FloatingActionButton(
-            onClick = onClose,
-            shape = CircleShape,
-            containerColor = MagentaButton,
-            contentColor = Color.White,
-            modifier = Modifier
-                .size(56.dp)
-                .offset(y = (-12).dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun BottomNavItem(
-    icon: ImageVector,
-    label: String,
-    isSelected: Boolean
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .padding(horizontal = 4.dp)
-            .clickable { }
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (isSelected) MagentaButton else DarkNavyText,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (isSelected) MagentaButton else DarkNavyText
+        // Sticky floating nav bar - overlays the scrollable grid instead of docking in a reserved slot
+        AppBottomNavigationBar(
+            onClose = onCoverBack,
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
 }
@@ -1260,7 +1143,7 @@ private fun FundCardRowItem(
 
                 // Balance Badge (for Gift Card / Other) or Expiry (for Credit/Debit)
                 Surface(
-                    color = LightMintHeader,
+                    color = SoftGreenHeader,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
