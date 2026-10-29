@@ -1,5 +1,8 @@
 package com.scampy_hippos.deals.ui.components
 
+import androidx.core.content.FileProvider
+import android.webkit.MimeTypeMap
+import android.content.Context
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Intent
 import android.graphics.Bitmap
@@ -577,7 +580,9 @@ fun CommentDialog(
 fun InAppFilePreviewDialog(
     file: UploadedFile,
     onDismiss: () -> Unit,
-    onUpdateComment: (String, String) -> Unit
+    onUpdateComment: (String, String) -> Unit,
+    // False for files someone else shared with you - they shouldn't be passed on to other apps
+    allowShareOut: Boolean = true
 ) {
     val context = LocalContext.current
     val formattedTime = rememberFileTimestamp(file.timestamp)
@@ -789,12 +794,16 @@ fun InAppFilePreviewDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Share Local File
-                    OutlinedButton(
+                    if (allowShareOut) OutlinedButton(
                         onClick = {
+                            val uri = shareableUri(context, file)
+                            if (uri == null) {
+                                Toast.makeText(context, "Sharing unavailable", Toast.LENGTH_SHORT).show()
+                                return@OutlinedButton
+                            }
                             try {
-                                val uri = file.localUriString?.let { Uri.parse(it) } ?: Uri.parse(file.downloadUrl)
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "*/*"
+                                    type = mimeTypeFor(file)
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
@@ -1145,15 +1154,16 @@ fun InAppDocumentSummary(file: UploadedFile) {
         // Open in Local Device Document Viewer
         Button(
             onClick = {
+                val uri = shareableUri(context, file)
                 try {
-                    val uri = file.localUriString?.let { Uri.parse(it) } ?: Uri.parse(file.downloadUrl)
+                    requireNotNull(uri)
                     val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/pdf")
+                        setDataAndType(uri, mimeTypeFor(file))
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(intent)
                 } catch (_: Exception) {
-                    Toast.makeText(context, "Opening local document viewer...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "No app on this phone can open this file", Toast.LENGTH_SHORT).show()
                 }
             }
         ) {
@@ -1166,6 +1176,31 @@ fun InAppDocumentSummary(file: UploadedFile) {
             Text("Open with System Viewer")
         }
     }
+}
+
+/**
+ * A link other apps are allowed to open. Files saved inside the app become content:// links through
+ * the FileProvider (Android blocks file:// links), limited to this one file.
+ */
+private fun shareableUri(context: Context, file: UploadedFile): Uri? {
+    val uri = file.localUriString?.let(Uri::parse)
+        ?: file.downloadUrl.takeIf { it.startsWith("http") }?.let(Uri::parse)
+        ?: return null
+    return when (uri.scheme) {
+        "file" -> try {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(uri.path ?: return null))
+        } catch (_: IllegalArgumentException) {
+            null   // outside the folders listed in res/xml/file_paths.xml
+        }
+        else -> uri
+    }
+}
+
+// Real type from the file extension, so the right app is offered (not always "PDF")
+private fun mimeTypeFor(file: UploadedFile): String {
+    val ext = file.name.substringAfterLast('.', "").lowercase()
+        .ifBlank { file.localUriString?.substringAfterLast('.', "")?.lowercase().orEmpty() }
+    return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
 }
 
 private fun formatMs(ms: Int): String {

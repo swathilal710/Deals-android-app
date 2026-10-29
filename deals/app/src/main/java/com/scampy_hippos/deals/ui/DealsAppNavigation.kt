@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui
 
+import com.scampy_hippos.deals.data.repository.SharedFilesRepository
+import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
 import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
 import com.scampy_hippos.deals.ui.location.ContactMapScreen
 import com.scampy_hippos.deals.viewmodel.LogoutViewModel
@@ -79,6 +81,7 @@ enum class AppNavScreen {
     ANONYMOUS_SUPPORT_CHAT,
     CONTACT_INFO,
     CONTACT_MAP,
+    SHARED_NOTES,
     ADMIN_DASHBOARD
 }
 
@@ -128,6 +131,7 @@ fun DealsApp(
     // discarding in-memory chats/contacts), then signs out and wipes the on-device Firestore cache.
     fun signOutAndWipe() {
         signedInRole = null
+        SharedFilesRepository.clearDownloads(context)   // files other people shared with this account
         viewModelStoreOwner?.viewModelStore?.clear()
         authRepository.logoutUser()
     }
@@ -747,6 +751,9 @@ fun DealsApp(
                     onLocationClick = {
                         currentScreen = AppNavScreen.CONTACT_MAP
                     },
+                    onSharedNotesClick = {
+                        currentScreen = AppNavScreen.SHARED_NOTES
+                    },
                     onExitToCover = {
                         handleExitToCover()
                     }
@@ -761,6 +768,24 @@ fun DealsApp(
                 LaunchedEffect(Unit) { currentScreen = AppNavScreen.TRUSTED_CONTACTS }
             } else {
                 ContactMapScreen(
+                    contact = contact,
+                    onBack = {
+                        currentScreen = AppNavScreen.CONTACT_INFO
+                    },
+                    onExitToCover = {
+                        handleExitToCover()
+                    }
+                )
+            }
+        }
+
+        // Notes a contact has shared with me (Trusted Users, from Contact Info)
+        AppNavScreen.SHARED_NOTES -> {
+            val contact = contactInfoContact
+            if (contact == null) {
+                LaunchedEffect(Unit) { currentScreen = AppNavScreen.TRUSTED_CONTACTS }
+            } else {
+                SharedNotesScreen(
                     contact = contact,
                     onBack = {
                         currentScreen = AppNavScreen.CONTACT_INFO
