@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.util.Log
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.auth.FirebaseAuth
@@ -23,13 +24,20 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
         val data = remoteMessage.data
+        Log.d("FCM", "Push received: type=${data["type"]}")
 
         // Drop pushes addressed to a different account than the one signed in on this phone
-        val signedInUid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        if (data["recipientId"] != signedInUid) return
+        val signedInUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (signedInUid == null || data["recipientId"] != signedInUid) {
+            Log.d("FCM", "Push ignored: addressed to a different account than the one signed in")
+            return
+        }
 
         // Only notify while the user is away from the app
-        if (AppVisibility.isInForeground) return
+        if (AppVisibility.isInForeground) {
+            Log.d("FCM", "Push ignored: app is on screen")
+            return
+        }
 
         val type = data["type"].orEmpty()
         showNotification(type, coverText(type))

@@ -91,7 +91,10 @@ async function sendToUser(uid, data) {
   if (!uid) return;
 
   const tokensSnap = await db.collection(`users/${uid}/fcm_tokens`).get();
-  if (tokensSnap.empty) return;
+  if (tokensSnap.empty) {
+    logger.info("No devices registered, nothing sent", { uid, type: data.type });
+    return;
+  }
 
   // FCM data values must all be strings. recipientId lets the app drop pushes meant for
   // a different account (e.g. a stale token left behind by an offline logout).
@@ -104,6 +107,14 @@ async function sendToUser(uid, data) {
     android: { priority: "high" },
   });
 
+  logger.info("Push sent", {
+    uid,
+    type: data.type,
+    devices: tokensSnap.size,
+    delivered: response.successCount,
+    failed: response.failureCount,
+  });
+
   const staleTokens = [];
   response.responses.forEach((result, i) => {
     const code = result.error?.code;
@@ -111,6 +122,7 @@ async function sendToUser(uid, data) {
       code === "messaging/registration-token-not-registered" ||
       code === "messaging/invalid-registration-token"
     ) {
+      logger.info("Removing dead device token", { uid, code });
       staleTokens.push(tokensSnap.docs[i].ref.delete());
     } else if (result.error) {
       logger.warn("Push failed", { uid, code });
