@@ -17,6 +17,16 @@
     <!-- ADDED: Required for Android 13+ to display push notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Voice commands on the secure side. Only requested when the user first uses voice. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ hides other apps by default; needed to find the phone's speech recognition service -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".DealsApplication"
         android:usesCleartextTraffic="true"
