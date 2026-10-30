@@ -19,6 +19,8 @@ data class HomeUiState(
     val isLoading: Boolean = false,
     val searchQuery: String = "",
     val searchResults: List<Meal> = emptyList(),
+    // The query the current results (or "no results") belong to
+    val searchedQuery: String = "",
     val errorMessage: String? = null
 )
 
@@ -41,11 +43,11 @@ class HomeViewModel @Inject constructor(private val recipeRepository: RecipeRepo
         // Cancel the previous search so a slow older response can't overwrite these results
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, searchedQuery = query) }
             try {
                 val results = recipeRepository.searchRecipes(query)
                 _uiState.update {
-                    it.copy(searchResults = results ?: emptyList(), isLoading = false)
+                    it.copy(searchResults = results, isLoading = false)
                 }
             } catch (e: CancellationException) {
                 // Replaced by a newer search - leave the state to that one

@@ -31,17 +31,24 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.local.OnboardingManager
 import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
+import com.scampy_hippos.deals.data.model.toFavoriteEntity
 import com.scampy_hippos.deals.data.local.PasscodeManager
 import com.scampy_hippos.deals.data.repository.AuthRepository
 import com.scampy_hippos.deals.data.repository.UserRole
 import com.scampy_hippos.deals.ui.admin.AdminDashboardScreen
 import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.coverapp.CartScreen
+import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
+import com.scampy_hippos.deals.ui.coverapp.SearchScreen
 import com.scampy_hippos.deals.ui.TrustedUser.TrustedUserHomeScreen
 import com.scampy_hippos.deals.ui.documents.DocumentUploadScreen
 import com.scampy_hippos.deals.ui.funds.FundsScreen
+import com.scampy_hippos.deals.ui.safetyplanning.CreateSafetyPlanScreen
+import com.scampy_hippos.deals.ui.safetyplanning.SafetyPlanningScreen
 import com.scampy_hippos.deals.ui.login.LoginScreen
 import com.scampy_hippos.deals.ui.login.FailedUnlockAttemptsDialog
 import com.scampy_hippos.deals.ui.login.PasscodeLoginScreen
@@ -64,6 +71,9 @@ enum class AppNavScreen {
     DEALS_TUTORIAL,
     COVER,
     CART,
+    FAVORITES,
+    RECIPE,
+    SEARCH,
     LOGIN,
     CREATE_ACCOUNT,
     PASSCODE_SETUP,
@@ -72,6 +82,8 @@ enum class AppNavScreen {
     TRUSTED_USER_HOME,
     DOCUMENT_UPLOAD,
     FUNDS,
+    SAFETY_PLANNING,
+    CREATE_SAFETY_PLAN,
     ALERTS,
     TRUSTED_CONTACTS,
     RESOURCES,
@@ -114,6 +126,16 @@ fun DealsApp(
     // Contact Info can be opened from Contacts or from a chat, so remember where to go back to
     var contactInfoContact by remember { mutableStateOf<ContactItem?>(null) }
     var contactInfoReturnScreen by remember { mutableStateOf(AppNavScreen.TRUSTED_CONTACTS) }
+
+    // The recipe the Recipe screen shows, and where its back button returns to
+    var selectedRecipe by remember { mutableStateOf<FavoriteRecipeEntity?>(null) }
+    var recipeReturnScreen by remember { mutableStateOf(AppNavScreen.FAVORITES) }
+
+    // A search typed into the home screen's search bar, run once when the Search screen opens
+    var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
+
+    // Resources can also be opened from Safety Planning ("Find help"), so remember where to go back to
+    var resourcesReturnScreen by remember { mutableStateOf(AppNavScreen.SECURE_APP) }
 
     // Set the initial starting screen dynamically based on local device persistence
     var currentScreen by remember {
@@ -236,6 +258,46 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onFavoritesClick = {
+                    currentScreen = AppNavScreen.FAVORITES
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onSearch = { query ->
+                    pendingSearchQuery = query
+                    currentScreen = AppNavScreen.SEARCH
+                }
+            )
+        }
+
+        // GROCERY COVER APP - RECIPE SEARCH
+        AppNavScreen.SEARCH -> {
+            SearchScreen(
+                onRecipeClick = { meal ->
+                    selectedRecipe = meal.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.SEARCH
+                    currentScreen = AppNavScreen.RECIPE
+                },
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onCartClick = {
+                    currentScreen = AppNavScreen.CART
+                },
+                onFavoritesClick = {
+                    currentScreen = AppNavScreen.FAVORITES
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                initialQuery = pendingSearchQuery,
+                onInitialQueryHandled = {
+                    pendingSearchQuery = null
                 }
             )
         }
@@ -246,16 +308,63 @@ fun DealsApp(
                 onHomeClick = {
                     currentScreen = AppNavScreen.COVER
                 },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
                 onProfileClick = {
                     openSecureEntrance()
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onFavoritesClick = {
+                    currentScreen = AppNavScreen.FAVORITES
+                },
                 onCheckoutClick = {
                     openSecureEntrance()
                 }
             )
+        }
+
+        // GROCERY COVER APP - FAVOURITE RECIPES
+        AppNavScreen.FAVORITES -> {
+            FavoritesScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onCartClick = {
+                    currentScreen = AppNavScreen.CART
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onRecipeClick = { recipe ->
+                    selectedRecipe = recipe
+                    recipeReturnScreen = AppNavScreen.FAVORITES
+                    currentScreen = AppNavScreen.RECIPE
+                }
+            )
+        }
+
+        // GROCERY COVER APP - ONE RECIPE
+        AppNavScreen.RECIPE -> {
+            val recipe = selectedRecipe
+            if (recipe == null) {
+                LaunchedEffect(Unit) { currentScreen = recipeReturnScreen }
+            } else {
+                RecipeScreen(
+                    recipe = recipe,
+                    onBack = {
+                        currentScreen = recipeReturnScreen
+                    }
+                )
+            }
         }
 
         // LOGIN
@@ -488,7 +597,9 @@ fun DealsApp(
                     onResourcesClick = {
                         currentScreen = AppNavScreen.RESOURCES
                     },
-                    onSafetyPlanClick = {},
+                    onSafetyPlanClick = {
+                        currentScreen = AppNavScreen.SAFETY_PLANNING
+                    },
                     onAlertsClick = {
                         currentScreen = AppNavScreen.ALERTS
                     },
@@ -600,6 +711,43 @@ fun DealsApp(
             )
         }
 
+        // SAFETY PLANNING
+        AppNavScreen.SAFETY_PLANNING -> {
+            SafetyPlanningScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onFindHelpClick = {
+                    resourcesReturnScreen = AppNavScreen.SAFETY_PLANNING
+                    currentScreen = AppNavScreen.RESOURCES
+                },
+                onAddChecklistClick = {
+                    currentScreen = AppNavScreen.CREATE_SAFETY_PLAN
+                },
+                // TODO(safety planning): no checklist detail screen yet
+                onChecklistClick = {},
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // CREATE SAFETY PLAN
+        AppNavScreen.CREATE_SAFETY_PLAN -> {
+            CreateSafetyPlanScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SAFETY_PLANNING
+                },
+                // TODO(safety planning): plans aren't saved anywhere yet, so this only returns to the list
+                onSave = { _, _, _ ->
+                    currentScreen = AppNavScreen.SAFETY_PLANNING
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
         // ALERTS
         AppNavScreen.ALERTS -> {
             Surface(
@@ -666,7 +814,8 @@ fun DealsApp(
         AppNavScreen.RESOURCES -> {
             CanadaResourcesScreen(
                 onBack = {
-                    currentScreen = AppNavScreen.SECURE_APP
+                    currentScreen = resourcesReturnScreen
+                    resourcesReturnScreen = AppNavScreen.SECURE_APP
                 }
             )
         }

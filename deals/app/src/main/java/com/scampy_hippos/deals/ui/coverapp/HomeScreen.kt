@@ -46,6 +46,9 @@ import com.scampy_hippos.deals.ui.theme.PaleMint
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import androidx.compose.foundation.border
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -76,7 +79,10 @@ enum class CoverTutorialHighlight {
 fun HomeScreen(
     onCartClick: () -> Unit,
     onProfileClick: () -> Unit,
-    onTutorialClick: () -> Unit = {}
+    onTutorialClick: () -> Unit = {},
+    onFavoritesClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
+    onSearch: (String) -> Unit = {}
 ) {
     Scaffold(
         containerColor = Color.White,
@@ -84,7 +90,9 @@ fun HomeScreen(
         bottomBar = {
             DealsBottomBar(
                 onCartClick = onCartClick,
-                onProfileClick = onProfileClick
+                onProfileClick = onProfileClick,
+                onFavoritesClick = onFavoritesClick,
+                onSearchClick = onSearchClick
             )
         }
     ) { innerPadding ->
@@ -103,7 +111,7 @@ fun HomeScreen(
                 )
             }
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                SearchBar()
+                SearchBar(onSearch = onSearch)
             }
 
             // Edge-to-edge Hero Banner
@@ -241,7 +249,8 @@ private fun TopAppBarRow(
 
 @Composable
 private fun SearchBar(
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    onSearch: (String) -> Unit = {}
 ) {
     var searchText by remember { mutableStateOf("") }
 
@@ -261,6 +270,11 @@ private fun SearchBar(
             )
         },
         singleLine = true,
+        // The keyboard's search key opens the Search screen with this text
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            if (searchText.isNotBlank()) onSearch(searchText.trim())
+        }),
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
@@ -462,6 +476,8 @@ fun DealCard(
 fun DealsBottomBar(
     onCartClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onFavoritesClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
     interactive: Boolean = true,
     highlightCartForTutorial: Boolean = false
 ) {
@@ -502,16 +518,18 @@ fun DealsBottomBar(
             NavigationCircle(
                 icon = Icons.Default.Search,
                 contentDescription = "Search",
-                enabled = interactive
-            ) {}
+                enabled = interactive,
+                onClick = onSearchClick
+            )
 
             Spacer(Modifier.width(62.dp))
 
             NavigationCircle(
                 icon = Icons.Default.FavoriteBorder,
                 contentDescription = "Favorites",
-                enabled = interactive
-            ) {}
+                enabled = interactive,
+                onClick = onFavoritesClick
+            )
 
             NavigationCircle(
                 icon = Icons.Default.PersonOutline,
