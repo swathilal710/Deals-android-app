@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
@@ -73,7 +72,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
+import com.scampy_hippos.deals.ui.components.AppHeaderBar
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.SoftGreenHeader
@@ -480,48 +479,11 @@ fun CanadaResourcesScreen(
         }
 
         // Header Bar matching doc screen layout exactly
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(110.dp)
-                .zIndex(1f),
-                //.shadow(elevation = 6.dp, shape = RoundedCornerShape(bottomEnd = 120.dp)),
-            color = SoftGreenHeader,
-            shape = RectangleShape
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 20.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                // Solid Back Button with proper shadow placement
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .shadow(elevation = 12.dp, shape = RoundedCornerShape(14.dp))
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Purple)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Secure Home",
-                        tint = Color.White
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(24.dp))
-
-                Text(
-                    text = "Resources",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Navy
-                )
-            }
-        }
+        AppHeaderBar(
+            title = "Resources",
+            onBack = onBack,
+            modifier = Modifier.zIndex(1f)
+        )
 
         // Floating Close Button with drop shadow
         FloatingActionButton(
