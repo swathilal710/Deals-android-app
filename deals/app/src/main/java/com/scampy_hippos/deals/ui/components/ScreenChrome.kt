@@ -114,8 +114,8 @@ fun AppBottomNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(32.dp))
-                .background(SoftGreenHeader, shape = RoundedCornerShape(32.dp))
+                .shadow(elevation = 8.dp, shape = RoundedCornerShape(20.dp))
+                .background(SoftGreenHeader, shape = RoundedCornerShape(20.dp))
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -140,7 +140,7 @@ fun AppBottomNavigationBar(
             modifier = Modifier
                 .size(56.dp)
                 .offset(y = (-12).dp)
-                .shadow(elevation = 8.dp, shape = CircleShape)
+                .shadow(elevation = 12.dp, shape = CircleShape)
         ) {
             Icon(
                 imageVector = Icons.Default.Close,

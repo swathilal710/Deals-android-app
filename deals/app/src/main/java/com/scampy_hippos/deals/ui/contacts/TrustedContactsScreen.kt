@@ -833,7 +833,6 @@ fun NavItem(
 @Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true)
 @Composable
-@Suppress("ViewModelConstructorInComposable")
 fun TrustedContactsScreenPreview() {
     TrustedContactsScreen(viewModel = SocialViewModel(SocialRepository()))
 }

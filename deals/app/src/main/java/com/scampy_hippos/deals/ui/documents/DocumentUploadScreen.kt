@@ -1609,7 +1609,6 @@ private fun getFileNameAndSize(context: Context, uri: Uri): Pair<String?, String
 @Suppress("ViewModelConstructorInComposable")
 @Preview(showBackground = true, showSystemUi = false)
 @Composable
-@Suppress("ViewModelConstructorInComposable")
 fun DocumentUploadScreenPreview() {
     DEALSTheme {
         DocumentUploadScreen(onBack = {}, onCoverBack = {}, uploadedFilesViewModel = UploadedFilesViewModel())
