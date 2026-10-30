@@ -42,6 +42,7 @@ import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.coverapp.PantryScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
 import com.scampy_hippos.deals.ui.coverapp.SearchScreen
 import com.scampy_hippos.deals.ui.TrustedUser.TrustedUserHomeScreen
@@ -74,6 +75,7 @@ enum class AppNavScreen {
     FAVORITES,
     RECIPE,
     SEARCH,
+    PANTRY,
     LOGIN,
     CREATE_ACCOUNT,
     PASSCODE_SETUP,
@@ -268,6 +270,33 @@ fun DealsApp(
                 onSearch = { query ->
                     pendingSearchQuery = query
                     currentScreen = AppNavScreen.SEARCH
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                }
+            )
+        }
+
+        // GROCERY COVER APP - PANTRY (opened from the "For them" card on the home screen)
+        AppNavScreen.PANTRY -> {
+            PantryScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onCartClick = {
+                    currentScreen = AppNavScreen.CART
+                },
+                onFavoritesClick = {
+                    currentScreen = AppNavScreen.FAVORITES
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
                 }
             )
         }
