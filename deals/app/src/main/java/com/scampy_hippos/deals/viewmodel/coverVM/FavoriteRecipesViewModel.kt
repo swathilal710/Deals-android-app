@@ -18,6 +18,12 @@ class FavoriteRecipesViewModel @Inject constructor(private val recipeRepository:
     val favoritedRecipes: StateFlow<List<FavoriteRecipeEntity>> = recipeRepository.allFavorites
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun saveAsFavorite(recipe: FavoriteRecipeEntity) {
+        viewModelScope.launch {
+            recipeRepository.saveToFavorites(recipe)
+        }
+    }
+
     fun removeAsFavorite(mealId: String) {
         viewModelScope.launch {
             recipeRepository.removeFromFavorites(mealId)

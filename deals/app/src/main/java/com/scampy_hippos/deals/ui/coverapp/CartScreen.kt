@@ -56,6 +56,7 @@ import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 fun CartScreen(
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    onFavoritesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
@@ -69,6 +70,7 @@ fun CartScreen(
         cartItems = cartItems,
         onHomeClick = onHomeClick,
         onSearchClick = onSearchClick,
+        onFavoritesClick = onFavoritesClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
         onCheckoutClick = onCheckoutClick,
@@ -83,6 +85,7 @@ fun CartScreenContent(
     cartItems: List<CartItemEntity>,
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    onFavoritesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
@@ -100,6 +103,7 @@ fun CartScreenContent(
                 onHomeClick = onHomeClick,
                 onSearchClick = onSearchClick,
                 onCartClick = {},
+                onFavoritesClick = onFavoritesClick,
                 onProfileClick = onProfileClick
             )
         }
@@ -269,11 +273,11 @@ private fun CartItemRow(
 }
 
 // ============================================================================
-// TOP APP BAR ROW COMPONENT
+// TOP APP BAR ROW COMPONENT (also used by the Favourites screen)
 // ============================================================================
 
 @Composable
-private fun CartTopAppBarRow(
+internal fun CartTopAppBarRow(
     onTutorialClick: () -> Unit = {},
     onProfileClick: () -> Unit = {}
 ) {
@@ -354,14 +358,15 @@ private fun CartTopAppBarRow(
 }
 
 // ============================================================================
-// BOTTOM BAR WITH OPAQUE CART BUTTON
+// BOTTOM BAR WITH OPAQUE CART BUTTON (also used by the Favourites screen)
 // ============================================================================
 
 @Composable
-private fun CartDealsBottomBar(
+internal fun CartDealsBottomBar(
     onHomeClick: () -> Unit,
     onSearchClick: () -> Unit,
     onCartClick: () -> Unit,
+    onFavoritesClick: () -> Unit,
     onProfileClick: () -> Unit,
     interactive: Boolean = true
 ) {
@@ -386,7 +391,7 @@ private fun CartDealsBottomBar(
             CartNavigationCircle(icon = Icons.Default.Home, contentDescription = "Home", enabled = interactive, onClick = onHomeClick)
             CartNavigationCircle(icon = Icons.Default.Search, contentDescription = "Search", enabled = interactive, onClick = onSearchClick)
             Spacer(Modifier.width(62.dp))
-            CartNavigationCircle(icon = Icons.Default.FavoriteBorder, contentDescription = "Favorites", enabled = interactive) {}
+            CartNavigationCircle(icon = Icons.Default.FavoriteBorder, contentDescription = "Favorites", enabled = interactive, onClick = onFavoritesClick)
             CartNavigationCircle(icon = Icons.Default.PersonOutline, contentDescription = "Profile", enabled = interactive, onClick = onProfileClick)
         }
 
