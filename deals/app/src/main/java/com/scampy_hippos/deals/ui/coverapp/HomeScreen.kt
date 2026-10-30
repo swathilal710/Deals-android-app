@@ -82,7 +82,8 @@ fun HomeScreen(
     onTutorialClick: () -> Unit = {},
     onFavoritesClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onSearch: (String) -> Unit = {}
+    onSearch: (String) -> Unit = {},
+    onPantryClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = Color.White,
@@ -122,7 +123,7 @@ fun HomeScreen(
 
             // Padded deals grid
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                DealsGrid()
+                DealsGrid(onForThemClick = onPantryClick)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -359,7 +360,7 @@ private fun CategoriesRow() {
 }
 
 @Composable
-private fun DealsGrid() {
+private fun DealsGrid(onForThemClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -394,6 +395,8 @@ private fun DealsGrid() {
             imageRes = R.drawable.dog_cover,
             textColor = Lavender,
             textAlignment = Alignment.BottomStart,
+            // Opens the pantry
+            onClick = onForThemClick,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -439,12 +442,14 @@ fun DealCard(
     @DrawableRes imageRes: Int,
     textColor: Color,
     modifier: Modifier = Modifier,
-    textAlignment: Alignment = Alignment.TopStart
+    textAlignment: Alignment = Alignment.TopStart,
+    onClick: (() -> Unit)? = null
 ) {
     Box(
         modifier = modifier
             .shadow(8.dp, RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Image(
             painter = painterResource(id = imageRes),
