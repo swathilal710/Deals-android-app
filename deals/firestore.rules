@@ -359,11 +359,15 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['available', 'openConversationCount'])
         && request.resource.data.openConversationCount == 0;
 
-      // Staff manage their own availability and counter (claim +1, close -1)
+      // Staff manage their own availability and counter (claim +1, close -1). The counter can only
+      // move one step at a time and never below 0, since it decides whether they can be demoted.
       allow update: if request.auth != null
         && request.auth.uid == staffUid
         && isSupportStaff()
-        && request.resource.data.keys().hasOnly(['available', 'openConversationCount']);
+        && request.resource.data.keys().hasOnly(['available', 'openConversationCount'])
+        && request.resource.data.openConversationCount is int
+        && request.resource.data.openConversationCount >= 0
+        && request.resource.data.openConversationCount - resource.data.get('openConversationCount', 0) in [-1, 0, 1];
 
       // A requester opening a conversation bumps the assigned staff member's count by exactly one
       allow update: if isSupportRequester()
