@@ -233,10 +233,33 @@ service cloud.firestore {
     }
 
     // 4. Secure Private Chat Rooms Collection
+    // The room id is the two participants' uids, sorted and joined with "_" (uids never contain "_").
+    // Only those two can read it. You can only post as yourself, and only to someone who has you
+    // as a contact. Messages are never edited or deleted.
     match /chat_rooms/{chatRoomId}/messages/{messageId} {
-      allow read, write: if request.auth != null;
-      allow create: if request.resource.data.senderId == request.auth.uid
-                    && request.resource.data.text.size() > 0;
+      function participants() {
+        return chatRoomId.split('_');
+      }
+
+      function isParticipant() {
+        return request.auth != null
+          && participants().size() == 2
+          && request.auth.uid in participants();
+      }
+
+      function otherParticipant() {
+        return participants()[0] == request.auth.uid ? participants()[1] : participants()[0];
+      }
+
+      allow read: if isParticipant();
+
+      allow create: if isParticipant()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && exists(/databases/$(database)/documents/users/$(otherParticipant())/friends/$(request.auth.uid));
+
+      allow update, delete: if false;
     }
 
     // 5. Anonymous Support Conversations (no requester uid is ever stored here)
@@ -336,11 +359,15 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['available', 'openConversationCount'])
         && request.resource.data.openConversationCount == 0;
 
-      // Staff manage their own availability and counter (claim +1, close -1)
+      // Staff manage their own availability and counter (claim +1, close -1). The counter can only
+      // move one step at a time and never below 0, since it decides whether they can be demoted.
       allow update: if request.auth != null
         && request.auth.uid == staffUid
         && isSupportStaff()
-        && request.resource.data.keys().hasOnly(['available', 'openConversationCount']);
+        && request.resource.data.keys().hasOnly(['available', 'openConversationCount'])
+        && request.resource.data.openConversationCount is int
+        && request.resource.data.openConversationCount >= 0
+        && request.resource.data.openConversationCount - resource.data.get('openConversationCount', 0) in [-1, 0, 1];
 
       // A requester opening a conversation bumps the assigned staff member's count by exactly one
       allow update: if isSupportRequester()

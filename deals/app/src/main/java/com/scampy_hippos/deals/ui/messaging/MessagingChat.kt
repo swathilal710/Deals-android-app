@@ -1,6 +1,7 @@
 package com.scampy_hippos.deals.ui.messaging
 
 import com.scampy_hippos.deals.viewmodel.MessageDeliveryStatus
+import com.scampy_hippos.deals.data.network.MessagePayload
 import androidx.compose.material.icons.filled.Schedule
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.Image
@@ -152,7 +153,7 @@ fun ChatDetailScreen(
                                 hasTail = true
                             )
                             Spacer(modifier = Modifier.height(2.dp))
-                            val deliveryStatus = if (isIncoming) null else pendingStatus[message.messageId]
+                            val deliveryStatus = deliveryStatusFor(message, currentUserId, pendingStatus)
                             if (deliveryStatus != null) {
                                 MessageDeliveryStatusLabel(deliveryStatus)
                             } else {
@@ -184,6 +185,20 @@ fun ChatDetailScreen(
 }
 
 // --- Delivery status under your own unsent messages (replaces the timestamp until it's sent) ---
+
+/** The status to show under [message], or null to show its time instead. Never shown on incoming messages. */
+internal fun deliveryStatusFor(
+    message: MessagePayload,
+    currentUserId: String,
+    pendingStatus: Map<String, MessageDeliveryStatus>
+): MessageDeliveryStatus? =
+    if (message.senderId != currentUserId) null else pendingStatus[message.messageId]
+
+internal fun deliveryStatusText(status: MessageDeliveryStatus): String = when (status) {
+    MessageDeliveryStatus.SENDING -> "Sending..."
+    MessageDeliveryStatus.WAITING_FOR_NETWORK -> "Waiting for connection"
+}
+
 @Composable
 fun MessageDeliveryStatusLabel(status: MessageDeliveryStatus) {
     Row(
@@ -198,10 +213,7 @@ fun MessageDeliveryStatusLabel(status: MessageDeliveryStatus) {
         )
         Spacer(modifier = Modifier.width(3.dp))
         Text(
-            text = when (status) {
-                MessageDeliveryStatus.SENDING -> "Sending..."
-                MessageDeliveryStatus.WAITING_FOR_NETWORK -> "Waiting for connection"
-            },
+            text = deliveryStatusText(status),
             fontSize = 10.sp,
             color = Navy.copy(alpha = 0.5f)
         )

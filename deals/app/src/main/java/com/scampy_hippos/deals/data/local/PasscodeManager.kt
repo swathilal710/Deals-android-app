@@ -27,7 +27,9 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class PasscodeManager(
     context: Context,
     // Add Dispatchers.Default for computationally heavy cryptographic operations (BCrypt)
-    private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    // Current time in ms. Tests pass their own so they can move past the lockout without waiting
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
 
     private val appContext = context.applicationContext
@@ -77,7 +79,7 @@ class PasscodeManager(
     suspend fun verifyPasscode(inputPasscode: String): VerificationResult = withContext(cryptoDispatcher) {
         val preferences = appContext.dataStore.data.first()
         val lockoutTime = preferences[KEY_LOCKOUT_TIMESTAMP] ?: 0L
-        val currentTime = System.currentTimeMillis()
+        val currentTime = clock()
 
         if (lockoutTime > 0 && currentTime < lockoutTime) {
             val remainingMs = lockoutTime - currentTime
@@ -109,7 +111,7 @@ class PasscodeManager(
                 prefs[KEY_FAILED_ATTEMPTS] = failedAttempts
                 if (failedAttempts >= MAX_ATTEMPTS) {
                     lockedOut = true
-                    prefs[KEY_LOCKOUT_TIMESTAMP] = System.currentTimeMillis() + LOCKOUT_DURATION_MS
+                    prefs[KEY_LOCKOUT_TIMESTAMP] = clock() + LOCKOUT_DURATION_MS
                 }
             }
 
@@ -191,7 +193,7 @@ class PasscodeManager(
     suspend fun getRemainingLockoutTime(): Long {
         val preferences = appContext.dataStore.data.first()
         val lockoutTime = preferences[KEY_LOCKOUT_TIMESTAMP] ?: 0L
-        val currentTime = System.currentTimeMillis()
+        val currentTime = clock()
         return if (lockoutTime > 0 && currentTime < lockoutTime) lockoutTime - currentTime else 0L
     }
 
