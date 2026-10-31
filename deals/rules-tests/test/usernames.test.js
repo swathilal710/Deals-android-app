@@ -169,3 +169,22 @@ describe("usernames: nobody can take over someone else's name", () => {
     await assertSucceeds(deleteDoc(usernameDoc(firestoreAs(ALICE))));
   });
 });
+
+// ==================================================================== failed-login counters
+
+describe('login_attempts (the server-side failed-login counters)', () => {
+  const attemptsDoc = (db, name = 'alice') => doc(db, 'login_attempts', name);
+
+  test("nobody can read them - that would show which names are being attacked", async () => {
+    await seed((db) => setDoc(attemptsDoc(db), { failures: 3, windowStartMs: 1, lockedUntilMs: 0 }));
+    await assertFails(getDoc(attemptsDoc(firestoreAs(ALICE))));
+    await assertFails(getDoc(attemptsDoc(firestoreSignedOut())));
+    await assertFails(getDocs(collection(firestoreAs(EVE), 'login_attempts')));
+  });
+
+  test("nobody can reset or delete a lockout, not even the account's owner", async () => {
+    await seed((db) => setDoc(attemptsDoc(db), { failures: 5, windowStartMs: 1, lockedUntilMs: 9e15 }));
+    await assertFails(setDoc(attemptsDoc(firestoreAs(EVE)), { failures: 0, windowStartMs: 0, lockedUntilMs: 0 }));
+    await assertFails(deleteDoc(attemptsDoc(firestoreAs(ALICE))));
+  });
+});

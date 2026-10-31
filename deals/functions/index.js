@@ -165,10 +165,15 @@ async function callAuthApi(method, body) {
   return { ok: response.ok, json };
 }
 
-/** The account behind a username, or null. Accepts any capitalisation, like the app. */
-async function accountForUsername(rawUsername) {
+/** The username as stored (lowercase, trimmed), or null if it can't be one. */
+function normalizeUsername(rawUsername) {
   const username = String(rawUsername ?? "").trim().toLowerCase();
-  if (!username || username.length > 100 || username.includes("/")) return null;
+  return username && username.length <= 100 && !username.includes("/") ? username : null;
+}
+
+/** The account behind a (normalized) username, or null. */
+async function accountForUsername(username) {
+  if (!username) return null;
 
   const uid = (await db.doc(`usernames/${username}`).get()).get("uid");
   if (!uid) return null;
@@ -179,6 +184,54 @@ async function accountForUsername(rawUsername) {
   } catch {
     return null; // the Auth account was deleted
   }
+}
+
+// ------------------------------------------------------------------ failed-login limit
+// 5 wrong passwords for a username within 15 minutes locks username login for that name for
+// 15 minutes. Unknown usernames are counted the same way, so a lockout reveals nothing about which
+// names exist. Email login isn't affected (Firebase Auth limits that itself), so someone spamming
+// wrong passwords can't keep the real owner out. Counters live in login_attempts/{username}, which
+// the app can't read or write (see firestore.rules).
+
+const MAX_FAILED_LOGINS = 5;
+const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+
+const attemptsDoc = (username) => db.doc(`login_attempts/${username}`);
+
+/** When username login for [username] unlocks, in ms, or 0 if it isn't locked. */
+async function lockedUntil(username) {
+  const until = (await attemptsDoc(username).get()).get("lockedUntilMs") ?? 0;
+  return until > Date.now() ? until : 0;
+}
+
+function lockedOutMessage(until) {
+  const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  return `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}, or log in with your email.`;
+}
+
+/** Counts a failed attempt, starting a lockout on the 5th within the window. Returns the lockout end or 0. */
+async function recordFailedLogin(username) {
+  return db.runTransaction(async (tx) => {
+    const ref = attemptsDoc(username);
+    const snap = await tx.get(ref);
+    const now = Date.now();
+
+    const windowStartMs = snap.get("windowStartMs") ?? 0;
+    const inWindow = snap.exists && now - windowStartMs < FAILED_LOGIN_WINDOW_MS;
+    const failures = (inWindow ? snap.get("failures") ?? 0 : 0) + 1;
+    const lockedUntilMs = failures >= MAX_FAILED_LOGINS ? now + LOGIN_LOCKOUT_MS : 0;
+
+    tx.set(ref, { failures, windowStartMs: inWindow ? windowStartMs : now, lockedUntilMs });
+    return lockedUntilMs;
+  });
+}
+
+/** A failed attempt: counted, then the same answer as always - or the lockout message on the 5th. */
+async function failLogin(username) {
+  const until = await recordFailedLogin(username);
+  if (until) throw new HttpsError("resource-exhausted", lockedOutMessage(until));
+  throw new HttpsError("unauthenticated", LOGIN_FAILED);
 }
 
 /** Removes emails saved in Firestore by older app versions - Auth already has them. */
@@ -199,8 +252,15 @@ exports.signInWithUsername = onCall(async (request) => {
     throw new HttpsError("invalid-argument", LOGIN_FAILED);
   }
 
-  const account = await accountForUsername(request.data?.username);
-  if (!account) throw new HttpsError("unauthenticated", LOGIN_FAILED);
+  const username = normalizeUsername(request.data?.username);
+  if (!username) throw new HttpsError("unauthenticated", LOGIN_FAILED);
+
+  // While locked, don't check anything - not even a correct password
+  const until = await lockedUntil(username);
+  if (until) throw new HttpsError("resource-exhausted", lockedOutMessage(until));
+
+  const account = await accountForUsername(username);
+  if (!account) return failLogin(username);
 
   const check = await callAuthApi("signInWithPassword", {
     email: account.email,
@@ -215,14 +275,16 @@ exports.signInWithUsername = onCall(async (request) => {
     if (reason.startsWith("USER_DISABLED")) {
       throw new HttpsError("permission-denied", "This account has been disabled.");
     }
-    // A wrong password is normal. Anything else (e.g. a restricted API key) is a setup problem
-    // that would otherwise look like a wrong password, so log it for whoever runs the project.
-    if (!/^(INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND)/.test(reason)) {
-      logger.error("Password check failed for a reason other than a wrong password", { reason });
+    // A wrong password counts towards the limit. Anything else (e.g. a restricted API key) is a
+    // setup problem that would otherwise look like a wrong password - log it, and don't count it.
+    if (/^(INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND)/.test(reason)) {
+      return failLogin(username);
     }
+    logger.error("Password check failed for a reason other than a wrong password", { reason });
     throw new HttpsError("unauthenticated", LOGIN_FAILED);
   }
 
+  await attemptsDoc(username).delete(); // a successful login clears the count
   await removeStoredEmail(account.uid, account.username);
   return { token: await getAuth().createCustomToken(account.uid) };
 });
@@ -232,7 +294,7 @@ exports.signInWithUsername = onCall(async (request) => {
  * Always gives the same answer, so it can't be used to find out which usernames exist.
  */
 exports.sendPasswordResetForUsername = onCall(async (request) => {
-  const account = await accountForUsername(request.data?.username);
+  const account = await accountForUsername(normalizeUsername(request.data?.username));
   if (account) {
     const result = await callAuthApi("sendOobCode", { requestType: "PASSWORD_RESET", email: account.email });
     if (!result.ok) logger.warn("Password reset email failed", { reason: result.json?.error?.message });

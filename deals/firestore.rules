@@ -467,6 +467,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 6b. Failed username-login counters - written only by the server (signInWithUsername).
+    // Nobody can read them (that would show which names are being attacked) or reset them.
+    match /login_attempts/{username} {
+      allow read, write: if false;
+    }
+
     // 7. Admin Audit Log (append-only, admins only)
     match /admin_audit_log/{entryId} {
       allow read: if isAdmin();

@@ -45,7 +45,8 @@ const docUrl = (path) => `${FIRESTORE}/v1/projects/${PROJECT}/databases/${DATABA
 const asOwner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }; // skips the rules
 
 async function writeDoc(path, fields) {
-  const body = { fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: v }])) };
+  const toValue = (v) => (typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v });
+  const body = { fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)])) };
   await fetch(docUrl(path), { method: 'PATCH', headers: asOwner, body: JSON.stringify(body) });
 }
 
@@ -179,5 +180,84 @@ describe('sendPasswordResetForUsername', () => {
     await seedAlice();
     const result = await call('sendPasswordResetForUsername', { username: 'alice' });
     assert.ok(!JSON.stringify(result).includes(EMAIL));
+  });
+});
+
+// ==================================================================== failed-login limit
+
+describe('signInWithUsername: the failed-login limit', () => {
+  const MINUTE = 60 * 1000;
+  const login = (password, username = 'alice') => call('signInWithUsername', { username, password });
+
+  async function failTimes(count, username = 'alice') {
+    const results = [];
+    for (let i = 0; i < count; i++) results.push(await login('wrong password', username));
+    return results;
+  }
+
+  test('4 wrong passwords are still just "incorrect"', async () => {
+    await seedAlice();
+    for (const result of await failTimes(4)) assert.equal(result.error?.status, 'UNAUTHENTICATED');
+  });
+
+  test('the 5th wrong password locks username login, and says to wait or use email', async () => {
+    await seedAlice();
+    await failTimes(4);
+    const fifth = await login('wrong password');
+    assert.equal(fifth.error?.status, 'RESOURCE_EXHAUSTED');
+    assert.match(fifth.error.message, /Try again in 15 minutes, or log in with your email\./);
+  });
+
+  test('while locked, even the correct password is refused', async () => {
+    await seedAlice();
+    await failTimes(5);
+    const result = await login(PASSWORD);
+    assert.equal(result.error?.status, 'RESOURCE_EXHAUSTED');
+    assert.equal(result.result, undefined);
+  });
+
+  test('once the lockout has passed, the correct password works again', async () => {
+    const uid = await seedAlice();
+    const now = Date.now();
+    await writeDoc('login_attempts/alice', { failures: 5, windowStartMs: now - 30 * MINUTE, lockedUntilMs: now - MINUTE });
+    const result = await login(PASSWORD);
+    assert.equal(await signInWithToken(result.result.token), uid);
+  });
+
+  test('a successful login clears the count', async () => {
+    await seedAlice();
+    await failTimes(3);
+    assert.ok((await login(PASSWORD)).result?.token);
+    for (const result of await failTimes(4)) assert.equal(result.error?.status, 'UNAUTHENTICATED');
+  });
+
+  test('wrong passwords spread over more than 15 minutes don\'t add up', async () => {
+    await seedAlice();
+    // 4 failures that started 20 minutes ago - the window has passed, so counting starts again
+    await writeDoc('login_attempts/alice', { failures: 4, windowStartMs: Date.now() - 20 * MINUTE, lockedUntilMs: 0 });
+    assert.equal((await login('wrong password')).error?.status, 'UNAUTHENTICATED');
+  });
+
+  test("unknown usernames lock the same way, so a lockout doesn't reveal which names exist", async () => {
+    await seedAlice();
+    const forReal = [...(await failTimes(5, 'alice'))].map((r) => r.error?.status);
+    const forUnknown = [...(await failTimes(5, 'nobody'))].map((r) => r.error?.status);
+    assert.deepEqual(forUnknown, forReal);
+  });
+
+  test("locking one username doesn't affect anyone else", async () => {
+    await seedAlice();
+    const bobUid = await createAccount('bob@example.com');
+    await writeDoc(`users/${bobUid}`, { uid: bobUid, username: 'bob', username_lowercase: 'bob', role: 'USER' });
+    await writeDoc('usernames/bob', { uid: bobUid });
+
+    await failTimes(5, 'alice');
+    assert.ok((await login(PASSWORD, 'bob')).result?.token);
+  });
+
+  test('"Alice" and "alice" share one count', async () => {
+    await seedAlice();
+    await failTimes(4, 'ALICE');
+    assert.equal((await login('wrong password', ' alice ')).error?.status, 'RESOURCE_EXHAUSTED');
   });
 });
