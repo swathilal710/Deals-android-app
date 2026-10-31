@@ -142,6 +142,64 @@ class SocialRepository @Inject constructor() {
             }
     }
 
+    /**
+     * Declines a request [otherId] sent me, or withdraws one I sent them. Clears both people's
+     * side of the request so it disappears for both.
+     */
+    fun deleteFriendRequest(currentUserId: String, otherId: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || otherId.isBlank()) {
+            onResult(false, "Invalid user session or contact ID.")
+            return
+        }
+
+        firestore.batch().apply {
+            delete(requestRef(currentUserId, otherId))
+            delete(requestRef(otherId, currentUserId))
+        }.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
+    }
+
+    /**
+     * Ends the friendship with [friendId] on both sides: neither person can see the other's location
+     * or safe to stay status, or message them, afterwards. Chat history is kept. Also clears any
+     * leftover request entries so the friendship can't be restored automatically.
+     * If removing their side is refused (e.g. older rules), still removes mine - that alone stops
+     * them seeing my location and messaging me.
+     */
+    fun removeFriend(currentUserId: String, friendId: String, onResult: (Boolean, String?) -> Unit) {
+        if (currentUserId.isBlank() || friendId.isBlank()) {
+            onResult(false, "Invalid user session or contact ID.")
+            return
+        }
+
+        val myFriendRef = friendRef(currentUserId, friendId)
+        val myRequestRef = requestRef(currentUserId, friendId)
+
+        firestore.batch().apply {
+            delete(myFriendRef)
+            delete(friendRef(friendId, currentUserId))
+            delete(myRequestRef)
+            delete(requestRef(friendId, currentUserId))
+        }.commit()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e ->
+                Log.w("SocialRepository", "Two-sided remove refused: ${e.message}. Removing my side only...")
+                firestore.batch().apply {
+                    delete(myFriendRef)
+                    delete(myRequestRef)
+                }.commit()
+                    .addOnSuccessListener { onResult(true, null) }
+                    .addOnFailureListener { fallbackErr -> onResult(false, fallbackErr.localizedMessage) }
+            }
+    }
+
+    private fun requestRef(ownerId: String, otherId: String) =
+        firestore.collection("users").document(ownerId).collection("friend_requests").document(otherId)
+
+    private fun friendRef(ownerId: String, friendId: String) =
+        firestore.collection("users").document(ownerId).collection("friends").document(friendId)
+
     fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
         if (currentUserId.isBlank()) {
             onUpdate(emptyList())

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PermContactCalendar
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Videocam
@@ -69,6 +70,8 @@ fun ChatContactInfoScreen(
     onNotificationClick: () -> Unit = {},
     onLocationClick: () -> Unit = {},
     onSharedNotesClick: () -> Unit = {},
+    // Null hides the "Remove contact" button
+    onRemoveContact: (() -> Unit)? = null,
     contactInfoViewModel: ContactInfoViewModel = hiltViewModel(),
     sharingViewModel: SharingViewModel = hiltViewModel()
 ) {
@@ -95,6 +98,7 @@ fun ChatContactInfoScreen(
         sharedNotesCount = sharedNotes.size,
         sharedFilesCount = sharedFiles.size,
         onSharedNotesClick = onSharedNotesClick,
+        onRemoveContact = onRemoveContact,
         onEditClick = contactInfoViewModel::startEditing,
         onCancelEdit = contactInfoViewModel::cancelEditing,
         onSave = { contactInfoViewModel.save() },
@@ -119,6 +123,7 @@ fun ChatContactInfoContent(
     sharedNotesCount: Int = 0,
     sharedFilesCount: Int = 0,
     onSharedNotesClick: () -> Unit = {},
+    onRemoveContact: (() -> Unit)? = null,
     onEditClick: () -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onSave: () -> Unit = {},
@@ -135,6 +140,18 @@ fun ChatContactInfoContent(
     val requestBack = { if (hasUnsavedEdits) showDiscardDialog = true else onBack() }
 
     BackHandler(enabled = hasUnsavedEdits) { showDiscardDialog = true }
+
+    var showRemoveDialog by remember { mutableStateOf(false) }
+    if (showRemoveDialog && onRemoveContact != null) {
+        RemoveContactDialog(
+            contactName = contact.name.ifBlank { contact.username },
+            onRemove = {
+                showRemoveDialog = false
+                onRemoveContact()
+            },
+            onCancel = { showRemoveDialog = false }
+        )
+    }
 
     if (showDiscardDialog) {
         DiscardContactChangesDialog(
@@ -406,6 +423,23 @@ fun ChatContactInfoContent(
                 }
             }
 
+            if (onRemoveContact != null && contact.isTrusted) {
+                Spacer(modifier = Modifier.height(12.dp))
+                TextButton(
+                    onClick = { showRemoveDialog = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PersonRemove,
+                        contentDescription = null,
+                        tint = ExitPink,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Remove contact", color = ExitPink, fontWeight = FontWeight.Bold)
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
         }
     }
@@ -416,6 +450,41 @@ private fun changedFieldNames(uiState: ContactInfoUiState): List<String> = build
     if (uiState.draft.name != uiState.saved.name) add("name")
     if (uiState.draft.phone != uiState.saved.phone) add("phone number")
     if (uiState.draft.notes != uiState.saved.notes) add("notes")
+}
+
+// Explains exactly what removing does, since it cuts off location, status and messaging both ways
+@Composable
+private fun RemoveContactDialog(
+    contactName: String,
+    onRemove: () -> Unit,
+    onCancel: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Remove $contactName?", fontWeight = FontWeight.Bold, color = Navy) },
+        text = {
+            Text(
+                text = "You'll be removed from each other's contacts. Neither of you will be able to see " +
+                    "the other's location or safe to stay status, or send messages. Anything you've shared " +
+                    "with them will be unshared.\n\nYour chat history stays. To reconnect, you'd need to " +
+                    "send a new request.",
+                fontSize = 15.sp,
+                color = Navy
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onRemove) {
+                Text("Remove", fontWeight = FontWeight.Bold, color = ExitPink)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text("Cancel", fontWeight = FontWeight.Bold, color = Navy)
+            }
+        },
+        containerColor = White,
+        shape = RoundedCornerShape(24.dp)
+    )
 }
 
 @Composable
