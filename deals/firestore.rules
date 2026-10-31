@@ -142,13 +142,27 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
 
-      // 1d. In-App Notifications (anyone signed in can drop one off, only the owner can read/mark read)
+      // 1d. In-App Notifications (only the owner can read/mark read)
+      // Only a contact can drop one off - signed as themselves, about the chat between the two of them -
+      // so nobody can put made-up text on someone's screen. (Push notifications don't use this.)
       match /notifications/{notificationId} {
+        function chatRoomWith(otherUid) {
+          return otherUid < userId ? otherUid + '_' + userId : userId + '_' + otherUid;
+        }
+
         allow read, delete: if request.auth != null && request.auth.uid == userId;
         allow create: if request.auth != null
+                      && request.auth.uid != userId
                       && request.resource.data.keys().hasOnly(
                            ['title', 'body', 'chatRoomId', 'senderId', 'type', 'timestamp', 'read'])
-                      && request.resource.data.read == false;
+                      && request.resource.data.senderId == request.auth.uid
+                      && request.resource.data.type == 'chat_message'
+                      && request.resource.data.read == false
+                      && request.resource.data.timestamp == request.time
+                      && request.resource.data.title is string && request.resource.data.title.size() <= 100
+                      && request.resource.data.body is string && request.resource.data.body.size() <= 500
+                      && request.resource.data.chatRoomId == chatRoomWith(request.auth.uid)
+                      && exists(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid));
         allow update: if request.auth != null && request.auth.uid == userId
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       }
