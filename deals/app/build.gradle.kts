@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)  // This handles your location database now!
     implementation(libs.firebase.storage)
+    implementation(libs.firebase.functions)  // Username login / reset run on the server so emails stay private
 
     // 6. Testing
     testImplementation(libs.junit)

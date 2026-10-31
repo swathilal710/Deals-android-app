@@ -11,8 +11,11 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.functions.functions
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.memoryCacheSettings
 import com.scampy_hippos.deals.notifications.FcmTokenManager
@@ -40,6 +43,9 @@ class AuthRepository @Inject constructor(
     // (Database name unchanged. `get()` fetches a fresh instance after logout shuts the old one down.)
     private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
+    // Username login and reset run on the server (functions/index.js) so emails never reach the phone
+    private val functions get() = Firebase.functions("us-west1")
+
     private fun createAuthAccount(
         email: String,
         username: String,
@@ -52,7 +58,7 @@ class AuthRepository @Inject constructor(
             .addOnSuccessListener { authResult ->
                 val userId = authResult.user?.uid
                 if (userId != null) {
-                    saveUserProfile(userId, email, username, normalizedUsername, role, onResult)
+                    saveUserProfile(userId, username, normalizedUsername, role, onResult)
                 } else {
                     onResult(false, "User creation succeeded, but user ID was null.")
                 }
@@ -96,9 +102,10 @@ class AuthRepository @Inject constructor(
             }
     }
 
+    // Emails are deliberately not saved here: profiles and usernames can be read by other people,
+    // and Firebase Auth already keeps the email (the server looks it up there for username login)
     private fun saveUserProfile(
         userId: String,
-        email: String,
         username: String,
         normalizedUsername: String,
         role: UserRole,
@@ -106,15 +113,13 @@ class AuthRepository @Inject constructor(
     ) {
         val userMap = hashMapOf(
             "uid" to userId,
-            "email" to email,
             "username" to username,
             "username_lowercase" to normalizedUsername,
             "role" to role.name
         )
 
         val usernameMap = hashMapOf(
-            "uid" to userId,
-            "email" to email
+            "uid" to userId
         )
 
         // 1. Create the batch instance
@@ -149,33 +154,60 @@ class AuthRepository @Inject constructor(
         if (isEmail) {
             // 1. Direct Email Login
             auth.signInWithEmailAndPassword(trimmedInput, password)
-                .addOnSuccessListener { onResult(true, null) }
+                .addOnSuccessListener {
+                    removeStoredEmail()
+                    onResult(true, null)
+                }
                 .addOnFailureListener { exception -> onResult(false, exception.localizedMessage) }
         } else {
-            // 2. Username Login -> Retrieve email associated with username
-            val normalizedUsername = trimmedInput.lowercase()
-
-            // This collection is PUBLIC read, so it will successfully run while unauthenticated
-            firestore.collection("usernames").document(normalizedUsername).get()
-                .addOnSuccessListener { usernameDoc ->
-                    if (usernameDoc.exists()) {
-                        val email = usernameDoc.getString("email")
-
-                        if (email != null) {
-                            auth.signInWithEmailAndPassword(email, password)
-                                .addOnSuccessListener { onResult(true, null) }
-                                .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
-                        } else {
-                            onResult(false, "The username document exists but contains no email link.")
-                        }
-                    } else {
-                        // Do NOT search the 'users' collection here. It requires auth and will always fail.
-                        onResult(false, "No account found with the username '$trimmedInput'.")
+            // 2. Username Login - the server checks the password and returns a one-time sign-in token,
+            // so the account's email is never sent to this phone
+            functions.getHttpsCallable("signInWithUsername")
+                .call(mapOf("username" to trimmedInput, "password" to password))
+                .addOnSuccessListener { result ->
+                    val token = (result.getData() as? Map<*, *>)?.get("token") as? String
+                    if (token == null) {
+                        onResult(false, "Login failed. Please try again.")
+                        return@addOnSuccessListener
                     }
+                    auth.signInWithCustomToken(token)
+                        .addOnSuccessListener { onResult(true, null) }
+                        .addOnFailureListener { e -> onResult(false, e.localizedMessage) }
                 }
-                .addOnFailureListener { e ->
-                    onResult(false, "Username lookup failed: ${e.localizedMessage}")
-                }
+                .addOnFailureListener { e -> onResult(false, loginErrorMessage(e)) }
+        }
+    }
+
+    private fun loginErrorMessage(e: Exception): String {
+        if (e !is FirebaseFunctionsException) return "Login failed. Please try again."
+        return when (e.code) {
+            // The errors signInWithUsername words for people ("Incorrect username or password.")
+            FirebaseFunctionsException.Code.UNAUTHENTICATED,
+            FirebaseFunctionsException.Code.INVALID_ARGUMENT,
+            FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED,
+            FirebaseFunctionsException.Code.PERMISSION_DENIED -> e.message ?: "Incorrect username or password."
+            FirebaseFunctionsException.Code.UNAVAILABLE -> "Can't reach the server. Check your connection and try again."
+            else -> "Login failed. Please try again."
+        }
+    }
+
+    /**
+     * Removes an email that older app versions saved in this user's profile and username record.
+     * Firebase Auth keeps the email, so nothing is lost. Runs quietly after login.
+     */
+    private fun removeStoredEmail() {
+        val uid = auth.currentUser?.uid ?: return
+        val userRef = firestore.collection("users").document(uid)
+        userRef.get().addOnSuccessListener { profile ->
+            if (!profile.contains("email")) return@addOnSuccessListener
+            val batch = firestore.batch()
+            batch.update(userRef, "email", FieldValue.delete())
+            profile.getString("username_lowercase")?.takeIf { it.isNotBlank() }?.let { name ->
+                batch.set(firestore.collection("usernames").document(name), mapOf("uid" to uid))
+            }
+            batch.commit().addOnFailureListener { e ->
+                android.util.Log.w("AuthRepository", "Couldn't remove stored email: ${e.message}")
+            }
         }
     }
 
@@ -209,12 +241,11 @@ class AuthRepository @Inject constructor(
         if (Patterns.EMAIL_ADDRESS.matcher(trimmedInput).matches()) {
             sendTo(trimmedInput)
         } else {
-            // Username -> email, using the same public lookup as login
-            firestore.collection("usernames").document(trimmedInput.lowercase()).get()
-                .addOnSuccessListener { usernameDoc ->
-                    val email = usernameDoc.getString("email")
-                    if (email != null) sendTo(email) else onResult(true, null)
-                }
+            // Username: the server finds the email and sends the reset link, so the email stays private.
+            // It answers the same whether or not the username exists.
+            functions.getHttpsCallable("sendPasswordResetForUsername")
+                .call(mapOf("username" to trimmedInput))
+                .addOnSuccessListener { onResult(true, null) }
                 .addOnFailureListener { e ->
                     onResult(false, e.localizedMessage ?: "Couldn't send the reset email. Please try again.")
                 }
