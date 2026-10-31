@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,9 +50,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-// Custom Colors matching the theme
-val GreenNavBg = Color(0xFFE2EFE7)
 
 @Composable
 fun HomeScreen() {
@@ -185,7 +180,7 @@ fun HomeScreen() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(text = "My Pantry", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Navy)
+                                    Text(text = "My Pantry", fontWeight = Bold, fontSize = 16.sp, color = Navy)
                                     Icon(Icons.Default.ChevronRight, contentDescription = "More", tint = Navy, modifier = Modifier.size(18.dp))
                                 }
 
@@ -216,7 +211,7 @@ fun HomeScreen() {
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(text = "You can make...", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy)
+                                        Text(text = "You can make...", fontWeight = Bold, fontSize = 15.sp, color = Navy)
                                         Icon(Icons.Default.ChevronRight, contentDescription = "More", tint = Navy, modifier = Modifier.size(18.dp))
                                     }
 
@@ -261,7 +256,7 @@ fun HomeScreen() {
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(text = "Grocery List", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Navy)
+                                        Text(text = "Grocery List", fontWeight = Bold, fontSize = 16.sp, color = Navy)
                                         Icon(Icons.Default.ChevronRight, contentDescription = "More", tint = Navy, modifier = Modifier.size(18.dp))
                                     }
                                 }
@@ -415,10 +410,10 @@ fun PantryItemRow() {
                 .background(Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(ImageVector.vectorResource(id = R.drawable.broccoli), contentDescription = null, tint = Purple, modifier = Modifier.size(18.dp))
+            Icon(ImageVector.vectorResource(id = R.drawable.broccoli), contentDescription = null, tint = Navy, modifier = Modifier.size(18.dp))
         }
         Column {
-            Text(text = "Vegetable", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Text(text = "Vegetable", fontSize = 13.sp, fontWeight = Bold, color = Navy)
             Text(text = "x2", fontSize = 11.sp, color = Color.Gray)
         }
     }
