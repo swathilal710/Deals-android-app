@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,14 +23,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
+import com.scampy_hippos.deals.ui.components.PantryMenuButton
+import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,17 +60,18 @@ val GreenNavBg = Color(0xFFE2EFE7)
 fun HomeScreen() {
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Scaffold(
-        containerColor = Color.White,
-        bottomBar = {
-            CustomBottomBar(selectedTab = selectedTab, onTabSelected = { selectedTab = it })
-        }
-    ) { innerPadding ->
+    // No Scaffold here: Scaffold's bottomBar slot paints its containerColor behind the bar's
+    // transparent gutters (a solid white backing), and reserves fixed space instead of letting
+    // content scroll underneath. PantryBottomNavigationBar is overlaid directly instead, so it
+    // stays a sticky green pill with nothing behind it, matching PantryScreen.kt/FundsScreen.kt.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxSize()
         ) {
             // Top Bar Row (Menu & Notifications only, padded)
             item {
@@ -77,51 +83,69 @@ fun HomeScreen() {
 
             // Search Bar (padded)
             item {
+                Spacer(modifier = Modifier.height(16.dp))
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     SearchBar()
                 }
             }
 
-            // Banner Card (Hippo & Recipe Finder) - Full Width Edge-to-Edge
+            // Banner Card (Hippo & Recipe Finder) - Full Width Edge-to-Edge. Only a small gap
+            // before it (per the Figma reference), not the normal 16dp section spacing.
+            // The outer box must be as tall as the (oversized) hippo image itself: LazyColumn
+            // clips each item to its own measured bounds, so anything taller than this Box would
+            // just get silently cut off rather than visually overflowing above the green banner.
             item {
+                Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp)
-                        .background(SoftGreenHeader)
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterStart
+                        .height(200.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(180.dp),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "Your #1\nrecipe\nfinder!",
-                            fontSize = 26.sp,
-                            fontWeight = Bold,
-                            color = Navy,
-                            lineHeight = 32.sp
-                        )
-                    }
-                    // Placeholder for Hippo Illustration on the right
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 10.dp)
-                            .size(130.dp)
-                            .background(Color.LightGray.copy(alpha = 0.3f), CircleShape),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(130.dp)
+                            .align(Alignment.BottomStart)
+                            .background(SoftGreenHeader)
+                            .padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        Text("Hippo Art", fontSize = 12.sp, color = Color.Gray)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(160.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "Your #1\nrecipe\nfinder!",
+                                fontSize = 26.sp,
+                                fontWeight = Bold,
+                                color = Navy,
+                                lineHeight = 32.sp
+                            )
+                        }
                     }
+
+                    // Hippo mascot illustration - already cropped at the bottom in the asset.
+                    // ContentScale.Fit centers content within the Image's box by default, so
+                    // alignment = BottomCenter is required too, or the hippo floats with a gap
+                    // below it instead of actually touching the green banner's bottom edge.
+                    Image(
+                        painter = painterResource(id = R.drawable.hippo_glasses_cropped),
+                        contentDescription = "Hippo mascot",
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.BottomCenter,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 30.dp)
+                            .size(220.dp)
+                    )
                 }
             }
 
             // Horizontally Scrollable Meal Type Filter Buttons (Breakfast, Lunch, Dinner, Dessert)
             item {
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -138,6 +162,7 @@ fun HomeScreen() {
 
             // Main Content Section: Two Columns (My Pantry vs You Can Make / Grocery List)
             item {
+                Spacer(modifier = Modifier.height(16.dp))
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -222,12 +247,17 @@ fun HomeScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(110.dp)
-                                        .background(Color(0xFFFAF8F5))
-                                        .padding(14.dp),
-                                    contentAlignment = Alignment.Center
                                 ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.notebookpaper_doodled),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.matchParentSize()
+                                    )
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(14.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -241,9 +271,17 @@ fun HomeScreen() {
                 }
             }
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(100.dp))
             }
         }
+
+        // Sticky floating nav bar - overlays the scrollable content instead of docking in a
+        // Scaffold slot.
+        PantryBottomNavigationBar(
+            selectedTab = selectedTab,
+            onTabSelected = { selectedTab = it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -263,23 +301,11 @@ private fun TopAppBarRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .shadow(12.dp, RoundedCornerShape(14.dp))
-                    .background(Purple, RoundedCornerShape(14.dp))
-                    .clickable(enabled = interactive) {
-                        isMenuExpanded = true
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Menu,
-                    contentDescription = "Menu",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
+            PantryMenuButton(
+                onClick = {
+                    if (interactive) isMenuExpanded = true
+                }
+            )
 
             DropdownMenu(
                 expanded = isMenuExpanded && interactive,
@@ -314,21 +340,9 @@ private fun TopAppBarRow(
             }
         }
 
-        IconButton(
-            onClick = { },
-            modifier = Modifier
-                .size(48.dp)
-                .shadow(12.dp, CircleShape)
-                .background(Purple, CircleShape)
-                .clickable(enabled = interactive) {},
-        ) {
-            Icon(
-                imageVector = Icons.Default.NotificationsNone,
-                contentDescription = "Notifications",
-                tint = Color.White,
-                modifier = Modifier.size(25.dp)
-            )
-        }
+        PantryNotificationsButton(
+            onClick = {}
+        )
     }
 }
 
@@ -401,100 +415,11 @@ fun PantryItemRow() {
                 .background(Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Eco, contentDescription = null, tint = Purple, modifier = Modifier.size(18.dp))
+            Icon(ImageVector.vectorResource(id = R.drawable.broccoli), contentDescription = null, tint = Purple, modifier = Modifier.size(18.dp))
         }
         Column {
             Text(text = "Vegetable", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy)
             Text(text = "x2", fontSize = 11.sp, color = Color.Gray)
-        }
-    }
-}
-
-@Composable
-fun CustomBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .height(64.dp)
-                .fillMaxWidth()
-                .background(SoftGreenHeader, RoundedCornerShape(32.dp))
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BottomBarItem(
-                painter = painterResource(id = R.drawable.apple),
-                label = "Home",
-                isSelected = selectedTab == 0
-            ) { onTabSelected(0) }
-
-            BottomBarItem(
-                painter = painterResource(id = R.drawable.apple), // replace with your search icon drawable
-                label = "Search",
-                isSelected = selectedTab == 1
-            ) { onTabSelected(1) }
-
-// Spacer for center floating action button
-            Spacer(modifier = Modifier.width(36.dp))
-
-            BottomBarItem(
-                painter = painterResource(id = R.drawable.apple), // replace with your pantry/kitchen icon drawable
-                label = "Pantry",
-                isSelected = selectedTab == 3
-            ) { onTabSelected(3) }
-
-            BottomBarItem(
-                painter = painterResource(id = R.drawable.apple),
-                label = "Profile",
-                isSelected = selectedTab == 4
-            ) { onTabSelected(4) }
-        }
-
-        // Floating Center Button (Recipes)
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .background(Purple, CircleShape)
-                .clickable { onTabSelected(2) },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.apple),
-                contentDescription = "Recipes",
-                tint = Color.White,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun BottomBarItem(painter: androidx.compose.ui.graphics.painter.Painter, label: String, isSelected: Boolean, onClick: () -> Unit) {
-    val background = if (isSelected) White else Color.Transparent
-    val tint = Navy
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(background)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                painter = painter,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(20.dp)
-            )
         }
     }
 }

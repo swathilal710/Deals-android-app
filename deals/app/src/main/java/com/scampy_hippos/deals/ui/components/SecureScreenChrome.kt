@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -179,6 +181,51 @@ fun BottomNavItem(
     }
 }
 
+// --- Top Bar Buttons (sourced from CoverHomeScreen.kt's TopAppBarRow) ---
+@Composable
+fun MenuButton(
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .shadow(elevation = 12.dp, shape = RoundedCornerShape(14.dp))
+            .background(Purple, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Menu,
+            contentDescription = "Menu",
+            tint = Color.White,
+            modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+@Composable
+fun NotificationsButton(
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .shadow(elevation = 12.dp, shape = CircleShape)
+            .background(Purple, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.NotificationsNone,
+            contentDescription = "Notifications",
+            tint = Color.White,
+            modifier = Modifier.size(25.dp)
+        )
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 392, heightDp = 150, name = "Header Bar")
 @Composable
 fun AppHeaderBarPreview() {
@@ -192,5 +239,21 @@ fun AppHeaderBarPreview() {
 fun AppBottomNavigationBarPreview() {
     MaterialTheme {
         AppBottomNavigationBar()
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 150, heightDp = 80, name = "Top Bar Buttons")
+@Composable
+fun TopBarButtonsPreview() {
+    MaterialTheme {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MenuButton()
+            NotificationsButton()
+        }
     }
 }
