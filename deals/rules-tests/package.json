@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore,storage --project demo-deals-rules --config ../firebase.json \"node --test --test-concurrency=1 'test/*.test.js'\""
+    "test": "firebase emulators:exec --only firestore,storage --project demo-deals-rules --config ../firebase.json \"node --test --test-concurrency=1 'test/*.test.js'\"",
+    "test:functions": "firebase emulators:exec --only auth,firestore,functions --project demo-deals-rules --config ../firebase.json \"node --test --test-concurrency=1 'functions-test/*.test.js'\""
   },
   "engines": {
     "node": ">=20"

@@ -5,9 +5,12 @@
 // grocery cover wording (see MyFirebaseMessagingService.coverText), so there's nothing to send.
 
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { defineString } = require("firebase-functions/params");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 
 const DATABASE = "scampiehipposdeals";
@@ -130,3 +133,109 @@ async function sendToUser(uid, data) {
   });
   await Promise.all(staleTokens);
 }
+
+// ================================================================================================
+// Username login and password reset
+//
+// usernames/{name} only maps a username to an account id - the email stays inside Firebase Auth.
+// These run on the server so the email is looked up and used here and never sent to a phone.
+// ================================================================================================
+
+// The app's Firebase API key (the same one in google-services.json - it isn't a secret).
+// Set in functions/.env.<project id>. Used to check passwords and send reset emails through Auth.
+const AUTH_API_KEY = defineString("AUTH_API_KEY", {
+  description: "Firebase Web/Android API key used to verify passwords and send reset emails",
+});
+
+// Same message for an unknown username and a wrong password, so nobody can test which names exist
+const LOGIN_FAILED = "Incorrect username or password.";
+
+/** Calls Firebase Auth's REST API (or the Auth emulator while testing). */
+async function callAuthApi(method, body) {
+  const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const base = emulator
+    ? `http://${emulator}/identitytoolkit.googleapis.com`
+    : "https://identitytoolkit.googleapis.com";
+  const response = await fetch(`${base}/v1/accounts:${method}?key=${AUTH_API_KEY.value()}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = await response.json().catch(() => ({}));
+  return { ok: response.ok, json };
+}
+
+/** The account behind a username, or null. Accepts any capitalisation, like the app. */
+async function accountForUsername(rawUsername) {
+  const username = String(rawUsername ?? "").trim().toLowerCase();
+  if (!username || username.length > 100 || username.includes("/")) return null;
+
+  const uid = (await db.doc(`usernames/${username}`).get()).get("uid");
+  if (!uid) return null;
+
+  try {
+    const user = await getAuth().getUser(uid);
+    return user.email ? { uid, email: user.email, username } : null;
+  } catch {
+    return null; // the Auth account was deleted
+  }
+}
+
+/** Removes emails saved in Firestore by older app versions - Auth already has them. */
+async function removeStoredEmail(uid, username) {
+  await Promise.all([
+    db.doc(`users/${uid}`).update({ email: FieldValue.delete() }).catch(() => {}),
+    db.doc(`usernames/${username}`).update({ email: FieldValue.delete() }).catch(() => {}),
+  ]);
+}
+
+/**
+ * { username, password } -> { token }, a one-time token the app signs in with
+ * (signInWithCustomToken). Wrong usernames and wrong passwords get the same answer.
+ */
+exports.signInWithUsername = onCall(async (request) => {
+  const password = request.data?.password;
+  if (typeof password !== "string" || password.length === 0) {
+    throw new HttpsError("invalid-argument", LOGIN_FAILED);
+  }
+
+  const account = await accountForUsername(request.data?.username);
+  if (!account) throw new HttpsError("unauthenticated", LOGIN_FAILED);
+
+  const check = await callAuthApi("signInWithPassword", {
+    email: account.email,
+    password,
+    returnSecureToken: false,
+  });
+  if (!check.ok || check.json.localId !== account.uid) {
+    const reason = String(check.json?.error?.message ?? "");
+    if (reason.startsWith("TOO_MANY_ATTEMPTS")) {
+      throw new HttpsError("resource-exhausted", "Too many attempts. Please wait a few minutes and try again.");
+    }
+    if (reason.startsWith("USER_DISABLED")) {
+      throw new HttpsError("permission-denied", "This account has been disabled.");
+    }
+    // A wrong password is normal. Anything else (e.g. a restricted API key) is a setup problem
+    // that would otherwise look like a wrong password, so log it for whoever runs the project.
+    if (!/^(INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND)/.test(reason)) {
+      logger.error("Password check failed for a reason other than a wrong password", { reason });
+    }
+    throw new HttpsError("unauthenticated", LOGIN_FAILED);
+  }
+
+  await removeStoredEmail(account.uid, account.username);
+  return { token: await getAuth().createCustomToken(account.uid) };
+});
+
+/**
+ * { username } -> { sent: true }. Emails the account's owner Firebase's usual reset link.
+ * Always gives the same answer, so it can't be used to find out which usernames exist.
+ */
+exports.sendPasswordResetForUsername = onCall(async (request) => {
+  const account = await accountForUsername(request.data?.username);
+  if (account) {
+    const result = await callAuthApi("sendOobCode", { requestType: "PASSWORD_RESET", email: account.email });
+    if (!result.ok) logger.warn("Password reset email failed", { reason: result.json?.error?.message });
+  }
+  return { sent: true };
+});

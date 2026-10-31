@@ -37,10 +37,6 @@ export function useRulesTestEnvironment() {
 /** Firestore as seen by a signed-in user, with the rules enforced. */
 export const firestoreAs = (uid) => testEnv.authenticatedContext(uid).firestore();
 
-/** Firestore as seen by a signed-in user whose account has [email] (Firebase stores it in lowercase). */
-export const firestoreAsWithEmail = (uid, email) =>
-  testEnv.authenticatedContext(uid, { email: email.toLowerCase() }).firestore();
-
 /** Firestore as seen by someone who isn't signed in. */
 export const firestoreSignedOut = () => testEnv.unauthenticatedContext().firestore();
 

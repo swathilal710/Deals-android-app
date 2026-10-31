@@ -52,7 +52,10 @@ service cloud.firestore {
 
     // 1. Core Users Profile Collection
     match /users/{userId} {
-      allow create: if request.auth != null && request.resource.data.role in ['USER', 'TRUSTED_USER'];
+      // Profiles are readable by any signed-in user, so they never store an email (Firebase Auth has it)
+      allow create: if request.auth != null
+        && request.resource.data.role in ['USER', 'TRUSTED_USER']
+        && !request.resource.data.keys().hasAny(['email']);
       allow read: if request.auth != null;
       allow update: if request.auth != null && request.auth.uid == userId && request.resource.data.role == resource.data.role;
 
@@ -190,23 +193,27 @@ service cloud.firestore {
       }
     }
 
-    // 2. Public Usernames Lookup Index: usernames/{lowercase name} -> { uid, email }
-    // One name at a time can be looked up by anyone (login and password reset by username happen
-    // before signing in), but the list can't be downloaded. A name can only be claimed once, for
-    // your own account and email, alongside your profile - and never repointed afterwards.
+    // 2. Public Usernames Lookup Index: usernames/{lowercase name} -> { uid }
+    // One name at a time can be looked up by anyone (checking a name is free happens before signing
+    // up), but the list can't be downloaded. Emails are NOT stored here - username login and reset
+    // look them up on the server (functions/index.js). A name can only be claimed once, for your own
+    // account, alongside your profile, and never repointed afterwards.
     match /usernames/{username} {
       allow get: if true;
       allow list: if false;
 
       allow create: if request.auth != null
         && username == username.lower()
-        && request.resource.data.keys().hasOnly(['uid', 'email'])
+        && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.email is string
-        && request.resource.data.email.lower() == request.auth.token.email.lower()
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username_lowercase == username;
 
-      allow update: if false;
+      // Only to remove the email older app versions saved here - the name stays pointed at you
+      allow update: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
