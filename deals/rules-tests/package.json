@@ -1,0 +1,16 @@
+{
+  "name": "deals-rules-tests",
+  "description": "Tests for firestore.rules and storage.rules, run against the local Firebase emulators",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore,storage --project demo-deals-rules --config ../firebase.json \"node --test --test-concurrency=1 'test/*.test.js'\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase": "12.19.0"
+  }
+}
