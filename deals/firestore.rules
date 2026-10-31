@@ -190,10 +190,24 @@ service cloud.firestore {
       }
     }
 
-    // 2. Public Usernames Lookup Index
+    // 2. Public Usernames Lookup Index: usernames/{lowercase name} -> { uid, email }
+    // One name at a time can be looked up by anyone (login and password reset by username happen
+    // before signing in), but the list can't be downloaded. A name can only be claimed once, for
+    // your own account and email, alongside your profile - and never repointed afterwards.
     match /usernames/{username} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if request.auth != null
+        && username == username.lower()
+        && request.resource.data.keys().hasOnly(['uid', 'email'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username_lowercase == username;
+
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // 3. Real-Time Active Locations Collection
