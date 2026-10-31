@@ -142,6 +142,15 @@ class SharedFilesRepository @Inject constructor(
         }.onFailure { Log.w("SharedFiles", "Couldn't remove shared copies: ${it.message}") }
     }
 
+    /** Removes every file [ownerId] has shared with [recipientId] - used when the owner removes that contact. */
+    suspend fun unshareAllWith(ownerId: String, recipientId: String) {
+        if (ownerId.isBlank() || recipientId.isBlank()) return
+        runCatching {
+            sharedFiles.whereEqualTo("ownerId", ownerId).whereEqualTo("recipientId", recipientId).get().await()
+                .documents.forEach { removeShare(it) }
+        }.onFailure { Log.w("SharedFiles", "Couldn't unshare files with removed contact: ${it.message}") }
+    }
+
     private suspend fun removeShare(doc: DocumentSnapshot) {
         if (!doc.exists()) return
         doc.getString("storagePath")?.let { storage.reference.child(it).deleteQuietly() }

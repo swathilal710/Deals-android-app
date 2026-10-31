@@ -68,24 +68,73 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/support_staff/$(userId)).data.openConversationCount == 0);
 
       // 1a. Friend Requests Sub-collection
+      // users/{userId}/friend_requests/{requestId} is userId's side of a request with requestId.
+      // "sent" is only ever written by userId (they asked), "received" and "accepted" only by
+      // requestId - so neither status can be faked by the other person.
       match /friend_requests/{requestId} {
+        function isRequestOwner() {
+          return request.auth != null && request.auth.uid == userId && requestId != userId;
+        }
+
+        function isOtherPerson() {
+          return request.auth != null && request.auth.uid == requestId && requestId != userId;
+        }
+
+        function onlyStatus(status) {
+          return request.resource.data.keys().hasOnly(['status']) && request.resource.data.status == status;
+        }
+
         allow read: if request.auth != null && request.auth.uid == userId;
-        allow write: if request.auth != null && (request.auth.uid == userId || request.auth.uid == requestId);
+
+        // Sending: my side says "sent"...
+        allow create, update: if isRequestOwner() && onlyStatus('sent');
+
+        // ...and the same batch gives them an incoming "received"
+        allow create, update: if isOtherPerson() && onlyStatus('received')
+          && getAfter(/databases/$(database)/documents/users/$(requestId)/friend_requests/$(userId)).data.status == 'sent';
+
+        // Older app versions accept by marking the requester's "sent" as "accepted"
+        allow update: if isOtherPerson() && resource.data.status == 'sent' && onlyStatus('accepted');
+
+        // Either person can withdraw, decline or tidy up a request
+        allow delete: if isRequestOwner() || isOtherPerson();
       }
 
       // 1b. Active Friends Sub-collection
+      // Being in someone's list lets you see their location and safe-to-stay status and message
+      // them; being in your own list lets you share with them. Both need the other person's agreement.
       match /friends/{friendId} {
+        function friendRequestPath(owner, other) {
+          return /databases/$(database)/documents/users/$(owner)/friend_requests/$(other);
+        }
+
+        function onlyActive() {
+          return request.resource.data.keys().hasOnly(['status']) && request.resource.data.status == 'active';
+        }
+
         allow read: if request.auth != null && request.auth.uid == userId;
-        allow write: if request.auth != null && request.auth.uid == userId;
+
+        // Adding someone to my own list: they asked me ("received"), they accepted my request
+        // ("accepted"), or they already have me in theirs
+        allow create, update: if request.auth != null
+          && request.auth.uid == userId
+          && friendId != userId
+          && onlyActive()
+          && ((exists(friendRequestPath(userId, friendId))
+                && get(friendRequestPath(userId, friendId)).data.status in ['received', 'accepted'])
+              || exists(/databases/$(database)/documents/users/$(friendId)/friends/$(userId)));
 
         // Accepting a request completes BOTH sides: the accepter (friendId) may add themselves to the
         // requester's (userId) list, but only if the requester actually sent them a request.
         allow create: if request.auth != null
           && request.auth.uid == friendId
           && request.auth.uid != userId
-          && get(/databases/$(database)/documents/users/$(userId)/friend_requests/$(friendId)).data.status == 'sent'
-          && request.resource.data.keys().hasOnly(['status'])
-          && request.resource.data.status == 'active';
+          && get(friendRequestPath(userId, friendId)).data.status == 'sent'
+          && onlyActive();
+
+        // Removing a friend ends it on both sides: you can delete them from your list, and yourself
+        // from theirs (which only ever takes access away from you)
+        allow delete: if request.auth != null && (request.auth.uid == userId || request.auth.uid == friendId);
       }
 
       // 1c. Private Notes Sub-collection (Only the owner can view/modify)

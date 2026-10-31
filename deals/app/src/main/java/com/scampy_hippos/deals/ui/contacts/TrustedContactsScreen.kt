@@ -2,6 +2,8 @@ package com.scampy_hippos.deals.ui.contacts
 
 import com.scampy_hippos.deals.data.model.SafeToStayStatus
 import com.scampy_hippos.deals.data.model.SafeToStay
+import com.scampy_hippos.deals.data.repository.SharedFilesRepository
+import com.scampy_hippos.deals.data.repository.SharedNotesRepository
 import com.scampy_hippos.deals.data.repository.SocialRepository
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.background
@@ -56,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -476,6 +479,13 @@ fun TrustedContactsScreen(
                                     onClick = { onContactClick(contact) },
                                     onAcceptClick = {
                                         viewModel.acceptRequest(currentUserId = currentUserId, friendId = contact.id)
+                                    },
+                                    onDeclineClick = {
+                                        viewModel.deleteRequest(
+                                            friendId = contact.id,
+                                            isOutgoing = contact.status == ContactStatus.PENDING_SENT,
+                                            currentUserId = currentUserId
+                                        )
                                     }
                                 )
                             }
@@ -669,7 +679,9 @@ private fun FilterPill(
 private fun ContactRowItem(
     contact: ContactItem,
     onClick: () -> Unit = {},
-    onAcceptClick: () -> Unit = {}
+    onAcceptClick: () -> Unit = {},
+    // Declines an incoming request, or cancels one I sent
+    onDeclineClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -740,7 +752,7 @@ private fun ContactRowItem(
                 }
             }
 
-            ContactStatus.PENDING_RECEIVED -> {
+            ContactStatus.PENDING_RECEIVED -> Row(verticalAlignment = Alignment.CenterVertically) {
                 // Active Accept button for inbound friend requests
                 Box(
                     modifier = Modifier
@@ -765,9 +777,11 @@ private fun ContactRowItem(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(6.dp))
+                DeclineRequestButton(contentDescription = "Decline request", onClick = onDeclineClick)
             }
 
-            ContactStatus.PENDING_SENT -> {
+            ContactStatus.PENDING_SENT -> Row(verticalAlignment = Alignment.CenterVertically) {
                 // Outbound sent request badge
                 Box(
                     modifier = Modifier
@@ -791,8 +805,30 @@ private fun ContactRowItem(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(6.dp))
+                DeclineRequestButton(contentDescription = "Cancel request", onClick = onDeclineClick)
             }
         }
+    }
+}
+
+// Small round X next to a pending request
+@Composable
+private fun DeclineRequestButton(contentDescription: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(ExitPink.copy(alpha = 0.15f))
+            .clickable(onClickLabel = contentDescription, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = contentDescription,
+            tint = ExitPink,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 
@@ -834,5 +870,8 @@ fun NavItem(
 @Preview(showBackground = true)
 @Composable
 fun TrustedContactsScreenPreview() {
-    TrustedContactsScreen(viewModel = SocialViewModel(SocialRepository()))
+    val context = LocalContext.current
+    TrustedContactsScreen(
+        viewModel = SocialViewModel(SocialRepository(), SharedNotesRepository(), SharedFilesRepository(context))
+    )
 }

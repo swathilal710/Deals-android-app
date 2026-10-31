@@ -114,6 +114,20 @@ class SharedNotesRepository @Inject constructor() {
             }
     }
 
+    /** Removes every note [ownerId] has shared with [recipientId] - used when the owner removes that contact. */
+    fun unshareAllWith(ownerId: String, recipientId: String) {
+        if (ownerId.isBlank() || recipientId.isBlank()) return
+        sharedNotes.whereEqualTo("ownerId", ownerId).whereEqualTo("recipientId", recipientId).get()
+            .addOnSuccessListener { snapshot ->
+                if (snapshot.isEmpty) return@addOnSuccessListener
+                val batch = firestore.batch()
+                snapshot.documents.forEach { batch.delete(it.reference) }
+                batch.commit().addOnFailureListener { e ->
+                    Log.w("SharedNotes", "Couldn't unshare notes with removed contact: ${e.message}")
+                }
+            }
+    }
+
     /** Recipient side: notes [ownerId] has shared with me, newest first. */
     fun listenToNotesSharedWithMe(myUid: String, ownerId: String): Flow<List<SharedNote>> = callbackFlow {
         if (myUid.isBlank() || ownerId.isBlank()) {

@@ -11,6 +11,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.ListenerRegistration
 import com.scampy_hippos.deals.data.model.ContactItem
+import com.scampy_hippos.deals.data.repository.SharedFilesRepository
+import com.scampy_hippos.deals.data.repository.SharedNotesRepository
 import com.scampy_hippos.deals.data.repository.SocialRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +31,9 @@ sealed class SocialUiState {
 
 @HiltViewModel
 class SocialViewModel @Inject constructor(
-    private val repository: SocialRepository
+    private val repository: SocialRepository,
+    private val sharedNotesRepository: SharedNotesRepository,
+    private val sharedFilesRepository: SharedFilesRepository
 ) : ViewModel() {
 
     // Tracks search and button states
@@ -164,6 +168,52 @@ class SocialViewModel @Inject constructor(
                 startListeningForContacts(uid)
             } else {
                 _uiState.value = SocialUiState.Error(error ?: "Failed to accept request")
+            }
+        }
+    }
+
+    /**
+     * Declines a request [friendId] sent me, or withdraws one I sent them ([isOutgoing]).
+     */
+    fun deleteRequest(friendId: String, isOutgoing: Boolean, currentUserId: String? = Firebase.auth.currentUser?.uid) {
+        val uid = currentUserId ?: ""
+        if (uid.isBlank()) {
+            _uiState.value = SocialUiState.Error("User not logged in")
+            return
+        }
+        repository.deleteFriendRequest(uid, friendId) { success, error ->
+            _uiState.value = if (success) {
+                SocialUiState.Success(if (isOutgoing) "Request cancelled." else "Request declined.")
+            } else {
+                SocialUiState.Error(error ?: "Couldn't update the request. Please try again.")
+            }
+        }
+    }
+
+    /**
+     * Removes [friendId] from my contacts (and me from theirs), then unshares everything I'd
+     * shared with them. [onRemoved] runs once the friendship is gone.
+     */
+    fun removeContact(
+        friendId: String,
+        currentUserId: String? = Firebase.auth.currentUser?.uid,
+        onRemoved: () -> Unit = {}
+    ) {
+        val uid = currentUserId ?: ""
+        if (uid.isBlank()) {
+            _uiState.value = SocialUiState.Error("User not logged in")
+            return
+        }
+        _uiState.value = SocialUiState.Loading
+        repository.removeFriend(uid, friendId) { success, error ->
+            if (success) {
+                // They can no longer receive new shares, so take back the ones they already have
+                sharedNotesRepository.unshareAllWith(uid, friendId)
+                viewModelScope.launch { sharedFilesRepository.unshareAllWith(uid, friendId) }
+                _uiState.value = SocialUiState.Success("Contact removed.")
+                onRemoved()
+            } else {
+                _uiState.value = SocialUiState.Error(error ?: "Couldn't remove this contact. Please try again.")
             }
         }
     }

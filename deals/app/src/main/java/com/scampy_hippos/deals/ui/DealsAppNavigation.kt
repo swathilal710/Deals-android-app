@@ -921,10 +921,18 @@ fun DealsApp(
             if (contact == null) {
                 LaunchedEffect(Unit) { currentScreen = contactInfoReturnScreen }
             } else {
+                val socialViewModel: SocialViewModel = hiltViewModel()
                 ChatContactInfoScreen(
                     contact = contact,
                     onBack = {
                         currentScreen = contactInfoReturnScreen
+                    },
+                    // Back to Contacts afterwards - even if opened from their chat, which is now closed
+                    onRemoveContact = {
+                        socialViewModel.removeContact(friendId = contact.id) {
+                            contactInfoContact = null
+                            currentScreen = AppNavScreen.TRUSTED_CONTACTS
+                        }
                     },
                     onLocationClick = {
                         currentScreen = AppNavScreen.CONTACT_MAP
