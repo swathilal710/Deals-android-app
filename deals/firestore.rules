@@ -451,8 +451,13 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['adminId', 'action', 'targetUid', 'targetUsername', 'detail', 'timestamp'])
+        && request.resource.data.keys().hasAll(['adminId', 'action', 'targetUid', 'targetUsername', 'detail', 'timestamp'])
         && request.resource.data.adminId == request.auth.uid
         && request.resource.data.action is string
+        && request.resource.data.action.size() > 0 && request.resource.data.action.size() <= 50
+        && request.resource.data.targetUid is string && request.resource.data.targetUid.size() <= 128
+        && request.resource.data.targetUsername is string && request.resource.data.targetUsername.size() <= 100
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 500
         && request.resource.data.timestamp == request.time;
       allow update, delete: if false;
     }
