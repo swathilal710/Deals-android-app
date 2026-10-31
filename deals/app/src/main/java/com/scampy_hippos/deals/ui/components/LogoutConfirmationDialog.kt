@@ -14,13 +14,11 @@ import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.LogoutWarning
 
-// Logout wipes everything stored on the phone, including messages and changes that haven't synced
-@Composable
-fun LogoutConfirmationDialog(
-    warning: LogoutWarning,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
+/**
+ * What the logout confirmation says about unsynced work, e.g. "You have 2 unsent messages.
+ * Logging out now will delete them." Null when there's nothing unsynced.
+ */
+internal fun logoutWarningDetail(warning: LogoutWarning): String? {
     val parts = buildList {
         when (warning.unsentMessageCount) {
             0 -> {}
@@ -33,11 +31,23 @@ fun LogoutConfirmationDialog(
             else -> add("${warning.unsavedContactEditCount} contact edits that haven't synced")
         }
     }
+    if (parts.isEmpty()) return null
+
     val total = warning.unsentMessageCount + warning.unsavedContactEditCount
     val itThem = if (total == 1) "it" else "them"
-    val offlineNote = if (warning.isOffline) " You're offline, so $itThem can't be sent yet." else ""
-    val detail = if (parts.isEmpty()) null else
-        "You have ${parts.joinToString(" and ")}.$offlineNote Logging out now will delete $itThem."
+    val itThey = if (total == 1) "it" else "they"
+    val offlineNote = if (warning.isOffline) " You're offline, so $itThey can't be sent yet." else ""
+    return "You have ${parts.joinToString(" and ")}.$offlineNote Logging out now will delete $itThem."
+}
+
+// Logout wipes everything stored on the phone, including messages and changes that haven't synced
+@Composable
+fun LogoutConfirmationDialog(
+    warning: LogoutWarning,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val detail = logoutWarningDetail(warning)
 
     AlertDialog(
         onDismissRequest = onDismiss,
