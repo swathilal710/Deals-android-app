@@ -2,8 +2,10 @@
    Backup rules for Android 11 and lower.
    See https://developer.android.com/guide/topics/data/autobackup
    Databases (the Firestore offline cache with chats/contacts, and the Room database) are never
-   backed up, so they can't be restored onto another device from a Google backup.
+   backed up, so they can't be restored onto another device from a Google backup. Neither is the
+   private browser's WebView data (app_webview).
 -->
 <full-backup-content>
     <exclude domain="database" path="." />
+    <exclude domain="root" path="app_webview/" />
 </full-backup-content>
