@@ -1,6 +1,7 @@
 package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -10,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -19,14 +22,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -34,10 +40,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.Meal
+import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
+import com.scampy_hippos.deals.ui.components.PantryMenuButton
+import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
+import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
@@ -47,8 +59,20 @@ import com.scampy_hippos.deals.viewmodel.coverVM.HomeViewModel
 // ============================================================================
 // SEARCH SCREEN
 // Recipe search (TheMealDB) shown as a grid of picture + title cards.
-// Same top and bottom bars as the cart. Tapping a result opens the recipe.
+// Chrome restyled to match the CoverApp v2 Figma mockup (PantryCoverChrome's buttons/bar);
+// the loading/error/results/no-results states underneath are unchanged.
 // ============================================================================
+
+private val searchCategories = listOf(
+    "Quick & Easy",
+    "Vegetarian",
+    "Vegan",
+    "Classic Comfort Meals",
+    "High Protein",
+    "For the Grill",
+    "Sides",
+    "Children's Favorites"
+)
 
 @Composable
 fun SearchScreen(
@@ -102,28 +126,24 @@ fun SearchScreenContent(
 ) {
     val focusManager = LocalFocusManager.current
 
-    Scaffold(
-        containerColor = Color.White,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            CartDealsBottomBar(
-                onHomeClick = onHomeClick,
-                onSearchClick = {},
-                onCartClick = onCartClick,
-                onFavoritesClick = onFavoritesClick,
-                onProfileClick = onProfileClick
-            )
-        }
-    ) { innerPadding ->
+    // No Scaffold here: Scaffold's bottomBar slot paints its containerColor behind the bar's
+    // transparent gutters (a solid white backing), and reserves fixed space instead of letting
+    // content scroll underneath. PantryBottomNavigationBar is overlaid directly instead, matching
+    // CoverHomeScreen.kt/PantryScreen.kt/RecipeHomeScreen.kt.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            CartTopAppBarRow(
+            SearchTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick
             )
@@ -133,7 +153,7 @@ fun SearchScreenContent(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onQueryChange,
-                placeholder = { Text("Search for recipes...", color = Navy.copy(alpha = 0.5f)) },
+                placeholder = { Text("Craving something?", color = Navy.copy(alpha = 0.5f)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -176,7 +196,7 @@ fun SearchScreenContent(
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     items(uiState.searchResults, key = { it.idMeal }) { meal ->
@@ -190,9 +210,127 @@ fun SearchScreenContent(
                     "No recipes found for \"${uiState.searchQuery.trim()}\".\nTry another ingredient or dish."
                 )
 
-                else -> CenteredMessage("Search for a recipe, like \"chicken\" or \"pasta\".")
+                // Nothing searched yet - shortcuts + category list, matching the Figma mockup.
+                // Purely presentational for now (not wired to real filtering/navigation yet).
+                else -> SearchDefaultContent()
             }
         }
+
+        PantryBottomNavigationBar(
+            selectedTab = 1,
+            onTabSelected = { tab ->
+                when (tab) {
+                    0 -> onHomeClick()
+                    2 -> onCartClick()
+                    3 -> onFavoritesClick()
+                    4 -> onProfileClick()
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+}
+
+@Composable
+private fun SearchTopAppBarRow(
+    onTutorialClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {}
+) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box {
+            PantryMenuButton(onClick = { isMenuExpanded = true })
+
+            DropdownMenu(
+                expanded = isMenuExpanded,
+                onDismissRequest = { isMenuExpanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                DropdownMenuItem(
+                    text = { Text("App Tutorial") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onTutorialClick()
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Account / Sign In") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onProfileClick()
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
+                    }
+                )
+            }
+        }
+
+        PantryNotificationsButton(onClick = {})
+    }
+}
+
+@Composable
+private fun ColumnScope.SearchDefaultContent() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+    ) {
+        SearchShortcutRow(
+            icon = ImageVector.vectorResource(id = R.drawable.apple),
+            label = "Pantry Recipes"
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        SearchShortcutRow(
+            icon = Icons.Default.Eco,
+            label = "Seasonal Favorites"
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        searchCategories.forEach { category ->
+            Text(
+                text = category,
+                color = Navy,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { /* TODO: not wired yet - appearance only for now */ }
+                    .padding(vertical = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchShortcutRow(
+    icon: ImageVector,
+    label: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(LightPurple.copy(alpha = 0.6f))
+            .clickable { /* TODO: not wired yet - appearance only for now */ }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = Navy, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(text = label, color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
 

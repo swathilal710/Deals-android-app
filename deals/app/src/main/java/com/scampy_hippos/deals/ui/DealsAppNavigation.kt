@@ -627,7 +627,7 @@ fun DealsApp(
                         currentScreen = AppNavScreen.RESOURCES
                     },
                     onSafetyPlanClick = {
-                        currentScreen = AppNavScreen.SAFETY_PLANNING
+                        currentScreen = AppNavScreen.CONTACT_MAP
                     },
                     onAlertsClick = {
                         currentScreen = AppNavScreen.ALERTS

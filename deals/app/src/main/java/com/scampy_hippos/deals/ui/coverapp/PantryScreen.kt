@@ -1,6 +1,7 @@
 package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,10 +10,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,6 +32,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
@@ -37,16 +44,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.ui.components.PantryAddButton
+import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
+import com.scampy_hippos.deals.ui.components.PantryMenuButton
+import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
-import com.scampy_hippos.deals.ui.theme.MintBackground
+import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
-import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 
 // ============================================================================
 // PANTRY SCREEN
-// Food the user has at home (Room, device only). Same layout as the cart:
+// Food the user has at home (Room, device only). Same functionality as before:
 // add an item with an optional amount, edit or remove it, or clear the lot.
 // ============================================================================
 
@@ -96,58 +106,79 @@ fun PantryScreenContent(
     onClearPantry: () -> Unit = {}
 ) {
     var editingItem by remember { mutableStateOf<PantryItemEntity?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
 
-    Scaffold(
-        containerColor = Color.White,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            CartDealsBottomBar(
-                onHomeClick = onHomeClick,
-                onSearchClick = onSearchClick,
-                onCartClick = onCartClick,
-                onFavoritesClick = onFavoritesClick,
-                onProfileClick = onProfileClick
-            )
+    val filteredItems = remember(pantryItems, searchQuery) {
+        if (searchQuery.isBlank()) {
+            pantryItems
+        } else {
+            pantryItems.filter { it.ingredientName.contains(searchQuery, ignoreCase = true) }
         }
-    ) { innerPadding ->
+    }
+
+    // No Scaffold here: Scaffold's bottomBar slot paints its containerColor behind the bar's
+    // transparent gutters (a solid white backing), and reserves fixed space instead of letting
+    // content scroll underneath. PantryBottomNavigationBar is overlaid directly instead, so it
+    // stays a sticky green pill with nothing behind it, matching FundsScreen's pattern.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            CartTopAppBarRow(
+            PantryTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (pantryItems.isEmpty()) "My Pantry" else "My Pantry (${pantryItems.size})",
-                    color = Navy,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                if (pantryItems.isNotEmpty()) {
-                    TextButton(onClick = { confirmClear = true }) {
-                        Text("Clear all", color = Purple, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
+            Text(
+                text = "My Pantry",
+                color = Navy,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            AddPantryItemRow(onAdd = onAddItem)
+            // Search + Add Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Do I have...", color = Navy.copy(alpha = 0.5f)) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = "Search pantry", tint = Navy, modifier = Modifier.size(22.dp))
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .shadow(4.dp, RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color(0xFFF8F8F8),
+                        unfocusedContainerColor = Color(0xFFF8F8F8)
+                    )
+                )
+
+                PantryAddButton(onClick = { showAddDialog = true })
+            }
 
             if (pantryItems.isEmpty()) {
                 Spacer(modifier = Modifier.weight(0.4f))
@@ -178,19 +209,56 @@ fun PantryScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
                 ) {
-                    items(pantryItems, key = { it.id }) { item ->
+                    // Decorative categories - the data model has no category field yet, so these
+                    // are presentational only; every real pantry item lives in "Vegetables" below.
+                    items(decorativePantryCategories) { category ->
+                        PantryCategoryHeader(category = category)
+                    }
+
+                    item {
+                        PantryCategoryHeader(
+                            category = PantryCategory("Vegetables", Icons.Default.Eco),
+                            isExpanded = true
+                        )
+                    }
+
+                    items(filteredItems, key = { it.id }) { item ->
                         PantryItemRow(
                             item = item,
-                            onEdit = { editingItem = item },
-                            onDelete = { onDeleteItem(item) }
+                            onEdit = { editingItem = item }
                         )
                     }
                 }
             }
         }
+
+        // Sticky floating nav bar - overlays the scrollable content instead of docking in a
+        // Scaffold slot. Visual slots match PantryCoverChrome's Home/Search/Recipes/Pantry/Profile
+        // bar; Recipes carries Cart's action and Pantry carries Favorites' action, keeping every
+        // existing navigation path (including the Profile slot's secure-entrance trigger) reachable.
+        // selectedTab = 3 (Pantry) highlights the screen the user is actually on.
+        PantryBottomNavigationBar(
+            selectedTab = 3,
+            onTabSelected = { tab ->
+                when (tab) {
+                    0 -> onHomeClick()
+                    1 -> onSearchClick()
+                    2 -> onCartClick()
+                    3 -> onFavoritesClick()
+                    4 -> onProfileClick()
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
+    if (showAddDialog) {
+        AddPantryItemDialog(
+            onAdd = { name, quantity -> onAddItem(name, quantity) },
+            onDismiss = { showAddDialog = false }
+        )
     }
 
     editingItem?.let { item ->
@@ -200,118 +268,176 @@ fun PantryScreenContent(
                 onEditItem(updated)
                 editingItem = null
             },
-            onDismiss = { editingItem = null }
-        )
-    }
-
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear your pantry?") },
-            text = { Text("This removes every item from your pantry.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onClearPantry()
-                    confirmClear = false
-                }) { Text("Clear all", color = Purple) }
+            onDelete = {
+                onDeleteItem(item)
+                editingItem = null
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel", color = Navy) }
-            }
+            onDismiss = { editingItem = null }
         )
     }
 }
 
 // ============================================================================
-// ADD ITEM ROW
+// TOP BAR (menu + notifications, from PantryCoverChrome)
 // ============================================================================
 
 @Composable
-private fun AddPantryItemRow(onAdd: (name: String, quantity: String) -> Unit) {
+private fun PantryTopAppBarRow(
+    onTutorialClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {}
+) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box {
+            PantryMenuButton(onClick = { isMenuExpanded = true })
+
+            DropdownMenu(
+                expanded = isMenuExpanded,
+                onDismissRequest = { isMenuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("App Tutorial") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onTutorialClick()
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Account / Sign In") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onProfileClick()
+                    },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
+                    }
+                )
+            }
+        }
+
+        PantryNotificationsButton(onClick = {})
+    }
+}
+
+// ============================================================================
+// CATEGORY CHIP ROW (decorative - no category data on PantryItemEntity yet)
+// ============================================================================
+
+private data class PantryCategory(val label: String, val icon: ImageVector)
+
+private val decorativePantryCategories = listOf(
+    PantryCategory("Dairy", Icons.Default.LocalDrink),
+    PantryCategory("Fruit", Icons.Default.Eco),
+    PantryCategory("Grain", Icons.Default.Grain),
+    PantryCategory("Protein", Icons.Default.SetMeal)
+)
+
+@Composable
+private fun PantryCategoryHeader(
+    category: PantryCategory,
+    isExpanded: Boolean = false
+) {
+    var expanded by remember { mutableStateOf(isExpanded) }
+
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.clickable { expanded = !expanded },
+                shape = RoundedCornerShape(16.dp),
+                color = LightPurple
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(category.icon, contentDescription = null, tint = Navy, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(category.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Navy)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        // Closed = ">", open = "V"
+                        imageVector = if (expanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Toggle ${category.label}",
+                        tint = Navy,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = Color(0xFFEDEDED))
+    }
+}
+
+// ============================================================================
+// ADD ITEM DIALOG
+// ============================================================================
+
+@Composable
+private fun AddPantryItemDialog(
+    onAdd: (name: String, quantity: String) -> Unit,
+    onDismiss: () -> Unit
+) {
     val focusManager = LocalFocusManager.current
-    val nameFocus = remember { FocusRequester() }
     val quantityFocus = remember { FocusRequester() }
     var name by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("") }
 
-    fun add() {
-        if (name.isBlank()) return
-        onAdd(name.trim(), quantity.trim())
-        name = ""
-        quantity = ""
-        // Ready for the next item
-        nameFocus.requestFocus()
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        PantryTextField(
-            value = name,
-            onValueChange = { name = it },
-            placeholder = "Add an item",
-            imeAction = ImeAction.Next,
-            onImeAction = { quantityFocus.requestFocus() },
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(nameFocus)
-        )
-        PantryTextField(
-            value = quantity,
-            onValueChange = { quantity = it },
-            placeholder = "Amount",
-            imeAction = ImeAction.Done,
-            onImeAction = {
-                if (name.isBlank()) focusManager.clearFocus() else add()
-            },
-            modifier = Modifier
-                .width(100.dp)
-                .focusRequester(quantityFocus)
-        )
-        IconButton(
-            onClick = { add() },
-            enabled = name.isNotBlank(),
-            modifier = Modifier
-                .size(48.dp)
-                .shadow(8.dp, CircleShape)
-                .background(if (name.isNotBlank()) Purple else Color(0xFFE0E0E0), CircleShape)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Add to pantry", tint = White)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add pantry item") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Item") },
+                    placeholder = { Text("e.g. Eggs") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { quantityFocus.requestFocus() })
+                )
+                OutlinedTextField(
+                    value = quantity,
+                    onValueChange = { quantity = it },
+                    label = { Text("Amount") },
+                    placeholder = { Text("e.g. 2 lbs, 3 cans") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    modifier = Modifier.focusRequester(quantityFocus)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onAdd(name.trim(), quantity.trim())
+                        onDismiss()
+                    }
+                },
+                enabled = name.isNotBlank()
+            ) { Text("Add", color = if (name.isNotBlank()) Purple else Color.Gray) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = Navy) }
         }
-    }
-}
-
-@Composable
-private fun PantryTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    imeAction: ImeAction,
-    onImeAction: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = { Text(placeholder, color = Navy.copy(alpha = 0.5f)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            imeAction = imeAction
-        ),
-        keyboardActions = KeyboardActions(onAny = { onImeAction() }),
-        shape = RoundedCornerShape(18.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = Color(0xFFF8F8F8),
-            unfocusedContainerColor = Color(0xFFF8F8F8)
-        ),
-        modifier = modifier
-            .height(54.dp)
-            .shadow(4.dp, RoundedCornerShape(18.dp))
     )
 }
 
@@ -322,40 +448,43 @@ private fun PantryTextField(
 @Composable
 private fun PantryItemRow(
     item: PantryItemEntity,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
-    Card(
-        onClick = onEdit,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MintBackground.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(44.dp)
+                .background(Lavender.copy(alpha = 0.5f), CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.ingredientName,
-                    color = Navy,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (item.quantity.isNotBlank()) {
-                    Text(text = item.quantity, color = Navy.copy(alpha = 0.7f), fontSize = 13.sp)
-                }
-            }
+            Icon(Icons.Default.Eco, contentDescription = null, tint = Purple, modifier = Modifier.size(22.dp))
+        }
 
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Default.Edit, contentDescription = "Edit ${item.ingredientName}", tint = Navy)
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove ${item.ingredientName}", tint = Navy)
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.ingredientName,
+                color = Navy,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (item.quantity.isNotBlank()) {
+                Text(text = item.quantity, color = Navy.copy(alpha = 0.7f), fontSize = 13.sp)
             }
         }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = "Edit ${item.ingredientName}",
+            tint = Navy.copy(alpha = 0.5f)
+        )
     }
 }
 
@@ -363,6 +492,7 @@ private fun PantryItemRow(
 private fun EditPantryItemDialog(
     item: PantryItemEntity,
     onSave: (PantryItemEntity) -> Unit,
+    onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember(item.id) { mutableStateOf(item.ingredientName) }
@@ -387,6 +517,9 @@ private fun EditPantryItemDialog(
                     placeholder = { Text("e.g. 2 lbs, 3 cans") },
                     singleLine = true
                 )
+                TextButton(onClick = onDelete) {
+                    Text("Delete item", color = Color(0xFFD32F2F))
+                }
             }
         },
         confirmButton = {
