@@ -41,7 +41,8 @@ import com.scampy_hippos.deals.ui.contacts.TrustedContactsScreen
 import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
-import com.scampy_hippos.deals.ui.coverapp.HomeScreen
+import com.scampy_hippos.deals.ui.coverapp.CoverHomeScreen
+import com.scampy_hippos.deals.ui.coverapp.RecipeScreen2
 import com.scampy_hippos.deals.ui.coverapp.PantryScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
 import com.scampy_hippos.deals.ui.coverapp.SearchScreen
@@ -75,6 +76,7 @@ enum class AppNavScreen {
     FAVORITES,
     RECIPE,
     SEARCH,
+    RECIPES,
     PANTRY,
     LOGIN,
     CREATE_ACCOUNT,
@@ -251,9 +253,44 @@ fun DealsApp(
 
         // GROCERY COVER APP
         AppNavScreen.COVER -> {
-            HomeScreen(
-                onCartClick = {
+            CoverHomeScreen(
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onSearch = { query ->
+                    pendingSearchQuery = query
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
+                // The cart, whose Checkout is a hidden entrance to the safety app
+                onGroceryListClick = {
                     currentScreen = AppNavScreen.CART
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                }
+            )
+        }
+
+        // GROCERY COVER APP - RECIPES HUB (Favorites, My Recipes, folders)
+        AppNavScreen.RECIPES -> {
+            RecipeScreen2(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
                     openSecureEntrance()
@@ -263,21 +300,11 @@ fun DealsApp(
                 },
                 onFavoritesClick = {
                     currentScreen = AppNavScreen.FAVORITES
-                },
-                onSearchClick = {
-                    currentScreen = AppNavScreen.SEARCH
-                },
-                onSearch = { query ->
-                    pendingSearchQuery = query
-                    currentScreen = AppNavScreen.SEARCH
-                },
-                onPantryClick = {
-                    currentScreen = AppNavScreen.PANTRY
                 }
             )
         }
 
-        // GROCERY COVER APP - PANTRY (opened from the "For them" card on the home screen)
+        // GROCERY COVER APP - PANTRY (Pantry tab and the "My Pantry" card on the home screen)
         AppNavScreen.PANTRY -> {
             PantryScreen(
                 onHomeClick = {
@@ -286,11 +313,8 @@ fun DealsApp(
                 onSearchClick = {
                     currentScreen = AppNavScreen.SEARCH
                 },
-                onCartClick = {
-                    currentScreen = AppNavScreen.CART
-                },
-                onFavoritesClick = {
-                    currentScreen = AppNavScreen.FAVORITES
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
                 },
                 onProfileClick = {
                     openSecureEntrance()
@@ -312,11 +336,11 @@ fun DealsApp(
                 onHomeClick = {
                     currentScreen = AppNavScreen.COVER
                 },
-                onCartClick = {
-                    currentScreen = AppNavScreen.CART
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
                 },
-                onFavoritesClick = {
-                    currentScreen = AppNavScreen.FAVORITES
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
                     openSecureEntrance()
@@ -331,7 +355,7 @@ fun DealsApp(
             )
         }
 
-        // GROCERY COVER APP - SHOPPING CART (Checkout is the hidden entrance)
+        // GROCERY COVER APP - SHOPPING CART ("Grocery List" on home; Checkout is the hidden entrance)
         AppNavScreen.CART -> {
             CartScreen(
                 onHomeClick = {
@@ -340,14 +364,17 @@ fun DealsApp(
                 onSearchClick = {
                     currentScreen = AppNavScreen.SEARCH
                 },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
                 onProfileClick = {
                     openSecureEntrance()
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
-                },
-                onFavoritesClick = {
-                    currentScreen = AppNavScreen.FAVORITES
                 },
                 onCheckoutClick = {
                     openSecureEntrance()
@@ -364,8 +391,11 @@ fun DealsApp(
                 onSearchClick = {
                     currentScreen = AppNavScreen.SEARCH
                 },
-                onCartClick = {
-                    currentScreen = AppNavScreen.CART
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
                     openSecureEntrance()
@@ -391,6 +421,21 @@ fun DealsApp(
                     recipe = recipe,
                     onBack = {
                         currentScreen = recipeReturnScreen
+                    },
+                    onHomeClick = {
+                        currentScreen = AppNavScreen.COVER
+                    },
+                    onSearchClick = {
+                        currentScreen = AppNavScreen.SEARCH
+                    },
+                    onRecipesClick = {
+                        currentScreen = AppNavScreen.RECIPES
+                    },
+                    onPantryClick = {
+                        currentScreen = AppNavScreen.PANTRY
+                    },
+                    onProfileClick = {
+                        openSecureEntrance()
                     }
                 )
             }

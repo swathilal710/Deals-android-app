@@ -36,23 +36,24 @@ import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.LocalIngredient
 import com.scampy_hippos.deals.ui.theme.Lavender
-import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.viewmodel.coverVM.FavoriteRecipesViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 
 // ============================================================================
 // FAVOURITES SCREEN
-// The user's saved recipes (Room). Same layout as the cart; each recipe can
-// send its ingredients to the cart or be removed from favourites.
+// The user's saved recipes (Room), opened from the Recipes hub. Each recipe can
+// send its ingredients to the grocery list or be removed from favourites.
 // ============================================================================
 
 @Composable
 fun FavoritesScreen(
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
@@ -69,7 +70,8 @@ fun FavoritesScreen(
         favorites = favorites,
         onHomeClick = onHomeClick,
         onSearchClick = onSearchClick,
-        onCartClick = onCartClick,
+        onRecipesClick = onRecipesClick,
+        onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
         onRecipeClick = onRecipeClick,
@@ -78,7 +80,7 @@ fun FavoritesScreen(
             val count = recipe.ingredients.size
             Toast.makeText(
                 context,
-                if (count == 1) "Added 1 ingredient to your cart" else "Added $count ingredients to your cart",
+                if (count == 1) "Added 1 ingredient to your grocery list" else "Added $count ingredients to your grocery list",
                 Toast.LENGTH_SHORT
             ).show()
         },
@@ -91,36 +93,30 @@ fun FavoritesScreenContent(
     favorites: List<FavoriteRecipeEntity>,
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
     onAddToCart: (FavoriteRecipeEntity) -> Unit = {},
     onRemoveFavorite: (FavoriteRecipeEntity) -> Unit = {}
 ) {
-    Scaffold(
-        containerColor = Color.White,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            CartDealsBottomBar(
-                onHomeClick = onHomeClick,
-                onSearchClick = onSearchClick,
-                onCartClick = onCartClick,
-                onFavoritesClick = {},
-                onProfileClick = onProfileClick
-            )
-        }
-    ) { innerPadding ->
+    // No Scaffold: the green bottom bar floats over the content, like the other cover screens
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            CartTopAppBarRow(
+            CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick
             )
@@ -153,9 +149,9 @@ fun FavoritesScreenContent(
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
 
-                Spacer(modifier = Modifier.weight(0.5f))
+                Spacer(modifier = Modifier.weight(0.6f))
             } else {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = "My Favourites (${favorites.size})",
@@ -172,7 +168,8 @@ fun FavoritesScreenContent(
                         .fillMaxWidth()
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)
+                    // Room for the floating bottom bar below the last row
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 100.dp)
                 ) {
                     items(favorites, key = { it.mealId }) { recipe ->
                         FavoriteRecipeRow(
@@ -185,6 +182,17 @@ fun FavoritesScreenContent(
                 }
             }
         }
+
+        // Reached from the Recipes hub, so Recipes stays highlighted
+        CoverBottomBar(
+            selectedTab = CoverTab.RECIPES,
+            onHomeClick = onHomeClick,
+            onSearchClick = onSearchClick,
+            onRecipesClick = onRecipesClick,
+            onPantryClick = onPantryClick,
+            onProfileClick = onProfileClick,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -202,7 +210,7 @@ private fun FavoriteRecipeRow(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MintBackground.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = PaleLavenderCard),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -238,7 +246,7 @@ private fun FavoriteRecipeRow(
             IconButton(onClick = onAddToCart, enabled = recipe.ingredients.isNotEmpty()) {
                 Icon(
                     imageVector = Icons.Default.AddShoppingCart,
-                    contentDescription = "Add ${recipe.title} ingredients to cart",
+                    contentDescription = "Add ${recipe.title} ingredients to grocery list",
                     tint = Navy
                 )
             }

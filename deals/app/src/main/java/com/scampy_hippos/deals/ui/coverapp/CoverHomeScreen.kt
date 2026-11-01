@@ -34,6 +34,14 @@ import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,16 +52,30 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Color.White
                 ) {
-                    HomeScreen()
+                    CoverHomeScreen()
                 }
             }
         }
     }
 }
 
+// The cover app's home screen (recipe finder). Grocery List opens the cart, whose Checkout is one of
+// the hidden entrances to the safety app - as is Profile / Account.
 @Composable
-fun HomeScreen() {
-    var selectedTab by remember { mutableIntStateOf(0) }
+fun CoverHomeScreen(
+    onSearchClick: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
+    onGroceryListClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
+    onTutorialClick: () -> Unit = {},
+    pantryViewModel: PantryViewModel? =
+        if (LocalInspectionMode.current) null else hiltViewModel()
+) {
+    // The same pantry the Pantry screen edits, so this card updates as items are added or removed
+    val pantryItems by pantryViewModel?.pantryItems?.collectAsState()
+        ?: remember { mutableStateOf(emptyList<PantryItemEntity>()) }
 
     // No Scaffold here: Scaffold's bottomBar slot paints its containerColor behind the bar's
     // transparent gutters (a solid white backing), and reserves fixed space instead of letting
@@ -72,7 +94,10 @@ fun HomeScreen() {
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    TopAppBarRow()
+                    TopAppBarRow(
+                        onTutorialClick = onTutorialClick,
+                        onProfileClick = onProfileClick
+                    )
                 }
             }
 
@@ -80,7 +105,7 @@ fun HomeScreen() {
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    SearchBar()
+                    SearchBar(onSearch = onSearch)
                 }
             }
 
@@ -165,6 +190,7 @@ fun HomeScreen() {
                     ) {
                         // Left Column: My Pantry
                         Card(
+                            onClick = onPantryClick,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
@@ -184,10 +210,7 @@ fun HomeScreen() {
                                     Icon(Icons.Default.ChevronRight, contentDescription = "More", tint = Navy, modifier = Modifier.size(18.dp))
                                 }
 
-                                // Pantry Items List
-                                repeat(4) {
-                                    PantryItemRow()
-                                }
+                                HomePantrySummary(pantryItems)
                             }
                         }
 
@@ -198,6 +221,7 @@ fun HomeScreen() {
                         ) {
                             // You can make... Card
                             Card(
+                                onClick = onRecipesClick,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = PaleLavenderCard)
@@ -231,8 +255,9 @@ fun HomeScreen() {
                                 }
                             }
 
-                            // Grocery List Card
+                            // Grocery List Card - the shopping cart
                             Card(
+                                onClick = onGroceryListClick,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -273,8 +298,15 @@ fun HomeScreen() {
         // Sticky floating nav bar - overlays the scrollable content instead of docking in a
         // Scaffold slot.
         PantryBottomNavigationBar(
-            selectedTab = selectedTab,
-            onTabSelected = { selectedTab = it },
+            selectedTab = 0,
+            onTabSelected = { tab ->
+                when (tab) {
+                    1 -> onSearchClick()
+                    2 -> onRecipesClick()
+                    3 -> onPantryClick()
+                    4 -> onProfileClick()
+                }
+            },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -343,7 +375,8 @@ private fun TopAppBarRow(
 
 @Composable
 private fun SearchBar(
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    onSearch: (String) -> Unit = {}
 ) {
     var searchText by remember { mutableStateOf("") }
 
@@ -363,6 +396,11 @@ private fun SearchBar(
             )
         },
         singleLine = true,
+        // The keyboard's search key opens the Search screen with this text
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            if (searchText.isNotBlank()) onSearch(searchText.trim())
+        }),
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
@@ -397,8 +435,30 @@ fun MealButton(title: String) {
     }
 }
 
+private const val HOME_PANTRY_ROWS = 4
+
+/**
+ * The "My Pantry" card's rows: always four, laid out like the design, filled with the most
+ * recently added pantry items. Rows without an item show a faded empty circle so the card keeps
+ * its shape next to the right-hand column.
+ */
 @Composable
-fun PantryItemRow() {
+private fun HomePantrySummary(items: List<PantryItemEntity>) {
+    val newestFirst = remember(items) { items.sortedByDescending { it.addedAtTimestamp } }
+    repeat(HOME_PANTRY_ROWS) { index ->
+        val item = newestFirst.getOrNull(index)
+        if (item != null) HomePantryItemRow(item) else EmptyPantryRow()
+    }
+}
+
+// "6" is shown as "x6" like the design; amounts with words ("2 lbs") are shown as typed
+private fun pantryAmountText(quantity: String): String {
+    val trimmed = quantity.trim()
+    return if (trimmed.isNotEmpty() && trimmed.all { it.isDigit() }) "x$trimmed" else trimmed
+}
+
+@Composable
+private fun HomePantryItemRow(item: PantryItemEntity) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -413,13 +473,57 @@ fun PantryItemRow() {
             Icon(ImageVector.vectorResource(id = R.drawable.broccoli), contentDescription = null, tint = Navy, modifier = Modifier.size(18.dp))
         }
         Column {
-            Text(text = "Vegetable", fontSize = 13.sp, fontWeight = Bold, color = Navy)
-            Text(text = "x2", fontSize = 11.sp, color = Color.Gray)
+            Text(
+                text = item.ingredientName,
+                fontSize = 13.sp,
+                fontWeight = Bold,
+                color = Navy,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            // Always present (even when blank) so every row is the same height
+            Text(
+                text = pantryAmountText(item.quantity),
+                fontSize = 11.sp,
+                color = Color.Gray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
+// Same size as an item row (34dp circle), with nothing in it
+@Composable
+private fun EmptyPantryRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(Color.White.copy(alpha = 0.5f), CircleShape)
+        )
+    }
+}
+
 // --- Preview Section ---
+
+@Preview(showBackground = true, backgroundColor = 0xFFE8DDFB, widthDp = 170, name = "Home pantry card")
+@Composable
+fun HomePantrySummaryPreview() {
+    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Three items: the fourth row shows an empty circle
+        HomePantrySummary(
+            listOf(
+                PantryItemEntity(id = 1, ingredientName = "Eggs", quantity = "6", addedAtTimestamp = 3),
+                PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2 lbs", addedAtTimestamp = 2),
+                PantryItemEntity(id = 3, ingredientName = "Spinach", quantity = "", addedAtTimestamp = 1)
+            )
+        )
+    }
+}
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF, widthDp = 360, heightDp = 800)
 @Composable
@@ -429,7 +533,7 @@ fun CoverHomeScreenPreview() {
             modifier = Modifier.fillMaxSize(),
             color = Color.White
         ) {
-            HomeScreen()
+            CoverHomeScreen()
         }
     }
 }
