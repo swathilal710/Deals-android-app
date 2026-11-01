@@ -37,6 +37,8 @@ class RecipeSuggestionsTest {
 
         override suspend fun lookupRecipe(mealId: String) = MealResponse(null)
 
+        override suspend fun filterByCategory(category: String) = MealResponse(null)
+
         override suspend fun randomRecipe(): MealResponse {
             val next = synchronized(this) { randoms.getOrNull(randomIndex++) }
             return MealResponse(next?.let { listOf(it) })

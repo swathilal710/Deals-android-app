@@ -42,6 +42,7 @@ import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.RecipeSuggestionsViewModel
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
+import com.scampy_hippos.deals.data.model.MealType
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import coil.compose.AsyncImage
@@ -184,10 +185,10 @@ fun CoverHomeScreen(
                         .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    MealButton(title = "Breakfast")
-                    MealButton(title = "Lunch")
-                    MealButton(title = "Dinner")
-                    MealButton(title = "Dessert")
+                    // Each opens Search for that meal type (see MealType)
+                    MealType.entries.forEach { type ->
+                        MealButton(title = type.label, onClick = { onSearch(type.label) })
+                    }
                 }
             }
 
@@ -428,12 +429,12 @@ private fun SearchBar(
 }
 
 @Composable
-fun MealButton(title: String) {
+fun MealButton(title: String, onClick: () -> Unit = {}) {
     Surface(
         modifier = Modifier.height(40.dp),
         shape = RoundedCornerShape(20.dp),
         color = LightPurple,
-        onClick = {}
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),

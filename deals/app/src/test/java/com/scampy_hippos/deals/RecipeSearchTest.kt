@@ -35,6 +35,8 @@ class RecipeSearchTest {
 
         override suspend fun lookupRecipe(mealId: String) = MealResponse(null)
 
+        override suspend fun filterByCategory(category: String) = MealResponse(null)
+
         override suspend fun randomRecipe() = MealResponse(null)
     }
 

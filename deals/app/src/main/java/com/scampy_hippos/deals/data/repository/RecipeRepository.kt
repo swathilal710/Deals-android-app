@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.data.repository
 import com.scampy_hippos.deals.data.remote.MealApiService
 import javax.inject.Inject
 import com.scampy_hippos.deals.data.model.Meal
+import com.scampy_hippos.deals.data.model.MealType
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.database.FavoriteRecipeDao
 import kotlinx.coroutines.async
@@ -66,6 +67,18 @@ class RecipeRepository @Inject constructor(
         rankByIngredientMatches(perIngredient, limit)
     }
 
+    /**
+     * Recipes for a meal type, from its TheMealDB categories mixed in turn (so Dinner isn't all
+     * chicken first). Throws only if every category fails, e.g. offline.
+     */
+    suspend fun recipesForMealType(type: MealType): List<Meal> = coroutineScope {
+        val perCategory = type.categories
+            .map { category -> async { runCatching { apiService.filterByCategory(category).meals.orEmpty() } } }
+            .awaitAll()
+        if (perCategory.all { it.isFailure }) throw perCategory.first().exceptionOrNull()!!
+        interleave(perCategory.map { it.getOrDefault(emptyList()) })
+    }
+
     /** Up to [count] different random recipes (fewer if some requests fail). */
     suspend fun randomRecipes(count: Int): List<Meal> = coroutineScope {
         List(count) { async { runCatching { apiService.randomRecipe().meals?.firstOrNull() }.getOrNull() } }
@@ -80,6 +93,18 @@ class RecipeRepository @Inject constructor(
         apiService.lookupRecipe(mealId).meals?.firstOrNull { it.idMeal.isNotBlank() }
 
     companion object {
+        /** One from each list in turn, skipping repeats and recipes without an id. */
+        fun interleave(lists: List<List<Meal>>): List<Meal> {
+            val result = LinkedHashMap<String, Meal>()
+            val longest = lists.maxOfOrNull { it.size } ?: 0
+            for (i in 0 until longest) {
+                lists.forEach { list ->
+                    list.getOrNull(i)?.takeIf { it.idMeal.isNotBlank() }?.let { result.putIfAbsent(it.idMeal, it) }
+                }
+            }
+            return result.values.toList()
+        }
+
         // Keeps the number of requests small - each pantry ingredient is one search
         const val MAX_INGREDIENT_SEARCHES = 5
 

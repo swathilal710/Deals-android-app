@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.Meal
+import com.scampy_hippos.deals.data.model.MealType
 import com.scampy_hippos.deals.data.model.toFavoriteEntity // Assuming mapping extension exists
 import com.scampy_hippos.deals.data.repository.RecipeRepository
 import kotlinx.coroutines.CancellationException
@@ -45,7 +46,10 @@ class HomeViewModel @Inject constructor(private val recipeRepository: RecipeRepo
         searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, searchedQuery = query) }
             try {
-                val results = recipeRepository.searchRecipes(query)
+                // "Breakfast", "Dessert"... browse those categories; anything else searches names/ingredients
+                val results = MealType.fromQuery(query)
+                    ?.let { recipeRepository.recipesForMealType(it) }
+                    ?: recipeRepository.searchRecipes(query)
                 _uiState.update {
                     it.copy(searchResults = results, isLoading = false)
                 }
