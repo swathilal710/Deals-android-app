@@ -48,6 +48,11 @@ class LocationViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    // Contacts the user has chosen to share their location with (see SafetyNetScreen)
+    private val _locationViewers = MutableStateFlow<Set<String>>(emptySet())
+    val locationViewers: StateFlow<Set<String>> = _locationViewers.asStateFlow()
+
+    private var viewersJob: Job? = null
     private var sharingJob: Job? = null
     private var trackingJob: Job? = null
     private var trackedUserId: String? = null
@@ -184,6 +189,39 @@ class LocationViewModel @Inject constructor(
     fun startTestingFirebaseSync() {
         println("BACKEND: Starting live Firestore testing sequence...")
         startSharingMyLocation(intervalMillis = 5_000, useMockLocation = true)
+    }
+
+    /* =====================================================================================
+     * Who can see my location
+     * ===================================================================================== */
+
+    /** Keeps [locationViewers] up to date for the signed-in user. Safe to call repeatedly. */
+    fun startListeningForLocationViewers() {
+        if (viewersJob?.isActive == true) return
+        val currentUserId = firebaseAuth.currentUser?.uid ?: return
+
+        viewersJob = viewModelScope.launch {
+            locationRepository.listenToLocationViewers(currentUserId)
+                .catch { _errorMessage.value = "Couldn't load who can see your location." }
+                .collect { _locationViewers.value = it }
+        }
+    }
+
+    fun stopListeningForLocationViewers() {
+        viewersJob?.cancel()
+        viewersJob = null
+    }
+
+    /** Lets a contact see my location (when I'm sharing it), or takes that away. */
+    fun setContactCanSeeLocation(contactId: String, canSee: Boolean) {
+        val currentUserId = firebaseAuth.currentUser?.uid
+        if (currentUserId.isNullOrBlank()) {
+            _errorMessage.value = "Must be logged in to change who can see your location."
+            return
+        }
+        locationRepository.setLocationViewer(currentUserId, contactId, canSee) { success ->
+            if (!success) _errorMessage.value = "Couldn't update who can see your location. Please try again."
+        }
     }
 
     /* =====================================================================================

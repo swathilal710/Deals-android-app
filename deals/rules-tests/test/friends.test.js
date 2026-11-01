@@ -103,13 +103,17 @@ function deleteRequest(db, me, them) {
   return batch.commit();
 }
 
-/** SocialRepository.removeFriend - both sides, plus any leftover requests */
+const viewerDoc = (db, owner, viewer) => doc(db, 'users', owner, 'location_viewers', viewer);
+
+/** SocialRepository.removeFriend - both sides, plus any leftover requests and location access */
 function removeFriend(db, me, them) {
   const batch = writeBatch(db);
   batch.delete(friendDoc(db, me, them));
   batch.delete(friendDoc(db, them, me));
   batch.delete(requestDoc(db, me, them));
   batch.delete(requestDoc(db, them, me));
+  batch.delete(viewerDoc(db, me, them));
+  batch.delete(viewerDoc(db, them, me));
   return batch.commit();
 }
 
@@ -137,9 +141,13 @@ describe('friend requests: declining, cancelling and removing', () => {
 
   test("after removal, neither can see the other's location or message them", async () => {
     await seedFriends(SENDER, RECEIVER);
-    await seed((db) => setDoc(doc(db, 'active_locations', SENDER), {
-      userId: SENDER, latitude: 53.5, longitude: -113.4, accuracy: 5, timestamp: 1, updatedAt: new Date(),
-    }));
+    await seed(async (db) => {
+      await setDoc(doc(db, 'active_locations', SENDER), {
+        userId: SENDER, latitude: 53.5, longitude: -113.4, accuracy: 5, timestamp: 1, updatedAt: new Date(),
+      });
+      await setDoc(viewerDoc(db, SENDER, RECEIVER), { grantedAt: new Date() });
+    });
+    await assertSucceeds(getDoc(doc(firestoreAs(RECEIVER), 'active_locations', SENDER)));
     await removeFriend(firestoreAs(SENDER), SENDER, RECEIVER);
 
     const receiver = firestoreAs(RECEIVER);

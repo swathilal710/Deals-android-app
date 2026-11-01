@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.ui
 import com.scampy_hippos.deals.data.repository.SharedFilesRepository
 import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
 import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
+import com.scampy_hippos.deals.ui.location.SafetyNetScreen
 import com.scampy_hippos.deals.ui.location.ContactMapScreen
 import com.scampy_hippos.deals.viewmodel.LogoutViewModel
 import com.scampy_hippos.deals.ui.components.LogoutConfirmationDialog
@@ -97,6 +98,7 @@ enum class AppNavScreen {
     ANONYMOUS_SUPPORT_CHAT,
     CONTACT_INFO,
     CONTACT_MAP,
+    SAFETY_NET,
     SHARED_NOTES,
     ADMIN_DASHBOARD
 }
@@ -678,7 +680,7 @@ fun DealsApp(
                         currentScreen = AppNavScreen.RESOURCES
                     },
                     onSafetyPlanClick = {
-                        currentScreen = AppNavScreen.CONTACT_MAP
+                        currentScreen = AppNavScreen.SAFETY_NET
                     },
                     onAlertsClick = {
                         currentScreen = AppNavScreen.ALERTS
@@ -1014,6 +1016,30 @@ fun DealsApp(
                     }
                 )
             }
+        }
+
+        // Safety Net: share my location and choose which contacts can see it (from the home screen)
+        AppNavScreen.SAFETY_NET -> {
+            val socialViewModel: SocialViewModel = hiltViewModel()
+            val contacts by socialViewModel.contacts.collectAsState()
+            val currentUserId = authRepository.getCurrentUser()?.uid
+
+            LaunchedEffect(currentUserId) {
+                if (currentUserId != null) socialViewModel.startListeningForContacts(currentUserId)
+            }
+
+            SafetyNetScreen(
+                contacts = contacts,
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onViewMapClick = {
+                    // TODO(location): map of the contacts sharing with me - to be designed
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
         }
 
         // Notes a contact has shared with me (Trusted Users, from Contact Info)

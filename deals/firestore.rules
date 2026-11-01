@@ -175,6 +175,17 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
 
+      // 1g. Who can see my location (Safety Net). Only I can see or change the list, and only my
+      // contacts can be on it. A contact may take themselves off (when either of us removes the other).
+      match /location_viewers/{viewerId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['grantedAt'])
+          && request.resource.data.grantedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/friends/$(viewerId));
+        allow delete: if request.auth != null && (request.auth.uid == userId || request.auth.uid == viewerId);
+      }
+
       // 1f. Private Support Conversation Ownership Links (only the requester can ever see these)
       match /support_conversations/{convId} {
         allow read: if request.auth != null && request.auth.uid == userId;
@@ -218,7 +229,7 @@ service cloud.firestore {
     }
 
     // 3. Real-Time Active Locations Collection
-    // Only the owner, and people the owner has in their own friends list, can see it
+    // Only the owner, and contacts the owner has ticked in Safety Net (and still has as a friend), can see it
     match /active_locations/{locationUserId} {
       function isOwner() {
         return request.auth != null && request.auth.uid == locationUserId;
@@ -227,6 +238,10 @@ service cloud.firestore {
       function isTrustedByOwner() {
         return request.auth != null
           && exists(/databases/$(database)/documents/users/$(locationUserId)/friends/$(request.auth.uid));
+      }
+
+      function isChosenByOwner() {
+        return exists(/databases/$(database)/documents/users/$(locationUserId)/location_viewers/$(request.auth.uid));
       }
 
       function isValidLocation() {
@@ -240,7 +255,7 @@ service cloud.firestore {
           && d.updatedAt == request.time;
       }
 
-      allow read: if isOwner() || isTrustedByOwner();
+      allow read: if isOwner() || (isTrustedByOwner() && isChosenByOwner());
       allow create, update: if isOwner() && isValidLocation();
       allow delete: if isOwner();
     }
