@@ -6,6 +6,7 @@ import com.scampy_hippos.deals.data.model.Meal
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.database.FavoriteRecipeDao
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 
@@ -47,11 +48,57 @@ class RecipeRepository @Inject constructor(
         mergeSearchResults(nameResult.getOrDefault(emptyList()), ingredientResult.getOrDefault(emptyList()))
     }
 
+    /**
+     * Up to [limit] recipes that use the most of [ingredients] (e.g. what's in the pantry, newest
+     * first). TheMealDB's free filter takes one ingredient at a time, so the first few are each
+     * searched and recipes are ranked by how many of them they use. Failed searches are skipped.
+     * Results only carry an id, name and thumbnail - see [lookupRecipe].
+     */
+    suspend fun recipesUsing(ingredients: List<String>, limit: Int): List<Meal> = coroutineScope {
+        val queries = ingredients
+            .map { it.trim().lowercase().replace(Regex("\\s+"), "_") }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(MAX_INGREDIENT_SEARCHES)
+        val perIngredient = queries
+            .map { query -> async { runCatching { apiService.filterByIngredient(query).meals.orEmpty() }.getOrDefault(emptyList()) } }
+            .awaitAll()
+        rankByIngredientMatches(perIngredient, limit)
+    }
+
+    /** Up to [count] different random recipes (fewer if some requests fail). */
+    suspend fun randomRecipes(count: Int): List<Meal> = coroutineScope {
+        List(count) { async { runCatching { apiService.randomRecipe().meals?.firstOrNull() }.getOrNull() } }
+            .awaitAll()
+            .filterNotNull()
+            .filter { it.idMeal.isNotBlank() }
+            .distinctBy { it.idMeal }
+    }
+
     /** The full recipe (ingredients, instructions, category...), or null if TheMealDB doesn't have it. */
     suspend fun lookupRecipe(mealId: String): Meal? =
         apiService.lookupRecipe(mealId).meals?.firstOrNull { it.idMeal.isNotBlank() }
 
     companion object {
+        // Keeps the number of requests small - each pantry ingredient is one search
+        const val MAX_INGREDIENT_SEARCHES = 5
+
+        /**
+         * Recipes appearing in the most of the per-ingredient result lists come first; ties keep
+         * the order they were first seen (so the newest pantry items win).
+         */
+        fun rankByIngredientMatches(perIngredient: List<List<Meal>>, limit: Int): List<Meal> {
+            val firstSeen = LinkedHashMap<String, Meal>()
+            val matches = HashMap<String, Int>()
+            perIngredient.forEach { meals ->
+                meals.filter { it.idMeal.isNotBlank() }.distinctBy { it.idMeal }.forEach { meal ->
+                    firstSeen.putIfAbsent(meal.idMeal, meal)
+                    matches[meal.idMeal] = (matches[meal.idMeal] ?: 0) + 1
+                }
+            }
+            return firstSeen.values.sortedByDescending { matches[it.idMeal] ?: 0 }.take(limit)
+        }
+
         /**
          * Name matches first, then ingredient matches not already listed.
          * Drops entries without an id - they can't be favourited (it's the Room primary key).

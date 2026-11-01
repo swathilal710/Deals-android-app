@@ -276,6 +276,12 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                // A "You can make..." recipe - back returns home
+                onSuggestedRecipeClick = { recipe ->
+                    selectedRecipe = recipe
+                    recipeReturnScreen = AppNavScreen.COVER
+                    currentScreen = AppNavScreen.RECIPE
                 }
             )
         }

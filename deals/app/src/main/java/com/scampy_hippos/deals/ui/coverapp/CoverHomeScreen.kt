@@ -40,6 +40,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
+import com.scampy_hippos.deals.viewmodel.coverVM.RecipeSuggestionsViewModel
+import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import coil.compose.AsyncImage
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 
@@ -70,12 +75,18 @@ fun CoverHomeScreen(
     onGroceryListClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onSuggestedRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
     pantryViewModel: PantryViewModel? =
+        if (LocalInspectionMode.current) null else hiltViewModel(),
+    suggestionsViewModel: RecipeSuggestionsViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     // The same pantry the Pantry screen edits, so this card updates as items are added or removed
     val pantryItems by pantryViewModel?.pantryItems?.collectAsState()
         ?: remember { mutableStateOf(emptyList<PantryItemEntity>()) }
+    // "You can make..." - recipes using what's in the pantry
+    val suggestedRecipes by suggestionsViewModel?.suggestions?.collectAsState()
+        ?: remember { mutableStateOf(emptyList<FavoriteRecipeEntity>()) }
 
     // No Scaffold here: Scaffold's bottomBar slot paints its containerColor behind the bar's
     // transparent gutters (a solid white backing), and reserves fixed space instead of letting
@@ -243,12 +254,13 @@ fun CoverHomeScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        repeat(3) {
-                                            Box(
+                                        repeat(3) { index ->
+                                            SuggestedRecipeTile(
+                                                recipe = suggestedRecipes.getOrNull(index),
+                                                onClick = onSuggestedRecipeClick,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(65.dp)
-                                                    .background(Color.White, RoundedCornerShape(12.dp))
                                             )
                                         }
                                     }
@@ -431,6 +443,34 @@ fun MealButton(title: String) {
             Icon(Icons.Default.Restaurant, contentDescription = null, tint = Navy, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Navy)
+        }
+    }
+}
+
+/**
+ * One of the "You can make..." windows: the recipe's photo filling the white rounded box, or the
+ * plain white box while there's nothing to show (loading, or offline with no favourites).
+ */
+@Composable
+private fun SuggestedRecipeTile(
+    recipe: FavoriteRecipeEntity?,
+    onClick: (FavoriteRecipeEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White, shape)
+            .then(if (recipe != null) Modifier.clickable(onClickLabel = "Open ${recipe.title}") { onClick(recipe) } else Modifier)
+    ) {
+        if (recipe != null && recipe.thumbnail.isNotBlank()) {
+            AsyncImage(
+                model = recipe.thumbnail,
+                contentDescription = recipe.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
