@@ -45,7 +45,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.Meal
-import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
 import com.scampy_hippos.deals.ui.components.PantryMenuButton
 import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
@@ -78,8 +77,8 @@ private val searchCategories = listOf(
 fun SearchScreen(
     onRecipeClick: (Meal) -> Unit = {},
     onHomeClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     // A search typed on the home screen - run once when the screen opens
@@ -105,8 +104,8 @@ fun SearchScreen(
         onSearch = { homeViewModel?.executeSearch() },
         onRecipeClick = onRecipeClick,
         onHomeClick = onHomeClick,
-        onCartClick = onCartClick,
-        onFavoritesClick = onFavoritesClick,
+        onRecipesClick = onRecipesClick,
+        onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick
     )
@@ -119,8 +118,8 @@ fun SearchScreenContent(
     onSearch: () -> Unit = {},
     onRecipeClick: (Meal) -> Unit = {},
     onHomeClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {}
 ) {
@@ -216,16 +215,13 @@ fun SearchScreenContent(
             }
         }
 
-        PantryBottomNavigationBar(
-            selectedTab = 1,
-            onTabSelected = { tab ->
-                when (tab) {
-                    0 -> onHomeClick()
-                    2 -> onCartClick()
-                    3 -> onFavoritesClick()
-                    4 -> onProfileClick()
-                }
-            },
+        CoverBottomBar(
+            selectedTab = CoverTab.SEARCH,
+            onHomeClick = onHomeClick,
+            onSearchClick = {},
+            onRecipesClick = onRecipesClick,
+            onPantryClick = onPantryClick,
+            onProfileClick = onProfileClick,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }

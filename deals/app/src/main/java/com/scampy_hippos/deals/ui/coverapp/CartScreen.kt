@@ -2,31 +2,20 @@ package com.scampy_hippos.deals.ui.coverapp
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -39,15 +28,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.CartItemEntity
-import com.scampy_hippos.deals.ui.theme.Lavender
-import com.scampy_hippos.deals.ui.theme.MintBackground
 import com.scampy_hippos.deals.ui.theme.Navy
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Purple
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 
 // ============================================================================
-// CART SCREEN
+// CART SCREEN ("Grocery List" on the home screen)
 // Shows the local shopping cart (Room). Checkout is the hidden entrance to the
 // safety app, so it stays clickable even when the cart is empty.
 // ============================================================================
@@ -56,7 +44,8 @@ import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 fun CartScreen(
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
@@ -70,7 +59,8 @@ fun CartScreen(
         cartItems = cartItems,
         onHomeClick = onHomeClick,
         onSearchClick = onSearchClick,
-        onFavoritesClick = onFavoritesClick,
+        onRecipesClick = onRecipesClick,
+        onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
         onCheckoutClick = onCheckoutClick,
@@ -85,7 +75,8 @@ fun CartScreenContent(
     cartItems: List<CartItemEntity>,
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
@@ -95,124 +86,114 @@ fun CartScreenContent(
 ) {
     val isEmpty = cartItems.isEmpty()
 
-    Scaffold(
-        containerColor = Color.White,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            CartDealsBottomBar(
-                onHomeClick = onHomeClick,
-                onSearchClick = onSearchClick,
-                onCartClick = {},
-                onFavoritesClick = onFavoritesClick,
-                onProfileClick = onProfileClick
-            )
-        }
-    ) { innerPadding ->
-        Box(
+    // No Scaffold: the green bottom bar floats over the content, like the other cover screens
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Spacer(modifier = Modifier.height(4.dp))
+
+            CoverTopAppBarRow(
+                onTutorialClick = onTutorialClick,
+                onProfileClick = onProfileClick
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Top App Bar Row
-                CartTopAppBarRow(
-                    onTutorialClick = onTutorialClick,
-                    onProfileClick = onProfileClick
+                Text(
+                    text = if (isEmpty) "Grocery List" else "Grocery List (${cartItems.size})",
+                    color = Navy,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
                 )
-
-                if (isEmpty) {
-                    Spacer(modifier = Modifier.weight(0.4f))
-
-                    // Empty Cart Illustration
-                    Image(
-                        painter = painterResource(id = R.drawable.emptyshoppingcart),
-                        contentDescription = "Empty Cart Illustration",
-                        modifier = Modifier.size(120.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Empty Cart Message
-                    Text(
-                        text = "Your cart is currently empty!\nGo to home or search to find amazing deals.",
-                        color = Navy,
-                        fontSize = 19.sp,
-                        lineHeight = 22.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-
-                    Spacer(modifier = Modifier.weight(0.5f))
-                } else {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "My Cart (${cartItems.size})",
-                            color = Navy,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = onClearCart) {
-                            Text("Clear all", color = Purple, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        // Leaves room so the last row isn't hidden behind the Checkout button
-                        contentPadding = PaddingValues(top = 4.dp, bottom = 72.dp)
-                    ) {
-                        items(cartItems, key = { it.id }) { item ->
-                            CartItemRow(
-                                item = item,
-                                onCheckedChange = { checked -> onToggleItem(item, checked) },
-                                onDelete = { onDeleteItem(item) }
-                            )
-                        }
+                if (!isEmpty) {
+                    TextButton(onClick = onClearCart) {
+                        Text("Clear all", color = Purple, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            // Checkout Button positioned closer to the bottom bar on the right.
-            // Looks greyed out while the cart is empty, but always stays clickable (hidden entrance).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = 16.dp, bottom = 16.dp),
-                contentAlignment = Alignment.BottomEnd
-            ) {
-                Button(
-                    onClick = onCheckoutClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isEmpty) Color(0xFFE0E0E0) else Purple, // Muted grey when empty
-                        contentColor = if (isEmpty) Color(0xFF9E9E9E) else White
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                    modifier = Modifier.height(46.dp)
+            if (isEmpty) {
+                Spacer(modifier = Modifier.weight(0.4f))
+
+                Image(
+                    painter = painterResource(id = R.drawable.emptyshoppingcart),
+                    contentDescription = "Empty grocery list",
+                    modifier = Modifier.size(120.dp)
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Your grocery list is empty!\nAdd ingredients from a recipe to fill it up.",
+                    color = Navy,
+                    fontSize = 19.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+
+                Spacer(modifier = Modifier.weight(0.6f))
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    // Room for the Checkout button and the floating bottom bar below the last row
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 160.dp)
                 ) {
-                    Text(
-                        text = "Checkout",
-                        fontSize = 15.sp
-                    )
+                    items(cartItems, key = { it.id }) { item ->
+                        CartItemRow(
+                            item = item,
+                            onCheckedChange = { checked -> onToggleItem(item, checked) },
+                            onDelete = { onDeleteItem(item) }
+                        )
+                    }
                 }
             }
         }
+
+        // Checkout sits just above the bottom bar. Greyed out while the cart is empty, but always
+        // clickable (hidden entrance).
+        Button(
+            onClick = onCheckoutClick,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isEmpty) Color(0xFFE0E0E0) else Purple,
+                contentColor = if (isEmpty) Color(0xFF9E9E9E) else White
+            ),
+            shape = RoundedCornerShape(16.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 100.dp)
+                .height(46.dp)
+        ) {
+            Text(text = "Checkout", fontSize = 15.sp)
+        }
+
+        CoverBottomBar(
+            selectedTab = CoverTab.NONE,
+            onHomeClick = onHomeClick,
+            onSearchClick = onSearchClick,
+            onRecipesClick = onRecipesClick,
+            onPantryClick = onPantryClick,
+            onProfileClick = onProfileClick,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -228,7 +209,7 @@ private fun CartItemRow(
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MintBackground.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = PaleLavenderCard),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -269,179 +250,6 @@ private fun CartItemRow(
                 )
             }
         }
-    }
-}
-
-// ============================================================================
-// TOP APP BAR ROW COMPONENT (also used by the Favourites screen)
-// ============================================================================
-
-@Composable
-internal fun CartTopAppBarRow(
-    onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
-) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .shadow(12.dp, RoundedCornerShape(14.dp))
-                    .background(Purple, RoundedCornerShape(14.dp))
-                    .clickable { isMenuExpanded = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Menu,
-                    contentDescription = "Menu",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            DropdownMenu(
-                expanded = isMenuExpanded,
-                onDismissRequest = { isMenuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("App Tutorial") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onTutorialClick()
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.PersonOutline,
-                            contentDescription = null
-                        )
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.PersonOutline,
-                            contentDescription = null
-                        )
-                    }
-                )
-            }
-        }
-
-        IconButton(
-            onClick = { },
-            modifier = Modifier
-                .size(48.dp)
-                .shadow(12.dp, CircleShape)
-                .background(Lavender, CircleShape)
-        ) {
-            Icon(
-                imageVector = Icons.Default.NotificationsNone,
-                contentDescription = "Notifications",
-                tint = Color.White,
-                modifier = Modifier.size(25.dp)
-            )
-        }
-    }
-}
-
-// ============================================================================
-// BOTTOM BAR WITH OPAQUE CART BUTTON (also used by the Favourites screen)
-// ============================================================================
-
-@Composable
-internal fun CartDealsBottomBar(
-    onHomeClick: () -> Unit,
-    onSearchClick: () -> Unit,
-    onCartClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
-    onProfileClick: () -> Unit,
-    interactive: Boolean = true
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(90.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    color = Navy.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)
-                )
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceAround
-        ) {
-            CartNavigationCircle(icon = Icons.Default.Home, contentDescription = "Home", enabled = interactive, onClick = onHomeClick)
-            CartNavigationCircle(icon = Icons.Default.Search, contentDescription = "Search", enabled = interactive, onClick = onSearchClick)
-            Spacer(Modifier.width(62.dp))
-            CartNavigationCircle(icon = Icons.Default.FavoriteBorder, contentDescription = "Favorites", enabled = interactive, onClick = onFavoritesClick)
-            CartNavigationCircle(icon = Icons.Default.PersonOutline, contentDescription = "Profile", enabled = interactive, onClick = onProfileClick)
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(62.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            FloatingActionButton(
-                onClick = {
-                    if (interactive) onCartClick()
-                },
-                modifier = Modifier.size(62.dp),
-                shape = CircleShape,
-                containerColor = MintBackground.copy(1.0f), // Fully opaque background color
-                contentColor = White
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ShoppingCart,
-                    contentDescription = "Cart",
-                    tint = White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CartNavigationCircle(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .size(50.dp)
-            .shadow(8.dp, CircleShape)
-            .background(Purple, CircleShape)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = White,
-            modifier = Modifier.size(27.dp)
-        )
     }
 }
 

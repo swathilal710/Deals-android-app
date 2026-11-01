@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.ui.components.PantryAddButton
-import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
 import com.scampy_hippos.deals.ui.components.PantryMenuButton
 import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
@@ -64,8 +63,7 @@ import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 fun PantryScreen(
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     pantryViewModel: PantryViewModel? =
@@ -78,8 +76,7 @@ fun PantryScreen(
         pantryItems = pantryItems,
         onHomeClick = onHomeClick,
         onSearchClick = onSearchClick,
-        onCartClick = onCartClick,
-        onFavoritesClick = onFavoritesClick,
+        onRecipesClick = onRecipesClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
         onAddItem = { name, quantity ->
@@ -96,8 +93,7 @@ fun PantryScreenContent(
     pantryItems: List<PantryItemEntity>,
     onHomeClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onCartClick: () -> Unit = {},
-    onFavoritesClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
     onAddItem: (name: String, quantity: String) -> Unit = { _, _ -> },
@@ -235,21 +231,14 @@ fun PantryScreenContent(
         }
 
         // Sticky floating nav bar - overlays the scrollable content instead of docking in a
-        // Scaffold slot. Visual slots match PantryCoverChrome's Home/Search/Recipes/Pantry/Profile
-        // bar; Recipes carries Cart's action and Pantry carries Favorites' action, keeping every
-        // existing navigation path (including the Profile slot's secure-entrance trigger) reachable.
-        // selectedTab = 3 (Pantry) highlights the screen the user is actually on.
-        PantryBottomNavigationBar(
-            selectedTab = 3,
-            onTabSelected = { tab ->
-                when (tab) {
-                    0 -> onHomeClick()
-                    1 -> onSearchClick()
-                    2 -> onCartClick()
-                    3 -> onFavoritesClick()
-                    4 -> onProfileClick()
-                }
-            },
+        // Scaffold slot. Pantry is highlighted since that's where the user is.
+        CoverBottomBar(
+            selectedTab = CoverTab.PANTRY,
+            onHomeClick = onHomeClick,
+            onSearchClick = onSearchClick,
+            onRecipesClick = onRecipesClick,
+            onPantryClick = {},
+            onProfileClick = onProfileClick,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }

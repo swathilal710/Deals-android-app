@@ -41,11 +41,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.LocalIngredient
-import com.scampy_hippos.deals.ui.theme.Lavender
-import com.scampy_hippos.deals.ui.theme.MintBackground
+import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
-import com.scampy_hippos.deals.ui.theme.PaleMint
+import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Purple
+import com.scampy_hippos.deals.ui.theme.SoftGreenHeader
 import com.scampy_hippos.deals.ui.theme.White
 import com.scampy_hippos.deals.viewmodel.coverVM.FavoriteRecipesViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.RecipeDetailsState
@@ -67,6 +67,11 @@ import kotlinx.coroutines.flow.flowOf
 fun RecipeScreen(
     recipe: FavoriteRecipeEntity,
     onBack: () -> Unit,
+    onHomeClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     favoritesViewModel: FavoriteRecipesViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel(),
     cartViewModel: ShoppingCartViewModel? =
@@ -94,6 +99,11 @@ fun RecipeScreen(
         isLoading = current.isLoading,
         loadFailed = current.loadFailed,
         onBack = onBack,
+        onHomeClick = onHomeClick,
+        onSearchClick = onSearchClick,
+        onRecipesClick = onRecipesClick,
+        onPantryClick = onPantryClick,
+        onProfileClick = onProfileClick,
         onToggleSaved = {
             if (isSaved) favoritesViewModel?.removeAsFavorite(shown.mealId)
             else favoritesViewModel?.saveAsFavorite(shown)
@@ -103,7 +113,7 @@ fun RecipeScreen(
             val count = shown.ingredients.size
             Toast.makeText(
                 context,
-                if (count == 1) "Added 1 ingredient to your cart" else "Added $count ingredients to your cart",
+                if (count == 1) "Added 1 ingredient to your grocery list" else "Added $count ingredients to your grocery list",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -117,16 +127,25 @@ fun RecipeScreenContent(
     isLoading: Boolean = false,
     loadFailed: Boolean = false,
     onBack: () -> Unit = {},
+    onHomeClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
+    onRecipesClick: () -> Unit = {},
+    onPantryClick: () -> Unit = {},
+    onProfileClick: () -> Unit = {},
     onToggleSaved: () -> Unit = {},
     onAddToCart: () -> Unit = {}
 ) {
     val steps = remember(recipe.instructions) { instructionSteps(recipe.instructions) }
     val cookingTime = remember(recipe.instructions) { estimatedCookingMinutes(recipe.instructions) }
 
-    Scaffold(
-        containerColor = Color.White,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
+    // No Scaffold: the green bottom bar floats over the content, like the other cover screens
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .background(Color.White)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
             RecipeTopBar(
                 title = recipe.title.ifBlank { "Untitled recipe" },
                 isSaved = isSaved,
@@ -135,84 +154,94 @@ fun RecipeScreenContent(
                 onBack = onBack,
                 onToggleSaved = onToggleSaved
             )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            Spacer(modifier = Modifier.height(0.dp))
 
-            RecipeImage(url = recipe.thumbnail, title = recipe.title)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Spacer(modifier = Modifier.height(0.dp))
 
-            // Category, country and time - each only when known
-            val category = recipe.category.takeIf { it.isKnown() }
-            val country = recipe.area.takeIf { it.isKnown() }
-            if (category != null || country != null || cookingTime != null) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    category?.let { RecipeTag(Icons.Default.Restaurant, it) }
-                    country?.let { RecipeTag(Icons.Default.Public, it) }
-                    cookingTime?.let { RecipeTag(Icons.Default.Schedule, formatCookingTime(it)) }
+                RecipeImage(url = recipe.thumbnail, title = recipe.title)
+
+                // Category, country and time - each only when known
+                val category = recipe.category.takeIf { it.isKnown() }
+                val country = recipe.area.takeIf { it.isKnown() }
+                if (category != null || country != null || cookingTime != null) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        category?.let { RecipeTag(Icons.Default.Restaurant, it) }
+                        country?.let { RecipeTag(Icons.Default.Public, it) }
+                        cookingTime?.let { RecipeTag(Icons.Default.Schedule, formatCookingTime(it)) }
+                    }
                 }
-            }
 
-            if (isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = Purple)
-                }
-            } else if (loadFailed) {
-                Text(
-                    text = "Couldn't load this recipe. Check your connection and try again.",
-                    color = Navy,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                RecipeSection(title = "Ingredients") {
-                    if (recipe.ingredients.isEmpty()) {
-                        SectionPlaceholder("No ingredients listed.")
-                    } else {
-                        recipe.ingredients.forEach { IngredientRow(it) }
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick = onAddToCart,
-                            colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = White),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                        ) {
-                            Icon(Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Add ingredients to cart", fontSize = 15.sp)
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Purple)
+                    }
+                } else if (loadFailed) {
+                    Text(
+                        text = "Couldn't load this recipe. Check your connection and try again.",
+                        color = Navy,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    RecipeSection(title = "Ingredients") {
+                        if (recipe.ingredients.isEmpty()) {
+                            SectionPlaceholder("No ingredients listed.")
+                        } else {
+                            recipe.ingredients.forEach { IngredientRow(it) }
+                            Spacer(Modifier.height(4.dp))
+                            Button(
+                                onClick = onAddToCart,
+                                colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = White),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                            ) {
+                                Icon(Icons.Default.AddShoppingCart, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Add to grocery list", fontSize = 15.sp)
+                            }
+                        }
+                    }
+
+                    RecipeSection(title = "Instructions") {
+                        if (steps.isEmpty()) {
+                            SectionPlaceholder("No instructions provided.")
+                        } else {
+                            steps.forEachIndexed { index, step -> InstructionStep(number = index + 1, text = step) }
                         }
                     }
                 }
 
-                RecipeSection(title = "Instructions") {
-                    if (steps.isEmpty()) {
-                        SectionPlaceholder("No instructions provided.")
-                    } else {
-                        steps.forEachIndexed { index, step -> InstructionStep(number = index + 1, text = step) }
-                    }
-                }
+                // Room for the floating bottom bar below the last section
+                Spacer(modifier = Modifier.height(84.dp))
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
+
+        CoverBottomBar(
+            selectedTab = CoverTab.NONE,
+            onHomeClick = onHomeClick,
+            onSearchClick = onSearchClick,
+            onRecipesClick = onRecipesClick,
+            onPantryClick = onPantryClick,
+            onProfileClick = onProfileClick,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -272,7 +301,6 @@ private fun RecipeTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -306,12 +334,12 @@ private fun RecipeTopBar(
             modifier = Modifier
                 .size(48.dp)
                 .shadow(12.dp, CircleShape)
-                .background(Lavender, CircleShape)
+                .background(Purple, CircleShape)
         ) {
             Icon(
                 imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = if (isSaved) "Remove from favourites" else "Add to favourites",
-                tint = if (isSaved) Purple else White
+                tint = White
             )
         }
     }
@@ -324,7 +352,7 @@ private fun RecipeImage(url: String, title: String) {
         .aspectRatio(4f / 3f)
         .shadow(8.dp, RoundedCornerShape(18.dp))
         .clip(RoundedCornerShape(18.dp))
-        .background(PaleMint)
+        .background(SoftGreenHeader)
 
     if (url.isBlank()) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -344,8 +372,7 @@ private fun RecipeImage(url: String, title: String) {
 private fun RecipeTag(icon: ImageVector, text: String) {
     Row(
         modifier = Modifier
-            .shadow(8.dp, RoundedCornerShape(14.dp))
-            .background(PaleMint, RoundedCornerShape(14.dp))
+            .background(LightPurple, RoundedCornerShape(20.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -359,7 +386,7 @@ private fun RecipeTag(icon: ImageVector, text: String) {
 private fun RecipeSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MintBackground.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = PaleLavenderCard),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
