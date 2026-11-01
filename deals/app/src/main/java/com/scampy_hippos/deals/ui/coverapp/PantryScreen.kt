@@ -38,12 +38,15 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.model.PantryUnits
+import com.scampy_hippos.deals.data.model.amountText
 import com.scampy_hippos.deals.ui.components.PantryAddButton
 import com.scampy_hippos.deals.ui.components.PantryMenuButton
 import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
@@ -56,7 +59,7 @@ import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 // ============================================================================
 // PANTRY SCREEN
 // Food the user has at home (Room, device only). Same functionality as before:
-// add an item with an optional amount, edit or remove it, or clear the lot.
+// add an item with an optional amount and unit, edit or remove it, or clear the lot.
 // ============================================================================
 
 @Composable
@@ -79,8 +82,8 @@ fun PantryScreen(
         onRecipesClick = onRecipesClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
-        onAddItem = { name, quantity ->
-            pantryViewModel?.addNewIngredient(PantryItemEntity(ingredientName = name, quantity = quantity))
+        onAddItem = { name, quantity, unit ->
+            pantryViewModel?.addNewIngredient(PantryItemEntity(ingredientName = name, quantity = quantity, unit = unit))
         },
         onEditItem = { item -> pantryViewModel?.adjustStockQuantity(item) },
         onDeleteItem = { item -> pantryViewModel?.deleteFromPantry(item) },
@@ -96,7 +99,7 @@ fun PantryScreenContent(
     onRecipesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
-    onAddItem: (name: String, quantity: String) -> Unit = { _, _ -> },
+    onAddItem: (name: String, quantity: String, unit: String) -> Unit = { _, _, _ -> },
     onEditItem: (PantryItemEntity) -> Unit = {},
     onDeleteItem: (PantryItemEntity) -> Unit = {},
     onClearPantry: () -> Unit = {}
@@ -245,7 +248,7 @@ fun PantryScreenContent(
 
     if (showAddDialog) {
         AddPantryItemDialog(
-            onAdd = { name, quantity -> onAddItem(name, quantity) },
+            onAdd = { name, quantity, unit -> onAddItem(name, quantity, unit) },
             onDismiss = { showAddDialog = false }
         )
     }
@@ -376,13 +379,14 @@ private fun PantryCategoryHeader(
 
 @Composable
 private fun AddPantryItemDialog(
-    onAdd: (name: String, quantity: String) -> Unit,
+    onAdd: (name: String, quantity: String, unit: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
     val quantityFocus = remember { FocusRequester() }
     var name by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf(PantryUnits.NONE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -401,15 +405,13 @@ private fun AddPantryItemDialog(
                     ),
                     keyboardActions = KeyboardActions(onNext = { quantityFocus.requestFocus() })
                 )
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it },
-                    label = { Text("Amount") },
-                    placeholder = { Text("e.g. 2 lbs, 3 cans") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier.focusRequester(quantityFocus)
+                PantryAmountFields(
+                    quantity = quantity,
+                    onQuantityChange = { quantity = it },
+                    unit = unit,
+                    onUnitChange = { unit = it },
+                    onDone = { focusManager.clearFocus() },
+                    quantityModifier = Modifier.focusRequester(quantityFocus)
                 )
             }
         },
@@ -417,7 +419,7 @@ private fun AddPantryItemDialog(
             TextButton(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onAdd(name.trim(), quantity.trim())
+                        onAdd(name.trim(), quantity.trim(), unit)
                         onDismiss()
                     }
                 },
@@ -428,6 +430,66 @@ private fun AddPantryItemDialog(
             TextButton(onClick = onDismiss) { Text("Cancel", color = Navy) }
         }
     )
+}
+
+// ============================================================================
+// AMOUNT + UNIT FIELDS (shared by the add and edit dialogs)
+// ============================================================================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PantryAmountFields(
+    quantity: String,
+    onQuantityChange: (String) -> Unit,
+    unit: String,
+    onUnitChange: (String) -> Unit,
+    onDone: () -> Unit = {},
+    quantityModifier: Modifier = Modifier
+) {
+    var unitMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = quantity,
+            onValueChange = onQuantityChange,
+            label = { Text("Amount") },
+            placeholder = { Text("e.g. 2") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            modifier = quantityModifier.weight(1f)
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = unitMenuExpanded,
+            onExpandedChange = { unitMenuExpanded = it },
+            modifier = Modifier.weight(1f)
+        ) {
+            OutlinedTextField(
+                value = PantryUnits.label(unit),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Unit") },
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitMenuExpanded) },
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+            )
+            ExposedDropdownMenu(
+                expanded = unitMenuExpanded,
+                onDismissRequest = { unitMenuExpanded = false }
+            ) {
+                PantryUnits.all.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(PantryUnits.label(option)) },
+                        onClick = {
+                            onUnitChange(option)
+                            unitMenuExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
 }
 
 // ============================================================================
@@ -464,8 +526,9 @@ private fun PantryItemRow(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            if (item.quantity.isNotBlank()) {
-                Text(text = item.quantity, color = Navy.copy(alpha = 0.7f), fontSize = 13.sp)
+            val amount = item.amountText()
+            if (amount.isNotBlank()) {
+                Text(text = amount, color = Navy.copy(alpha = 0.7f), fontSize = 13.sp)
             }
         }
 
@@ -484,8 +547,13 @@ private fun EditPantryItemDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Items saved before units existed ("2 lbs") open as "2" + "lb" where the unit is recognised
+    val initialAmount = remember(item.id) {
+        if (item.unit.isBlank()) PantryUnits.splitAmount(item.quantity) else item.quantity to item.unit
+    }
     var name by remember(item.id) { mutableStateOf(item.ingredientName) }
-    var quantity by remember(item.id) { mutableStateOf(item.quantity) }
+    var quantity by remember(item.id) { mutableStateOf(initialAmount.first) }
+    var unit by remember(item.id) { mutableStateOf(initialAmount.second) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -499,12 +567,11 @@ private fun EditPantryItemDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
                 )
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it },
-                    label = { Text("Amount") },
-                    placeholder = { Text("e.g. 2 lbs, 3 cans") },
-                    singleLine = true
+                PantryAmountFields(
+                    quantity = quantity,
+                    onQuantityChange = { quantity = it },
+                    unit = unit,
+                    onUnitChange = { unit = it }
                 )
                 TextButton(onClick = onDelete) {
                     Text("Delete item", color = Color(0xFFD32F2F))
@@ -513,7 +580,7 @@ private fun EditPantryItemDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(item.copy(ingredientName = name.trim(), quantity = quantity.trim())) },
+                onClick = { onSave(item.copy(ingredientName = name.trim(), quantity = quantity.trim(), unit = unit)) },
                 enabled = name.isNotBlank()
             ) { Text("Save", color = if (name.isNotBlank()) Purple else Color.Gray) }
         },
@@ -539,7 +606,7 @@ fun PantryScreenWithItemsPreview() {
     PantryScreenContent(
         pantryItems = listOf(
             PantryItemEntity(id = 1, ingredientName = "Eggs", quantity = "6"),
-            PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2 lbs"),
+            PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2", unit = "lb"),
             PantryItemEntity(id = 3, ingredientName = "Olive oil", quantity = "")
         )
     )

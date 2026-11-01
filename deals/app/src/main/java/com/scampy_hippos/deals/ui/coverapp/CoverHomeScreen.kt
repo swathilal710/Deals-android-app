@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.model.amountText
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.RecipeSuggestionsViewModel
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
@@ -492,10 +493,11 @@ private fun HomePantrySummary(items: List<PantryItemEntity>) {
     }
 }
 
-// "6" is shown as "x6" like the design; amounts with words ("2 lbs") are shown as typed
-private fun pantryAmountText(quantity: String): String {
-    val trimmed = quantity.trim()
-    return if (trimmed.isNotEmpty() && trimmed.all { it.isDigit() }) "x$trimmed" else trimmed
+// A plain count ("6") is shown as "x6" like the design; anything with a unit as "2 lb"
+private fun pantryAmountText(item: PantryItemEntity): String {
+    val trimmed = item.quantity.trim()
+    val isPlainCount = item.unit.isBlank() && trimmed.isNotEmpty() && trimmed.all { it.isDigit() }
+    return if (isPlainCount) "x$trimmed" else item.amountText()
 }
 
 @Composable
@@ -524,7 +526,7 @@ private fun HomePantryItemRow(item: PantryItemEntity) {
             )
             // Always present (even when blank) so every row is the same height
             Text(
-                text = pantryAmountText(item.quantity),
+                text = pantryAmountText(item),
                 fontSize = 11.sp,
                 color = Color.Gray,
                 maxLines = 1,
@@ -559,7 +561,7 @@ fun HomePantrySummaryPreview() {
         HomePantrySummary(
             listOf(
                 PantryItemEntity(id = 1, ingredientName = "Eggs", quantity = "6", addedAtTimestamp = 3),
-                PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2 lbs", addedAtTimestamp = 2),
+                PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2", unit = "lb", addedAtTimestamp = 2),
                 PantryItemEntity(id = 3, ingredientName = "Spinach", quantity = "", addedAtTimestamp = 1)
             )
         )
