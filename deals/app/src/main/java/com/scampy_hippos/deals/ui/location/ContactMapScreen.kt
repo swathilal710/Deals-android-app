@@ -64,7 +64,7 @@ private const val CONTACT_ZOOM = 15f
 
 /**
  * Shows a trusted contact's shared location on Google Maps, plus a switch to share your own.
- * The contact's pin only appears if they're sharing AND have you in their trusted contacts
+ * The contact's pin only appears if they're sharing AND have ticked you in their Safety Net
  * (enforced by the active_locations Firestore rule).
  */
 @Composable
@@ -217,7 +217,7 @@ fun ContactMapScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Share my location", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy)
                         Text(
-                            text = if (isSharing) "Your trusted contacts can see you while the app is open"
+                            text = if (isSharing) "Contacts you've chosen in Safety Net can see you while the app is open"
                                 else "Off - your location isn't shared",
                             fontSize = 11.sp,
                             color = Navy.copy(alpha = 0.7f)

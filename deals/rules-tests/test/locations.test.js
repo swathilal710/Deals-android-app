@@ -1,7 +1,8 @@
-// active_locations and safety_status: only the owner and people in the owner's friends list.
+// active_locations: only the owner, and contacts the owner has ticked in Safety Net
+// (users/{owner}/location_viewers). safety_status: the owner and anyone in the owner's friends list.
 import { describe, test } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { firestoreAs, firestoreSignedOut, seed, seedFriend, seedFriends, useRulesTestEnvironment } from './helpers.js';
 
 useRulesTestEnvironment();
@@ -26,16 +27,30 @@ async function seedOwnersLocation() {
   await seed((db) => setDoc(locationDoc(db), { ...validLocation(OWNER), updatedAt: new Date() }));
 }
 
+const viewerDoc = (db, viewer, owner = OWNER) => doc(db, 'users', owner, 'location_viewers', viewer);
+const viewers = (db, owner = OWNER) => collection(db, 'users', owner, 'location_viewers');
+
+/** The owner has ticked [viewer] in Safety Net */
+const seedViewer = (viewer, owner = OWNER) =>
+  seed((db) => setDoc(viewerDoc(db, viewer, owner), { grantedAt: new Date() }));
+
 describe('active_locations: who can see a location', () => {
   test('the owner can see their own location', async () => {
     await seedOwnersLocation();
     await assertSucceeds(getDoc(locationDoc(firestoreAs(OWNER))));
   });
 
-  test("someone in the owner's friends list can see it", async () => {
+  test('a contact the owner has ticked can see it', async () => {
     await seedOwnersLocation();
     await seedFriends(OWNER, FRIEND);
+    await seedViewer(FRIEND);
     await assertSucceeds(getDoc(locationDoc(firestoreAs(FRIEND))));
+  });
+
+  test("a contact the owner hasn't ticked cannot see it", async () => {
+    await seedOwnersLocation();
+    await seedFriends(OWNER, FRIEND);
+    await assertFails(getDoc(locationDoc(firestoreAs(FRIEND))));
   });
 
   test('a stranger cannot see it', async () => {
@@ -54,9 +69,10 @@ describe('active_locations: who can see a location', () => {
     await assertFails(getDoc(locationDoc(firestoreAs(STRANGER))));
   });
 
-  test('once the owner removes a friend, that person loses access', async () => {
+  test('once the owner removes a friend, that person loses access - even if still ticked', async () => {
     await seedOwnersLocation();
     await seedFriend(FRIEND, OWNER); // the ex-friend still has the owner listed on their side
+    await seedViewer(FRIEND);        // and the tick was left behind
     await assertFails(getDoc(locationDoc(firestoreAs(FRIEND))));
   });
 });
@@ -101,6 +117,61 @@ describe('active_locations: who can change a location', () => {
     await seedFriends(OWNER, FRIEND);
     await assertFails(deleteDoc(locationDoc(firestoreAs(FRIEND))));
     await assertSucceeds(deleteDoc(locationDoc(firestoreAs(OWNER))));
+  });
+});
+
+describe('location_viewers: choosing who can see your location', () => {
+  const grant = () => ({ grantedAt: serverTimestamp() });
+
+  test('you can tick and untick your own contacts', async () => {
+    await seedFriends(OWNER, FRIEND);
+    const db = firestoreAs(OWNER);
+    await assertSucceeds(setDoc(viewerDoc(db, FRIEND), grant()));
+    await assertSucceeds(getDocs(viewers(db)));
+    await assertSucceeds(deleteDoc(viewerDoc(db, FRIEND)));
+  });
+
+  test("you can only tick people in your contacts", async () => {
+    await seedFriend(STRANGER, OWNER); // one-sided
+    await assertFails(setDoc(viewerDoc(firestoreAs(OWNER), STRANGER), grant()));
+  });
+
+  test('nobody can add themselves to your list, even a contact', async () => {
+    await seedFriends(OWNER, FRIEND);
+    await assertFails(setDoc(viewerDoc(firestoreAs(FRIEND), FRIEND), grant()));
+    await assertFails(setDoc(viewerDoc(firestoreAs(STRANGER), STRANGER), grant()));
+  });
+
+  test('only you can see who is on your list', async () => {
+    await seedFriends(OWNER, FRIEND);
+    await seedViewer(FRIEND);
+    await assertFails(getDocs(viewers(firestoreAs(FRIEND))));
+    await assertFails(getDoc(viewerDoc(firestoreAs(FRIEND), FRIEND)));
+    await assertFails(getDocs(viewers(firestoreSignedOut())));
+  });
+
+  test('the entry holds only the server time it was granted', async () => {
+    await seedFriends(OWNER, FRIEND);
+    const db = firestoreAs(OWNER);
+    await assertFails(setDoc(viewerDoc(db, FRIEND), { grantedAt: new Date() }));
+    await assertFails(setDoc(viewerDoc(db, FRIEND), { ...grant(), note: 'x' }));
+  });
+
+  test('a contact can take themselves off your list (when the friendship ends), but not anyone else', async () => {
+    await seedFriends(OWNER, FRIEND);
+    await seedViewer(FRIEND);
+    await seedViewer(STRANGER);
+    await assertFails(deleteDoc(viewerDoc(firestoreAs(FRIEND), STRANGER)));
+    await assertSucceeds(deleteDoc(viewerDoc(firestoreAs(FRIEND), FRIEND)));
+  });
+
+  test('unticking a contact stops them seeing your location', async () => {
+    await seedOwnersLocation();
+    await seedFriends(OWNER, FRIEND);
+    await seedViewer(FRIEND);
+    await assertSucceeds(getDoc(locationDoc(firestoreAs(FRIEND))));
+    await deleteDoc(viewerDoc(firestoreAs(OWNER), FRIEND));
+    await assertFails(getDoc(locationDoc(firestoreAs(FRIEND))));
   });
 });
 

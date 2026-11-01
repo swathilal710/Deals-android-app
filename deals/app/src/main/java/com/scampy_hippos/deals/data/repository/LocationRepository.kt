@@ -17,6 +17,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.firebase.Firebase
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import com.scampy_hippos.deals.data.network.LocationPayload
@@ -35,6 +36,10 @@ class LocationRepository @Inject constructor(@ApplicationContext context: Contex
     private val firestore: FirebaseFirestore get() = Firebase.firestore("scampiehipposdeals")
 
     private fun locationDoc(userId: String) = firestore.collection("active_locations").document(userId)
+
+    // users/{ownerId}/location_viewers/{viewerId}: the contacts the owner lets see their location
+    private fun viewersCollection(ownerId: String) =
+        firestore.collection("users").document(ownerId).collection("location_viewers")
 
     /**
      * True if the user has granted precise or approximate location.
@@ -200,6 +205,51 @@ class LocationRepository @Inject constructor(@ApplicationContext context: Contex
 
         // Detaches the listener when the collector stops, to save data/battery
         awaitClose { registration.remove() }
+    }
+
+    /**
+     * Ids of the contacts [ownerId] has chosen to share their location with. Updates live,
+     * including straight after [setLocationViewer] (Firestore applies local writes immediately).
+     */
+    fun listenToLocationViewers(ownerId: String): Flow<Set<String>> = callbackFlow {
+        if (ownerId.isBlank()) {
+            trySend(emptySet())
+            close()
+            return@callbackFlow
+        }
+        val registration = viewersCollection(ownerId).addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                println("LOCATION ERROR: Viewer listener failed -> ${error.message}")
+                close(error)
+                return@addSnapshotListener
+            }
+            trySend(snapshot?.documents?.map { it.id }?.toSet() ?: emptySet())
+        }
+        awaitClose { registration.remove() }
+    }
+
+    /**
+     * Lets [viewerId] see [ownerId]'s location, or takes that away. The viewer must also be in the
+     * owner's contacts - the active_locations rule checks both.
+     */
+    fun setLocationViewer(
+        ownerId: String,
+        viewerId: String,
+        canView: Boolean,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        if (ownerId.isBlank() || viewerId.isBlank()) {
+            onComplete(false)
+            return
+        }
+        val viewerDoc = viewersCollection(ownerId).document(viewerId)
+        val write = if (canView) viewerDoc.set(mapOf("grantedAt" to FieldValue.serverTimestamp())) else viewerDoc.delete()
+        write
+            .addOnSuccessListener { onComplete(true) }
+            .addOnFailureListener { e ->
+                println("FIRESTORE ERROR: Failed to update location access -> ${e.message}")
+                onComplete(false)
+            }
     }
 
     companion object {

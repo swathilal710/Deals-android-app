@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.scampy_hippos.deals.data.model.UploadedFile
 import com.scampy_hippos.deals.data.model.User
 import com.scampy_hippos.deals.data.model.CartItemEntity
@@ -22,7 +24,7 @@ import com.scampy_hippos.deals.data.model.RecipeTypeConverters
         FavoriteRecipeEntity::class,
         PantryItemEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 // TODO(database): Review before real users have data on their phones.
@@ -43,6 +45,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pantryItemDao(): PantryItemDao
 
     companion object {
+        /** Adds pantry units without wiping the database (the destructive fallback would). */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pantry_items ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -53,6 +62,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "auth_database"
                 )
+                    .addMigrations(MIGRATION_7_8)
                     .fallbackToDestructiveMigration(true)
                     .build()
                 INSTANCE = instance

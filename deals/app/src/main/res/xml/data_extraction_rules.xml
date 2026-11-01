@@ -2,13 +2,16 @@
    Backup rules for Android 12 and higher.
    See https://developer.android.com/about/versions/12/backup-restore#xml-changes
    Databases (the Firestore offline cache with chats/contacts, and the Room database) are never
-   backed up or copied to a new phone during device transfer.
+   backed up or copied to a new phone during device transfer. Neither is the private browser's
+   WebView data (app_webview), in case anything is left from a session that was cut short.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="database" path="." />
+        <exclude domain="root" path="app_webview/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="." />
+        <exclude domain="root" path="app_webview/" />
     </device-transfer>
 </data-extraction-rules>

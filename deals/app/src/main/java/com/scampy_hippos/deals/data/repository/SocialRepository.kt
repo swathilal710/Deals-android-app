@@ -181,6 +181,9 @@ class SocialRepository @Inject constructor() {
             delete(friendRef(friendId, currentUserId))
             delete(myRequestRef)
             delete(requestRef(friendId, currentUserId))
+            // Neither can see the other's location any more, even if they're added back later
+            delete(locationViewerRef(currentUserId, friendId))
+            delete(locationViewerRef(friendId, currentUserId))
         }.commit()
             .addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e ->
@@ -188,6 +191,7 @@ class SocialRepository @Inject constructor() {
                 firestore.batch().apply {
                     delete(myFriendRef)
                     delete(myRequestRef)
+                    delete(locationViewerRef(currentUserId, friendId))
                 }.commit()
                     .addOnSuccessListener { onResult(true, null) }
                     .addOnFailureListener { fallbackErr -> onResult(false, fallbackErr.localizedMessage) }
@@ -199,6 +203,9 @@ class SocialRepository @Inject constructor() {
 
     private fun friendRef(ownerId: String, friendId: String) =
         firestore.collection("users").document(ownerId).collection("friends").document(friendId)
+
+    private fun locationViewerRef(ownerId: String, viewerId: String) =
+        firestore.collection("users").document(ownerId).collection("location_viewers").document(viewerId)
 
     fun listenToIncomingRequests(currentUserId: String, onUpdate: (List<String>) -> Unit) {
         if (currentUserId.isBlank()) {
