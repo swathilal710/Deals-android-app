@@ -23,4 +23,14 @@ interface MealApiService {
     suspend fun lookupRecipe(
         @Query("i") mealId: String
     ): MealResponse
+
+    // Recipes in a category: filter.php?c=Dessert (id, name and thumbnail only, like the ingredient filter)
+    @GET("api/json/v1/1/filter.php")
+    suspend fun filterByCategory(
+        @Query("c") category: String
+    ): MealResponse
+
+    // One random full recipe: random.php
+    @GET("api/json/v1/1/random.php")
+    suspend fun randomRecipe(): MealResponse
 }
