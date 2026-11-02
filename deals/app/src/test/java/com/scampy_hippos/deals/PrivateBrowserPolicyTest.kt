@@ -3,6 +3,7 @@ package com.scampy_hippos.deals
 import com.scampy_hippos.deals.ui.browser.PrivateBrowserPolicy
 import com.scampy_hippos.deals.ui.browser.PrivateBrowserPolicy.Decision
 import com.scampy_hippos.deals.ui.browser.canadianBankLinks
+import com.scampy_hippos.deals.ui.browser.edmontonShelterDirectoryLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -24,9 +25,23 @@ class PrivateBrowserPolicyTest {
     }
 
     @Test
+    fun `phone links open the dialer with the number`() {
+        assertEquals(Decision.DIAL, PrivateBrowserPolicy.decide("tel:780-424-5875"))
+        assertEquals("780-424-5875", PrivateBrowserPolicy.phoneNumber("tel:780-424-5875"))
+        assertEquals("+18663313933", PrivateBrowserPolicy.phoneNumber("TEL:+18663313933"))
+        assertNull(PrivateBrowserPolicy.blockedMessage(Decision.DIAL))
+    }
+
+    @Test
+    fun `only phone links have a number to dial`() {
+        assertNull(PrivateBrowserPolicy.phoneNumber("https://www.td.com/"))
+        assertNull(PrivateBrowserPolicy.phoneNumber("tel:"))
+        assertNull(PrivateBrowserPolicy.phoneNumber("mailto:help@bank.ca"))
+    }
+
+    @Test
     fun `links that would open another app are refused`() {
         listOf(
-            "tel:18005551234",
             "mailto:help@bank.ca",
             "intent://scan/#Intent;scheme=zxing;end",
             "market://details?id=com.bank.app",
@@ -59,6 +74,12 @@ class PrivateBrowserPolicyTest {
     fun `unreadable addresses show nothing rather than crashing`() {
         assertEquals("", PrivateBrowserPolicy.displayHost("not a url"))
         assertEquals("", PrivateBrowserPolicy.displayHost(""))
+    }
+
+    @Test
+    fun `the shelter directory is a secure page`() {
+        assertEquals(Decision.LOAD, PrivateBrowserPolicy.decide(edmontonShelterDirectoryLink.url))
+        assertEquals("domesticshelters.org", PrivateBrowserPolicy.displayHost(edmontonShelterDirectoryLink.url))
     }
 
     @Test

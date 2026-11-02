@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.ui.location
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.House
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -44,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -71,12 +75,13 @@ fun SafetyNetScreen(
     contacts: List<ContactItem>,
     onBack: () -> Unit,
     onViewMapClick: () -> Unit,
+    onFindShelterClick: () -> Unit,
     onExitToCover: () -> Unit,
     locationViewModel: LocationViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     if (locationViewModel == null) {
-        SafetyNetContent(contacts, isSharing = false, viewers = emptySet(), errorMessage = null, onBack = onBack, onViewMapClick = onViewMapClick, onExitToCover = onExitToCover)
+        SafetyNetContent(contacts, isSharing = false, viewers = emptySet(), errorMessage = null, onBack = onBack, onViewMapClick = onViewMapClick, onFindShelterClick = onFindShelterClick, onExitToCover = onExitToCover)
         return
     }
 
@@ -121,6 +126,7 @@ fun SafetyNetScreen(
         },
         onBack = onBack,
         onViewMapClick = onViewMapClick,
+        onFindShelterClick = onFindShelterClick,
         onExitToCover = onExitToCover
     )
 }
@@ -135,6 +141,7 @@ fun SafetyNetContent(
     onContactAccessChange: (ContactItem, Boolean) -> Unit = { _, _ -> },
     onBack: () -> Unit = {},
     onViewMapClick: () -> Unit = {},
+    onFindShelterClick: () -> Unit = {},
     onExitToCover: () -> Unit = {}
 ) {
     // Pending requests can't see anything, so only accepted contacts are listed
@@ -218,6 +225,32 @@ fun SafetyNetContent(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("View map", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Shelter directory, opened in the private in-app browser (no browser history)
+                    OutlinedButton(
+                        onClick = onFindShelterClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(2.dp, Purple),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Purple)
+                    ) {
+                        Icon(Icons.Default.House, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Find a shelter", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = "Opens privately in the app - nothing is saved on this phone.",
+                        fontSize = 12.sp,
+                        color = Navy.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

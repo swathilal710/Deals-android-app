@@ -3,6 +3,9 @@ package com.scampy_hippos.deals.ui
 import com.scampy_hippos.deals.data.repository.SharedFilesRepository
 import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
 import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
+import com.scampy_hippos.deals.ui.browser.BrowserLink
+import com.scampy_hippos.deals.ui.browser.PrivateBrowserScreen
+import com.scampy_hippos.deals.ui.browser.edmontonShelterDirectoryLink
 import com.scampy_hippos.deals.ui.location.SafetyMapScreen
 import com.scampy_hippos.deals.ui.location.SafetyNetScreen
 import com.scampy_hippos.deals.ui.location.ContactMapScreen
@@ -102,6 +105,7 @@ enum class AppNavScreen {
     CONTACT_MAP,
     SAFETY_NET,
     SAFETY_MAP,
+    PRIVATE_BROWSER,
     SHARED_NOTES,
     ADMIN_DASHBOARD
 }
@@ -142,6 +146,10 @@ fun DealsApp(
 
     // A search typed into the home screen's search bar, run once when the Search screen opens
     var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
+
+    // The page the private browser shows, and where closing it returns to
+    var browserLink by remember { mutableStateOf<BrowserLink?>(null) }
+    var browserReturnScreen by remember { mutableStateOf(AppNavScreen.SECURE_APP) }
 
     // Resources can also be opened from Safety Planning ("Find help"), so remember where to go back to
     var resourcesReturnScreen by remember { mutableStateOf(AppNavScreen.SECURE_APP) }
@@ -1049,10 +1057,32 @@ fun DealsApp(
                 onViewMapClick = {
                     currentScreen = AppNavScreen.SAFETY_MAP
                 },
+                onFindShelterClick = {
+                    browserLink = edmontonShelterDirectoryLink
+                    browserReturnScreen = AppNavScreen.SAFETY_NET
+                    currentScreen = AppNavScreen.PRIVATE_BROWSER
+                },
                 onExitToCover = {
                     handleExitToCover()
                 }
             )
+        }
+
+        // Private in-app browser (wipes everything on close) - e.g. Safety Net's Find a shelter
+        AppNavScreen.PRIVATE_BROWSER -> {
+            val link = browserLink
+            if (link == null) {
+                LaunchedEffect(Unit) { currentScreen = browserReturnScreen }
+            } else {
+                PrivateBrowserScreen(
+                    startUrl = link.url,
+                    title = link.name,
+                    onClose = {
+                        browserLink = null
+                        currentScreen = browserReturnScreen
+                    }
+                )
+            }
         }
 
         // Map of every contact sharing their location with me (Safety Net's View map)
