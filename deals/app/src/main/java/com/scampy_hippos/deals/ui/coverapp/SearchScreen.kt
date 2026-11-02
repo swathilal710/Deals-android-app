@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +30,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -90,6 +96,13 @@ fun SearchScreen(
     val uiState by homeViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(HomeUiState()) }
 
+    // The view model outlives this screen, so leaving Search wipes it - except when opening one
+    // of the results, so Back from that recipe returns to the same results
+    val openingRecipe = remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { if (!openingRecipe.value) homeViewModel?.clearSearch() }
+    }
+
     LaunchedEffect(initialQuery) {
         if (!initialQuery.isNullOrBlank()) {
             homeViewModel?.onSearchQueryChanged(initialQuery)
@@ -102,7 +115,10 @@ fun SearchScreen(
         uiState = uiState,
         onQueryChange = { homeViewModel?.onSearchQueryChanged(it) },
         onSearch = { homeViewModel?.executeSearch() },
-        onRecipeClick = onRecipeClick,
+        onRecipeClick = { meal ->
+            openingRecipe.value = true
+            onRecipeClick(meal)
+        },
         onHomeClick = onHomeClick,
         onRecipesClick = onRecipesClick,
         onPantryClick = onPantryClick,
@@ -149,27 +165,38 @@ fun SearchScreenContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val runSearch = {
+                onSearch()
+                focusManager.clearFocus()
+            }
+
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onQueryChange,
                 placeholder = { Text("Craving something?", color = Navy.copy(alpha = 0.5f)) },
                 leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = Navy,
-                        modifier = Modifier.size(26.dp)
-                    )
+                    IconButton(onClick = runSearch) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = Navy,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 },
                 singleLine = true,
+                // The on-screen keyboard's search key
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    onSearch()
-                    focusManager.clearFocus()
-                }),
+                keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
+                    // Enter on a physical keyboard (e.g. the emulator's) doesn't send the search action
+                    .onPreviewKeyEvent { event ->
+                        val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (isEnter && event.type == KeyEventType.KeyUp) runSearch()
+                        isEnter
+                    }
                     .shadow(4.dp, RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(

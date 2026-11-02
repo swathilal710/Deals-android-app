@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
@@ -40,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.data.model.amountText
+import com.scampy_hippos.deals.data.repository.RecipeRepository
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.RecipeSuggestionsViewModel
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
@@ -232,9 +238,15 @@ fun CoverHomeScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // You can make... Card
+                            // You can make... Card - the card searches for recipes using the pantry
+                            // (newest items first); each photo opens its own recipe
                             Card(
-                                onClick = onRecipesClick,
+                                onClick = {
+                                    val query = RecipeRepository.ingredientListQuery(
+                                        pantryItems.sortedByDescending { it.addedAtTimestamp }.map { it.ingredientName }
+                                    )
+                                    if (query.isBlank()) onSearchClick() else onSearch(query)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = PaleLavenderCard)
@@ -393,6 +405,9 @@ private fun SearchBar(
     onSearch: (String) -> Unit = {}
 ) {
     var searchText by remember { mutableStateOf("") }
+    val runSearch = {
+        if (searchText.isNotBlank()) onSearch(searchText.trim())
+    }
 
     OutlinedTextField(
         readOnly = !interactive,
@@ -402,22 +417,28 @@ private fun SearchBar(
             Text("Craving something?", color = Navy.copy(alpha = 0.5f))
         },
         leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "Search",
-                tint = Navy,
-                modifier = Modifier.size(26.dp)
-            )
+            IconButton(onClick = runSearch, enabled = interactive) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Search",
+                    tint = Navy,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         },
         singleLine = true,
-        // The keyboard's search key opens the Search screen with this text
+        // The keyboard's search key, the magnifier, or Enter opens the Search screen with this text
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
-            if (searchText.isNotBlank()) onSearch(searchText.trim())
-        }),
+        keyboardActions = KeyboardActions(onSearch = { runSearch() }),
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
+            // Enter on a physical keyboard (e.g. the emulator's) doesn't send the search action
+            .onPreviewKeyEvent { event ->
+                val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (isEnter && interactive && event.type == KeyEventType.KeyUp) runSearch()
+                isEnter
+            }
             .shadow(4.dp, RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
