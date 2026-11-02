@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.data.model.amountText
+import com.scampy_hippos.deals.data.repository.RecipeRepository
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 import com.scampy_hippos.deals.viewmodel.coverVM.RecipeSuggestionsViewModel
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
@@ -232,9 +233,15 @@ fun CoverHomeScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // You can make... Card
+                            // You can make... Card - the card searches for recipes using the pantry
+                            // (newest items first); each photo opens its own recipe
                             Card(
-                                onClick = onRecipesClick,
+                                onClick = {
+                                    val query = RecipeRepository.ingredientListQuery(
+                                        pantryItems.sortedByDescending { it.addedAtTimestamp }.map { it.ingredientName }
+                                    )
+                                    if (query.isBlank()) onSearchClick() else onSearch(query)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
                                 colors = CardDefaults.cardColors(containerColor = PaleLavenderCard)

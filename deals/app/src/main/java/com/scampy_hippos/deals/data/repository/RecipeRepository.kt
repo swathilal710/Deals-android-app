@@ -109,6 +109,26 @@ class RecipeRepository @Inject constructor(
         const val MAX_INGREDIENT_SEARCHES = 5
 
         /**
+         * The search for "You can make...": the first few [ingredients] as "eggs, rice, spinach".
+         * Blank if there are none.
+         */
+        fun ingredientListQuery(ingredients: List<String>): String =
+            ingredients.map { it.trim() }.filter { it.isNotEmpty() }
+                .distinctBy { it.lowercase() }
+                .take(MAX_INGREDIENT_SEARCHES)
+                .joinToString(", ")
+
+        /**
+         * The ingredients in a comma-separated search like "eggs, rice", or null for an ordinary
+         * search (no comma, or fewer than two ingredients once blanks are dropped).
+         */
+        fun parseIngredientList(query: String): List<String>? {
+            if (',' !in query) return null
+            val ingredients = query.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            return ingredients.takeIf { it.size >= 2 }
+        }
+
+        /**
          * Recipes appearing in the most of the per-ingredient result lists come first; ties keep
          * the order they were first seen (so the newest pantry items win).
          */

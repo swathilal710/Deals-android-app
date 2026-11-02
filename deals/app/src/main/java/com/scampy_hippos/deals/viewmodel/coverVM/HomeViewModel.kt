@@ -28,6 +28,10 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(private val recipeRepository: RecipeRepository) : ViewModel() {
 
+    companion object {
+        const val INGREDIENT_SEARCH_LIMIT = 50
+    }
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState = _uiState.asStateFlow()
 
@@ -46,10 +50,15 @@ class HomeViewModel @Inject constructor(private val recipeRepository: RecipeRepo
         searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, searchedQuery = query) }
             try {
-                // "Breakfast", "Dessert"... browse those categories; anything else searches names/ingredients
-                val results = MealType.fromQuery(query)
-                    ?.let { recipeRepository.recipesForMealType(it) }
-                    ?: recipeRepository.searchRecipes(query)
+                // "Breakfast", "Dessert"... browse those categories; "eggs, rice" (from "You can
+                // make...") finds recipes using the most of them; anything else searches names/ingredients
+                val mealType = MealType.fromQuery(query)
+                val ingredients = RecipeRepository.parseIngredientList(query)
+                val results = when {
+                    mealType != null -> recipeRepository.recipesForMealType(mealType)
+                    ingredients != null -> recipeRepository.recipesUsing(ingredients, INGREDIENT_SEARCH_LIMIT)
+                    else -> recipeRepository.searchRecipes(query)
+                }
                 _uiState.update {
                     it.copy(searchResults = results, isLoading = false)
                 }
