@@ -3,6 +3,7 @@ package com.scampy_hippos.deals.ui
 import com.scampy_hippos.deals.data.repository.SharedFilesRepository
 import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
 import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
+import com.scampy_hippos.deals.ui.location.SafetyMapScreen
 import com.scampy_hippos.deals.ui.location.SafetyNetScreen
 import com.scampy_hippos.deals.ui.location.ContactMapScreen
 import com.scampy_hippos.deals.viewmodel.LogoutViewModel
@@ -100,6 +101,7 @@ enum class AppNavScreen {
     CONTACT_INFO,
     CONTACT_MAP,
     SAFETY_NET,
+    SAFETY_MAP,
     SHARED_NOTES,
     ADMIN_DASHBOARD
 }
@@ -1045,7 +1047,28 @@ fun DealsApp(
                     currentScreen = AppNavScreen.SECURE_APP
                 },
                 onViewMapClick = {
-                    // TODO(location): map of the contacts sharing with me - to be designed
+                    currentScreen = AppNavScreen.SAFETY_MAP
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // Map of every contact sharing their location with me (Safety Net's View map)
+        AppNavScreen.SAFETY_MAP -> {
+            val socialViewModel: SocialViewModel = hiltViewModel()
+            val contacts by socialViewModel.contacts.collectAsState()
+            val currentUserId = authRepository.getCurrentUser()?.uid
+
+            LaunchedEffect(currentUserId) {
+                if (currentUserId != null) socialViewModel.startListeningForContacts(currentUserId)
+            }
+
+            SafetyMapScreen(
+                contacts = contacts,
+                onBack = {
+                    currentScreen = AppNavScreen.SAFETY_NET
                 },
                 onExitToCover = {
                     handleExitToCover()
