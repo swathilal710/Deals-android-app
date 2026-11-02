@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -51,8 +50,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.Meal
-import com.scampy_hippos.deals.ui.components.PantryMenuButton
-import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.MintBackground
@@ -156,9 +153,7 @@ fun SearchScreenContent(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
-
-            SearchTopAppBarRow(
+            CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick
             )
@@ -251,53 +246,6 @@ fun SearchScreenContent(
             onProfileClick = onProfileClick,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
-    }
-}
-
-@Composable
-private fun SearchTopAppBarRow(
-    onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
-) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            PantryMenuButton(onClick = { isMenuExpanded = true })
-
-            DropdownMenu(
-                expanded = isMenuExpanded,
-                onDismissRequest = { isMenuExpanded = false },
-                properties = PopupProperties(focusable = true)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("App Tutorial") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onTutorialClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-            }
-        }
-
-        PantryNotificationsButton(onClick = {})
     }
 }
 

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,10 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,8 +52,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
-import com.scampy_hippos.deals.ui.components.PantryMenuButton
-import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -99,16 +97,16 @@ fun RecipeScreen2(
 ) {
     var selectedFolderId by remember { mutableStateOf(sampleFolders.first().id) }
 
+    // Safe-drawing padding like the other cover screens, so the bars sit at the same height
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .background(Color.White)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RecipeTopAppBarRow(
+                CoverTopAppBarRow(
                     onTutorialClick = onTutorialClick,
                     onProfileClick = onProfileClick
                 )
@@ -245,53 +243,6 @@ fun RecipeScreen2(
             },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
-    }
-}
-
-@Composable
-private fun RecipeTopAppBarRow(
-    onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
-) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            PantryMenuButton(onClick = { isMenuExpanded = true })
-
-            DropdownMenu(
-                expanded = isMenuExpanded,
-                onDismissRequest = { isMenuExpanded = false },
-                properties = PopupProperties(focusable = true)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("App Tutorial") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onTutorialClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-            }
-        }
-
-        PantryNotificationsButton(onClick = {})
     }
 }
 

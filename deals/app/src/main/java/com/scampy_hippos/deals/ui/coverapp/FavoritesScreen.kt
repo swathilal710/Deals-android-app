@@ -114,8 +114,6 @@ fun FavoritesScreenContent(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
-
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick

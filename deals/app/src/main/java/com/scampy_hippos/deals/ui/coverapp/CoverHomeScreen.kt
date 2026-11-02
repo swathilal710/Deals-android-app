@@ -34,8 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
-import com.scampy_hippos.deals.ui.components.PantryMenuButton
-import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
@@ -111,9 +109,8 @@ fun CoverHomeScreen(
         ) {
             // Top Bar Row (Menu & Notifications only, padded)
             item {
-                Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    TopAppBarRow(
+                    CoverTopAppBarRow(
                         onTutorialClick = onTutorialClick,
                         onProfileClick = onProfileClick
                     )
@@ -334,67 +331,6 @@ fun CoverHomeScreen(
                 }
             },
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
-    }
-}
-
-@Composable
-private fun TopAppBarRow(
-    onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    interactive: Boolean = true
-) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            PantryMenuButton(
-                onClick = {
-                    if (interactive) isMenuExpanded = true
-                }
-            )
-
-            DropdownMenu(
-                expanded = isMenuExpanded && interactive,
-                onDismissRequest = { isMenuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("App Tutorial") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onTutorialClick()
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.PersonOutline,
-                            contentDescription = null
-                        )
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.PersonOutline,
-                            contentDescription = null
-                        )
-                    }
-                )
-            }
-        }
-
-        PantryNotificationsButton(
-            onClick = {}
         )
     }
 }

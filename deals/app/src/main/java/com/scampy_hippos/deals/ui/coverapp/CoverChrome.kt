@@ -37,7 +37,14 @@ internal object CoverTab {
     const val PROFILE = 4
 }
 
-/** Menu (App Tutorial, Account / Sign In) on the left, notifications on the right. */
+/** Gap between the top of the safe area and the menu / notification buttons, as on CoverHomeScreen. */
+internal val CoverTopBarTopPadding = 12.dp
+
+/**
+ * Menu (App Tutorial, Account / Sign In) on the left, notifications on the right.
+ * Put it first on the screen, straight under the safe-drawing padding with no spacer above, so
+ * the buttons sit at the same height on every cover screen.
+ */
 @Composable
 internal fun CoverTopAppBarRow(
     onTutorialClick: () -> Unit = {},
@@ -48,7 +55,7 @@ internal fun CoverTopAppBarRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = CoverTopBarTopPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -85,7 +92,8 @@ internal fun CoverTopAppBarRow(
 /**
  * The floating green bottom bar, with each tab going where its label says.
  * Profile is a hidden entrance to the safety app.
- * Overlay it at the bottom of a Box (not a Scaffold slot) and leave ~100dp of bottom padding
+ * Overlay it at the bottom of a Box with windowInsetsPadding(WindowInsets.safeDrawing) (not a
+ * Scaffold slot), so it sits at the same height on every screen, and leave ~100dp of bottom padding
  * in scrolling content so nothing ends up hidden behind it.
  */
 @Composable
