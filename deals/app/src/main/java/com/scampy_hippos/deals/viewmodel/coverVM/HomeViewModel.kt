@@ -73,6 +73,13 @@ class HomeViewModel @Inject constructor(private val recipeRepository: RecipeRepo
         }
     }
 
+    /** Back to an empty search box with no results, cancelling any search still running. */
+    fun clearSearch() {
+        searchJob?.cancel()
+        searchJob = null
+        _uiState.value = HomeUiState()
+    }
+
     fun toggleFavorite(meal: Meal, isCurrentlyFavorite: Boolean) {
         viewModelScope.launch {
             if (isCurrentlyFavorite) {

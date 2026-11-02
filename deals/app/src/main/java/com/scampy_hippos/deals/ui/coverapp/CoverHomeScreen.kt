@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
@@ -400,6 +405,9 @@ private fun SearchBar(
     onSearch: (String) -> Unit = {}
 ) {
     var searchText by remember { mutableStateOf("") }
+    val runSearch = {
+        if (searchText.isNotBlank()) onSearch(searchText.trim())
+    }
 
     OutlinedTextField(
         readOnly = !interactive,
@@ -409,22 +417,28 @@ private fun SearchBar(
             Text("Craving something?", color = Navy.copy(alpha = 0.5f))
         },
         leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "Search",
-                tint = Navy,
-                modifier = Modifier.size(26.dp)
-            )
+            IconButton(onClick = runSearch, enabled = interactive) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Search",
+                    tint = Navy,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         },
         singleLine = true,
-        // The keyboard's search key opens the Search screen with this text
+        // The keyboard's search key, the magnifier, or Enter opens the Search screen with this text
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
-            if (searchText.isNotBlank()) onSearch(searchText.trim())
-        }),
+        keyboardActions = KeyboardActions(onSearch = { runSearch() }),
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
+            // Enter on a physical keyboard (e.g. the emulator's) doesn't send the search action
+            .onPreviewKeyEvent { event ->
+                val isEnter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (isEnter && interactive && event.type == KeyEventType.KeyUp) runSearch()
+                isEnter
+            }
             .shadow(4.dp, RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(

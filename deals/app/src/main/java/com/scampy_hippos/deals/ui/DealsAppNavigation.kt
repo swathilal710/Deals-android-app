@@ -67,6 +67,7 @@ import com.scampy_hippos.deals.ui.tutorial.DealsTutorialPages
 import com.scampy_hippos.deals.ui.tutorial.TutorialScreen
 import com.scampy_hippos.deals.viewmodel.LoginViewModel
 import com.scampy_hippos.deals.viewmodel.SocialViewModel
+import com.scampy_hippos.deals.viewmodel.coverVM.HomeViewModel
 import kotlinx.coroutines.launch
 
 enum class AppNavScreen {
@@ -425,24 +426,34 @@ fun DealsApp(
             if (recipe == null) {
                 LaunchedEffect(Unit) { currentScreen = recipeReturnScreen }
             } else {
+                // Opened from Search, the results were kept for Back; going anywhere but Search wipes them
+                val searchViewModel: HomeViewModel = hiltViewModel()
+                fun leaveRecipe(destination: AppNavScreen) {
+                    if (recipeReturnScreen == AppNavScreen.SEARCH && destination != AppNavScreen.SEARCH) {
+                        searchViewModel.clearSearch()
+                    }
+                    currentScreen = destination
+                }
+
                 RecipeScreen(
                     recipe = recipe,
                     onBack = {
-                        currentScreen = recipeReturnScreen
+                        leaveRecipe(recipeReturnScreen)
                     },
                     onHomeClick = {
-                        currentScreen = AppNavScreen.COVER
+                        leaveRecipe(AppNavScreen.COVER)
                     },
                     onSearchClick = {
-                        currentScreen = AppNavScreen.SEARCH
+                        leaveRecipe(AppNavScreen.SEARCH)
                     },
                     onRecipesClick = {
-                        currentScreen = AppNavScreen.RECIPES
+                        leaveRecipe(AppNavScreen.RECIPES)
                     },
                     onPantryClick = {
-                        currentScreen = AppNavScreen.PANTRY
+                        leaveRecipe(AppNavScreen.PANTRY)
                     },
                     onProfileClick = {
+                        if (recipeReturnScreen == AppNavScreen.SEARCH) searchViewModel.clearSearch()
                         openSecureEntrance()
                     }
                 )
