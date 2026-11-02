@@ -1,9 +1,5 @@
 package com.scampy_hippos.deals.ui.location
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -78,6 +73,7 @@ import com.scampy_hippos.deals.data.places.SHELTERS_LAST_CHECKED
 import com.scampy_hippos.deals.data.places.confidentialShelterLines
 import com.scampy_hippos.deals.data.places.curatedShelters
 import com.scampy_hippos.deals.ui.components.AppBottomNavigationBar
+import com.scampy_hippos.deals.ui.components.openDialer
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightGrayBorder
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -144,7 +140,7 @@ fun SafetyMapContent(
     val context = LocalContext.current
     var showShelters by remember { mutableStateOf(true) }
     var showShelterLines by remember { mutableStateOf(false) }
-    val dial = { phone: String -> dialNumber(context, phone) }
+    val dial = { phone: String -> openDialer(context, phone) }
     val isPreview = LocalInspectionMode.current
     val scope = rememberCoroutineScope()
 
@@ -397,16 +393,6 @@ private fun ShelterLinesDialog(
             TextButton(onClick = onDismiss) { Text("Close", color = Purple) }
         }
     )
-}
-
-/** Opens the phone app with [phone] filled in - the person still chooses to call. */
-private fun dialNumber(context: Context, phone: String) {
-    val intent = Intent(Intent.ACTION_DIAL, "tel:${phone.filter { it.isDigit() || it == '+' }}".toUri())
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No phone app found. The number is $phone", Toast.LENGTH_LONG).show()
-    }
 }
 
 @Composable
