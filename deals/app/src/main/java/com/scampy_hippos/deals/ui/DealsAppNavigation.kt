@@ -6,6 +6,8 @@ import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
 import com.scampy_hippos.deals.ui.browser.BrowserLink
 import com.scampy_hippos.deals.ui.browser.PrivateBrowserScreen
 import com.scampy_hippos.deals.ui.browser.edmontonShelterDirectoryLink
+import com.scampy_hippos.deals.data.helper.HelperDestination
+import com.scampy_hippos.deals.ui.helper.HelperChatScreen
 import com.scampy_hippos.deals.ui.location.SafetyMapScreen
 import com.scampy_hippos.deals.ui.location.SafetyNetScreen
 import com.scampy_hippos.deals.ui.location.ContactMapScreen
@@ -106,6 +108,7 @@ enum class AppNavScreen {
     SAFETY_NET,
     SAFETY_MAP,
     PRIVATE_BROWSER,
+    HELPER_CHAT,
     SHARED_NOTES,
     ADMIN_DASHBOARD
 }
@@ -709,6 +712,9 @@ fun DealsApp(
                     onTutorialClick = {
                         currentScreen = AppNavScreen.DEALS_TUTORIAL
                     },
+                    onHelperClick = {
+                        currentScreen = AppNavScreen.HELPER_CHAT
+                    },
                     /*
                     onAdminClick = if (signedInRole == UserRole.ADMIN) {
                         { currentScreen = AppNavScreen.ADMIN_DASHBOARD }
@@ -1061,6 +1067,37 @@ fun DealsApp(
                     browserLink = edmontonShelterDirectoryLink
                     browserReturnScreen = AppNavScreen.SAFETY_NET
                     currentScreen = AppNavScreen.PRIVATE_BROWSER
+                },
+                onExitToCover = {
+                    handleExitToCover()
+                }
+            )
+        }
+
+        // Scripted helper chat (from the secure home screen). Its buttons open other screens.
+        AppNavScreen.HELPER_CHAT -> {
+            HelperChatScreen(
+                onBack = {
+                    currentScreen = AppNavScreen.SECURE_APP
+                },
+                onOpen = { destination ->
+                    currentScreen = when (destination) {
+                        HelperDestination.SAFETY_NET -> AppNavScreen.SAFETY_NET
+                        HelperDestination.SAFETY_MAP -> AppNavScreen.SAFETY_MAP
+                        HelperDestination.FIND_SHELTER -> {
+                            browserLink = edmontonShelterDirectoryLink
+                            browserReturnScreen = AppNavScreen.SECURE_APP
+                            AppNavScreen.PRIVATE_BROWSER
+                        }
+                        HelperDestination.RESOURCES -> AppNavScreen.RESOURCES
+                        HelperDestination.TRUSTED_CONTACTS -> AppNavScreen.TRUSTED_CONTACTS
+                        HelperDestination.MESSAGES -> AppNavScreen.MESSAGING_HOME
+                        HelperDestination.DOCUMENTS -> AppNavScreen.DOCUMENT_UPLOAD
+                        HelperDestination.NOTES -> AppNavScreen.NOTES
+                        HelperDestination.FUNDS -> AppNavScreen.FUNDS
+                        HelperDestination.SAFETY_PLANNING -> AppNavScreen.SAFETY_PLANNING
+                        HelperDestination.TUTORIAL -> AppNavScreen.DEALS_TUTORIAL
+                    }
                 },
                 onExitToCover = {
                     handleExitToCover()

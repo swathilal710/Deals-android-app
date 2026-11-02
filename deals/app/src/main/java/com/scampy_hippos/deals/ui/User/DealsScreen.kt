@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountBalance
@@ -99,6 +100,7 @@ fun DealsSecurityScreen(
     onHomeClick: () -> Unit = {},
     onExitToCover: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onHelperClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     // Only passed for admin accounts - adds "Admin Dashboard" to the profile menu
     onAdminClick: (() -> Unit)? = null
@@ -287,6 +289,42 @@ fun DealsSecurityScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Scripted helper chat - answers questions about the app and where to get help
+                Card(
+                    onClick = onHelperClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = PaleLavenderCard)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .background(White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = null,
+                                tint = Navy,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Need help?", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+                            Text("Ask the helper", fontSize = 13.sp, color = Navy.copy(alpha = 0.75f))
                         }
                     }
                 }
