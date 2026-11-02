@@ -298,11 +298,13 @@ private fun RecipeTopBar(
     onBack: () -> Unit,
     onToggleSaved: () -> Unit
 ) {
+    // Same height as the other cover screens' menu / notification buttons. Buttons are pinned to
+    // the top so a two-line title can't push them down.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 16.dp, end = 16.dp, top = CoverTopBarTopPadding, bottom = 8.dp),
+        verticalAlignment = Alignment.Top
     ) {
         IconButton(
             onClick = onBack,
@@ -325,6 +327,8 @@ private fun RecipeTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
+                .heightIn(min = 48.dp)
+                .wrapContentHeight(Alignment.CenterVertically)
                 .padding(horizontal = 12.dp)
         )
 

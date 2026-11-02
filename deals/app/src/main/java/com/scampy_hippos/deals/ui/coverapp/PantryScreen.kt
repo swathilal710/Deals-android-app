@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalDrink
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material3.*
@@ -48,8 +47,6 @@ import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.data.model.PantryUnits
 import com.scampy_hippos.deals.data.model.amountText
 import com.scampy_hippos.deals.ui.components.PantryAddButton
-import com.scampy_hippos.deals.ui.components.PantryMenuButton
-import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
@@ -131,9 +128,7 @@ fun PantryScreenContent(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
-
-            PantryTopAppBarRow(
+            CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
                 onProfileClick = onProfileClick
             )
@@ -272,52 +267,6 @@ fun PantryScreenContent(
 // ============================================================================
 // TOP BAR (menu + notifications, from PantryCoverChrome)
 // ============================================================================
-
-@Composable
-private fun PantryTopAppBarRow(
-    onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
-) {
-    var isMenuExpanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            PantryMenuButton(onClick = { isMenuExpanded = true })
-
-            DropdownMenu(
-                expanded = isMenuExpanded,
-                onDismissRequest = { isMenuExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("App Tutorial") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onTutorialClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Default.PersonOutline, contentDescription = null)
-                    }
-                )
-            }
-        }
-
-        PantryNotificationsButton(onClick = {})
-    }
-}
 
 // ============================================================================
 // CATEGORY CHIP ROW (decorative - no category data on PantryItemEntity yet)
