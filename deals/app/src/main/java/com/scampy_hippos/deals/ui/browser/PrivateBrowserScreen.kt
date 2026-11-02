@@ -2,8 +2,10 @@ package com.scampy_hippos.deals.ui.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
@@ -67,6 +69,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Purple
@@ -82,8 +85,9 @@ import kotlinx.coroutines.delay
 //    (opening covers a session cut short by the app being killed)
 //  - no saved passwords or form data, no downloads, no camera/mic/location, no other apps
 //  - screenshots and the recent-apps preview are blocked while it's open
-// Not connected to a screen yet - show it with e.g.
-//   PrivateBrowserScreen(startUrl = canadianBankLinks[0].url, title = canadianBankLinks[0].name, onClose = ...)
+// Phone links (tel:) open the phone app with the number filled in - the person still chooses to call.
+// Used by Safety Net's "Find a shelter"; e.g.
+//   PrivateBrowserScreen(startUrl = link.url, title = link.name, onClose = ...)
 // ============================================================================
 
 @Composable
@@ -351,7 +355,12 @@ private fun createPrivateWebView(
 
     webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            val decision = PrivateBrowserPolicy.decide(request.url.toString())
+            val url = request.url.toString()
+            val decision = PrivateBrowserPolicy.decide(url)
+            if (decision == PrivateBrowserPolicy.Decision.DIAL) {
+                PrivateBrowserPolicy.phoneNumber(url)?.let { openDialer(view.context, it, onBlocked) }
+                return true
+            }
             PrivateBrowserPolicy.blockedMessage(decision)?.let {
                 onBlocked(it)
                 return true
@@ -412,6 +421,14 @@ private fun wipePrivateBrowsingData(context: Context, webView: WebView?) {
     }
     WebStorage.getInstance().deleteAllData()
     WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword()
+}
+
+private fun openDialer(context: Context, phone: String, onFailed: (String) -> Unit) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
+    } catch (_: ActivityNotFoundException) {
+        onFailed("No phone app found. The number is $phone")
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
