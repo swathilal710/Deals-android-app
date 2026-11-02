@@ -13,5 +13,20 @@ data class MapPlace(
     val latitude: Double,
     val longitude: Double,
     val kind: MapPlaceKind,
-    val details: String = "" // address, phone, hours - shown when the pin is tapped
+    val address: String = "",
+    val phone: String = "",
+    val serves: String = "" // who it's for and when, e.g. "Women 18+ · 24/7"
+) {
+    /** Shown when the pin is tapped. */
+    val details: String get() = listOf(serves, phone).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+/**
+ * A shelter you reach by phone only. Domestic-violence shelters keep their addresses private so
+ * abusers can't find them - they're never put on the map; the line tells callers where to go.
+ */
+data class ShelterLine(
+    val name: String,
+    val phone: String,
+    val serves: String
 )
