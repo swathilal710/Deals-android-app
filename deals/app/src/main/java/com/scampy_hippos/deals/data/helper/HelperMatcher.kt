@@ -48,10 +48,13 @@ class HelperMatcher(private val topics: List<HelperTopic> = helperTopics) {
     fun topic(id: String): HelperTopic? = topics.firstOrNull { it.id == id }
 
     private fun score(topic: HelperTopic, words: List<String>): Int =
-        topic.keywords.sumOf { keyword ->
-            val phrase = words(keyword)
-            if (phrase.isNotEmpty() && phrase.all { part -> words.any { sameWord(part, it) } }) phrase.size else 0
-        }
+        topic.keywords
+            .map { words(it) }
+            // "message" and "messages" are the same keyword - count it once
+            .distinctBy { phrase -> phrase.map { stem(it) }.sorted() }
+            .sumOf { phrase ->
+                if (phrase.isNotEmpty() && phrase.all { part -> words.any { sameWord(part, it) } }) phrase.size else 0
+            }
 
     companion object {
         const val MAX_SUGGESTIONS = 3
@@ -69,7 +72,7 @@ class HelperMatcher(private val topics: List<HelperTopic> = helperTopics) {
             "danger", "dangerous", "unsafe", "emergency", "hurt", "hurting", "hit", "hitting", "kill",
             "attack", "attacked", "threaten", "threatened", "threatening", "scared", "afraid", "frightened",
             "suicide", "suicidal", "rape", "raped", "assault", "assaulted", "beat", "beating", "choke", "choked",
-            "die", "dying"
+            "die", "dying", "hits", "hurts", "kills", "beats", "chokes", "threatens", "attacks"
         ).map { stem(it) }.toSet()
 
         private val DANGER_PHRASES = listOf(listOf("help", "now"), listOf("not", "safe"))
@@ -103,8 +106,8 @@ class HelperMatcher(private val topics: List<HelperTopic> = helperTopics) {
             val sb = stem(b)
             if (sa == sb) return true
             // Short words must match exactly - too many unrelated short words are a letter apart
-            // ("find"/"fund"). Typos keep the first letter, so "block" isn't mistaken for "lock".
-            if (minOf(sa.length, sb.length) < 5 || sa[0] != sb[0]) return false
+            // ("find"/"fund", "being"/"bring"). Typos keep the first letter, so "block" isn't "lock".
+            if (minOf(sa.length, sb.length) < 6 || sa[0] != sb[0]) return false
             return typoDistance(sa, sb) <= 1
         }
 

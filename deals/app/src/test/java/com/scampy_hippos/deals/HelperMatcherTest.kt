@@ -36,10 +36,26 @@ class HelperMatcherTest {
         "documents" to listOf("where do I keep my passport", "upload documents", "save a photo of my id"),
         "notes" to listOf("write a note", "where is my journal"),
         "funds" to listOf("how do i save money", "gift cards", "emergency fund"),
-        "safety_plan" to listOf("make a safety plan", "what should I pack", "safety planning checklist"),
+        "safety_plan" to listOf("make a safety plan", "what should I prepare", "safety planning checklist"),
         "passcode" to listOf("how do I log out", "I forgot my password", "change passcode"),
         "tutorial" to listOf("how does this app work", "show me a tutorial"),
-        "thanks" to listOf("thanks", "thank you!", "ok bye")
+        "thanks" to listOf("thanks", "thank you!", "ok bye"),
+        "more_topics" to listOf("more topics", "show me everything"),
+        "what_to_take" to listOf("what should I take with me", "what do I pack", "what to bring if I leave"),
+        "children" to listOf("what about my kids", "can my children come", "I have a baby"),
+        "seniors" to listOf("help for seniors", "my elderly mother", "elder abuse"),
+        "men" to listOf("is there help for men", "I'm male", "men's shelter"),
+        "protection_order" to listOf("how do I get a protection order", "restraining order", "can the police keep him away"),
+        "safe_to_stay" to listOf("how do I tell my contacts I'm safe", "safe to stay", "set my status"),
+        "notifications" to listOf("will notifications give me away", "what shows on the lock screen"),
+        "phone_safety" to listOf("is my phone being watched", "I think he is spying on me", "spyware"),
+        "privacy" to listOf("is my data private", "who can read my notes", "privacy"),
+        "share_files" to listOf("share a document", "send a photo to my sister", "what is a trusted user"),
+        "message_status" to listOf("did my message send", "my message says waiting for connection", "I'm offline"),
+        "language" to listOf("help in my language", "I need an interpreter", "I don't speak english well"),
+        "other_province" to listOf("I'm not in Alberta", "I live in Ontario", "help in another province"),
+        "mental_health" to listOf("I feel depressed", "I can't cope", "mental health", "I'm having a panic attack"),
+        "about" to listOf("what is deals", "who made this")
     )
 
     @Test
@@ -75,6 +91,13 @@ class HelperMatcherTest {
     fun `everyday questions are not treated as danger`() {
         listOf("hi", "how do I share my location", "gift cards", "notes", "thanks", "find a shelter")
             .forEach { assertFalse(it, matcher.reply(it).emergency) }
+    }
+
+    @Test
+    fun `someone describing an abusive partner isn't sent to the wrong topic`() {
+        val reply = matcher.reply("my husband hits me")
+        assertTrue(reply.emergency)
+        assertTrue(reply.topic?.id != "men")
     }
 
     @Test

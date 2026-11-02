@@ -51,6 +51,9 @@ data class HelperTopic(
 const val EMERGENCY_NUMBER = "911"
 const val ALBERTA_FAMILY_VIOLENCE_LINE = "310-1818"
 const val ALBERTA_SHELTER_LINE = "1-866-331-3933"
+const val CHILD_ABUSE_LINE = "1-800-387-5437"
+const val SUICIDE_CRISIS_LINE = "988"
+const val SENIORS_SAFE_HOUSE = "780-702-1520"
 
 private fun open(label: String, destination: HelperDestination) = HelperButton(label, HelperAction.Open(destination))
 private fun call(label: String, phone: String) = HelperButton(label, HelperAction.Call(phone))
@@ -84,7 +87,27 @@ val helperTopics: List<HelperTopic> = listOf(
             ask("Leave the app quickly", "quick_exit"),
             ask("Talk to someone", "talk_to_someone"),
             ask("Make a safety plan", "safety_plan"),
-            ask("Add a trusted contact", "add_contact")
+            ask("Add a trusted contact", "add_contact"),
+            ask("More topics", "more_topics")
+        ),
+        smallTalk = true
+    ),
+    HelperTopic(
+        id = "more_topics",
+        title = "More topics",
+        keywords = listOf("more", "more topics", "all topics", "list", "everything", "other questions"),
+        answer = "Here's more I can help with:",
+        buttons = listOf(
+            ask("What to take if I leave", "what_to_take"),
+            ask("Help for my children", "children"),
+            ask("Tell contacts I'm safe", "safe_to_stay"),
+            ask("Will notifications give me away?", "notifications"),
+            ask("Is my phone being watched?", "phone_safety"),
+            ask("Protection orders", "protection_order"),
+            ask("Who can see my things?", "privacy"),
+            ask("Share a file", "share_files"),
+            ask("Help in my language", "language"),
+            ask("I'm not in Alberta", "other_province")
         ),
         smallTalk = true
     ),
@@ -159,7 +182,7 @@ val helperTopics: List<HelperTopic> = listOf(
     HelperTopic(
         id = "talk_to_someone",
         title = "Talk to someone",
-        keywords = listOf("talk to someone", "talk", "counsellor", "counselor", "support worker", "support chat", "someone to talk", "lonely", "chat with someone", "real person", "human"),
+        keywords = listOf("talk to someone", "talk", "speak to someone", "counsellor", "counselor", "support worker", "support chat", "someone to talk", "lonely", "chat with someone", "real person", "human"),
         answer = "You can chat privately with a support worker: open Messages and choose the support chat. " +
             "If you'd rather talk on the phone, the Family Violence Info Line (310-1818) is free and open 24/7.",
         buttons = listOf(
@@ -170,7 +193,7 @@ val helperTopics: List<HelperTopic> = listOf(
     HelperTopic(
         id = "messages",
         title = "Message a contact",
-        keywords = listOf("message", "text", "send message", "chat", "messages", "write to", "text contact", "message contact"),
+        keywords = listOf("message", "text", "send message", "chat", "messages", "write to contact", "text contact", "message contact"),
         answer = "Open Messages to chat with your trusted contacts. You can only message people you've added as contacts.",
         buttons = listOf(
             open("Open Messages", HelperDestination.MESSAGES),
@@ -219,12 +242,176 @@ val helperTopics: List<HelperTopic> = listOf(
     HelperTopic(
         id = "safety_plan",
         title = "Make a safety plan",
-        keywords = listOf("safety plan", "plan", "checklist", "prepare", "planning", "what to pack", "get ready"),
+        keywords = listOf("safety plan", "plan", "checklist", "prepare", "planning", "get ready"),
         answer = "A safety plan is a list of what you'd do and take if you needed to leave quickly. Safety Planning " +
             "has checklists to help you think it through, and a Find Help button.",
         buttons = listOf(
             open("Open Safety Planning", HelperDestination.SAFETY_PLANNING),
+            ask("What to take if I leave", "what_to_take"),
             ask("Find a shelter", "find_shelter")
+        )
+    ),
+    HelperTopic(
+        id = "what_to_take",
+        title = "What to take if I leave",
+        keywords = listOf("what to take", "what to pack", "pack", "bring", "if leave", "take if leave", "take with me", "go bag", "bag ready", "essentials"),
+        answer = "If you can, gather these somewhere you can grab them fast:\n" +
+            "- ID: driver's licence, health card, SIN, passport, birth certificates (yours and your children's)\n" +
+            "- Bank cards, some cash and any gift cards\n" +
+            "- Medications and prescriptions\n" +
+            "- Keys, phone and charger\n" +
+            "- Important papers: lease, immigration papers, court orders\n" +
+            "- Something comforting for each child\n\n" +
+            "Keep photos of your documents in Documents, and your gift cards in Funds, in case you have to leave without them.",
+        buttons = listOf(
+            open("Open Documents", HelperDestination.DOCUMENTS),
+            open("Open Funds", HelperDestination.FUNDS)
+        )
+    ),
+    HelperTopic(
+        id = "children",
+        title = "Help for my children",
+        keywords = listOf("kids", "children", "child", "my son", "my daughter", "baby", "custody", "kids with me"),
+        answer = "Many women's shelters take children too - the Alberta shelter line (1-866-331-3933) can find one " +
+            "near you.\n\nIf a child is being hurt or is at risk, Alberta's Child Abuse Helpline is open 24/7: " +
+            "1-800-387-5437.",
+        buttons = listOf(
+            call("Call a shelter", ALBERTA_SHELTER_LINE),
+            call("Call 1-800-387-5437", CHILD_ABUSE_LINE)
+        )
+    ),
+    HelperTopic(
+        id = "seniors",
+        title = "Help for older adults",
+        keywords = listOf("senior", "elder", "elderly", "older adult", "grandparent", "elder abuse", "older person"),
+        answer = "SAGE Seniors Safe House in Edmonton helps older adults leaving abuse: 780-702-1520. " +
+            "The Family Violence Info Line (310-1818) can also help, 24/7.",
+        buttons = listOf(
+            call("Call 780-702-1520", SENIORS_SAFE_HOUSE),
+            call("Call 310-1818", ALBERTA_FAMILY_VIOLENCE_LINE)
+        )
+    ),
+    HelperTopic(
+        id = "men",
+        title = "Help for men",
+        keywords = listOf("men", "mens", "male", "men's shelter", "for men", "man shelter"),
+        answer = "Help is for everyone. The Family Violence Info Line (310-1818) supports anyone, 24/7. " +
+            "In Edmonton, the Bruce Reith and Herb Jamieson centres (Hope Mission) take men - they're on the map.",
+        buttons = listOf(
+            call("Call 310-1818", ALBERTA_FAMILY_VIOLENCE_LINE),
+            open("Shelters on the map", HelperDestination.SAFETY_MAP)
+        )
+    ),
+    HelperTopic(
+        id = "protection_order",
+        title = "Protection orders",
+        keywords = listOf("protection order", "restraining order", "emergency protection", "court order", "legal", "lawyer", "police", "keep him away", "keep them away"),
+        answer = "In Alberta, an Emergency Protection Order is a court order that can keep an abuser away from you " +
+            "and your home. Police can help you apply at any time of day. To talk through your options first, " +
+            "call the Family Violence Info Line: 310-1818.\n\nIf you're in danger right now, call 911.",
+        buttons = listOf(
+            call("Call 310-1818", ALBERTA_FAMILY_VIOLENCE_LINE),
+            call("Call 911", EMERGENCY_NUMBER)
+        )
+    ),
+    HelperTopic(
+        id = "safe_to_stay",
+        title = "Tell contacts I'm safe",
+        keywords = listOf("safe to stay", "im safe", "i am safe", "let them know", "status", "check in", "tell contacts", "am i safe"),
+        answer = "On the Contacts screen, set Safe to stay to Yes or No. Your trusted contacts see it when they " +
+            "open your contact info, so they know how you're doing without a message. You can see theirs the same way.",
+        buttons = listOf(open("Open Contacts", HelperDestination.TRUSTED_CONTACTS))
+    ),
+    HelperTopic(
+        id = "notifications",
+        title = "Will notifications give me away?",
+        keywords = listOf("notification", "notifications", "lock screen", "alert", "pop up", "will they see", "give me away"),
+        answer = "No - notifications are disguised as the grocery app, like \"New deals are waiting for you\". " +
+            "They never show who messaged you or what they said.",
+        buttons = listOf(ask("How the app stays hidden", "disguise"))
+    ),
+    HelperTopic(
+        id = "phone_safety",
+        title = "Is my phone being watched?",
+        keywords = listOf("watched", "watching", "spying", "monitor", "monitoring", "check my phone", "tracking my phone", "hacked", "spyware", "reads my messages"),
+        answer = "If you think someone is watching your phone:\n" +
+            "- Look for apps you don't recognise\n" +
+            "- Check whether your location is shared in other apps, like Google Maps or Find My Device\n" +
+            "- Change important passwords, ideally from a device they can't reach\n\n" +
+            "In this app, notifications are disguised and the X at the bottom exits fast. If it's not safe to use " +
+            "your phone, call 310-1818 from a phone you trust.",
+        buttons = listOf(
+            ask("Leave the app quickly", "quick_exit"),
+            call("Call 310-1818", ALBERTA_FAMILY_VIOLENCE_LINE)
+        )
+    ),
+    HelperTopic(
+        id = "privacy",
+        title = "Who can see my things?",
+        keywords = listOf("private", "privacy", "see my things", "who can see my stuff", "who can read", "is it safe", "see my notes", "see my documents", "my data"),
+        answer = "Only you, unless you choose to share:\n" +
+            "- Notes and Documents stay private unless you share them with a Trusted User\n" +
+            "- Your location is only seen by contacts you tick in Safety Net\n" +
+            "- Messages are only between you and that contact\n" +
+            "- This helper chat isn't saved - it's wiped when you close it",
+        buttons = listOf(ask("Who can see my location?", "location_privacy"))
+    ),
+    HelperTopic(
+        id = "share_files",
+        title = "Share a file",
+        keywords = listOf("share file", "share document", "share photo", "send document", "send file", "send photo", "trusted user"),
+        answer = "You can share documents, photos and notes with a contact who has a Trusted User account - " +
+            "for example a family member or support worker. Open Documents or Notes and choose share. " +
+            "If you remove a contact, they lose access to everything you shared.",
+        buttons = listOf(
+            open("Open Documents", HelperDestination.DOCUMENTS),
+            open("Open Notes", HelperDestination.NOTES)
+        )
+    ),
+    HelperTopic(
+        id = "message_status",
+        title = "Did my message send?",
+        keywords = listOf("message send", "did message send", "didnt send", "not sent", "unsent", "says sending", "waiting for connection", "offline", "no internet", "no signal"),
+        answer = "While a message is on its way it shows \"Sending...\". With no internet it shows \"Waiting for " +
+            "connection\" and sends by itself once you're back online. If you log out with unsent messages, " +
+            "the app warns you first.",
+        buttons = listOf(open("Open Messages", HelperDestination.MESSAGES))
+    ),
+    HelperTopic(
+        id = "language",
+        title = "Help in my language",
+        keywords = listOf("language", "languages", "translate", "translator", "interpreter", "english", "french", "speak"),
+        answer = "Alberta's Family Violence Info Line (310-1818) offers help in over 170 languages, 24/7.",
+        buttons = listOf(call("Call 310-1818", ALBERTA_FAMILY_VIOLENCE_LINE))
+    ),
+    HelperTopic(
+        id = "other_province",
+        title = "I'm not in Alberta",
+        keywords = listOf("not in alberta", "another province", "other province", "ontario", "british columbia", "bc", "saskatchewan", "manitoba", "quebec", "nova scotia", "outside alberta", "canada"),
+        answer = "The numbers in this chat are for Alberta. 24/7 Resources lists crisis lines for every province " +
+            "and territory.",
+        buttons = listOf(open("Open 24/7 Resources", HelperDestination.RESOURCES))
+    ),
+    HelperTopic(
+        id = "mental_health",
+        title = "Mental health support",
+        keywords = listOf("suicide", "suicidal", "end my life", "kill myself", "depressed", "depression", "anxiety", "anxious", "mental health", "panic attack", "cant cope", "overwhelmed"),
+        answer = "You don't have to go through this alone. If you're thinking about suicide or are in crisis, " +
+            "call or text 9-8-8, any time - it's free across Canada.",
+        buttons = listOf(
+            call("Call 988", SUICIDE_CRISIS_LINE),
+            ask("Talk to someone", "talk_to_someone")
+        )
+    ),
+    HelperTopic(
+        id = "about",
+        title = "What is this app?",
+        keywords = listOf("deals", "about deals", "who made", "purpose"),
+        answer = "DEALS is a safety app hidden inside a grocery app. It helps you stay connected with people you " +
+            "trust, share your location safely, keep important things private, and find help when you need it.",
+        buttons = listOf(
+            ask("How the app stays hidden", "disguise"),
+            open("Start the tutorial", HelperDestination.TUTORIAL)
         )
     ),
     HelperTopic(
