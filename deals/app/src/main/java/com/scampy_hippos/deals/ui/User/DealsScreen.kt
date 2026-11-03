@@ -64,7 +64,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scampy_hippos.deals.data.voice.VoiceCommand
 import com.scampy_hippos.deals.ui.contacts.NavItem
+import com.scampy_hippos.deals.ui.voice.VoiceCommandButton
 import com.scampy_hippos.deals.ui.theme.Black
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.MintBackground
@@ -329,7 +331,8 @@ fun DealsSecurityScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(80.dp))
+                // Room to scroll the last card clear of the mic button and bottom bar
+                Spacer(modifier = Modifier.height(150.dp))
             }
         }
 
@@ -339,6 +342,28 @@ fun DealsSecurityScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(top = 115.dp, bottom = 95.dp, end = 2.dp)
+        )
+
+        // Voice commands - reaches everything on this screen, sits just above the bottom bar on the left
+        VoiceCommandButton(
+            onCommand = { command ->
+                when (command) {
+                    VoiceCommand.DOCUMENTS -> onDocumentsClick()
+                    VoiceCommand.NOTES -> onNotesClick()
+                    VoiceCommand.MESSAGES -> onMessagesClick()
+                    VoiceCommand.FUNDS -> onFundsClick()
+                    VoiceCommand.RESOURCES -> onResourcesClick()
+                    VoiceCommand.SAFETY_NET -> onSafetyPlanClick()
+                    VoiceCommand.HELPER -> onHelperClick()
+                    VoiceCommand.CONTACTS -> onTrustedContactsClick()
+                    VoiceCommand.TUTORIAL -> onTutorialClick()
+                    VoiceCommand.LOG_OUT -> onLogoutClick()
+                    VoiceCommand.QUICK_EXIT -> onExitToCover()
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 20.dp, bottom = 112.dp)
         )
 
         // Bottom Navigation Bar with centered Exit Button
