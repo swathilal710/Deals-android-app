@@ -81,6 +81,7 @@ fun CoverHomeScreen(
     onGroceryListClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onSuggestedRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
     pantryViewModel: PantryViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel(),
@@ -112,6 +113,7 @@ fun CoverHomeScreen(
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     CoverTopAppBarRow(
                         onTutorialClick = onTutorialClick,
+                        onNotificationsClick = onNotificationsClick,
                         onProfileClick = onProfileClick
                     )
                 }

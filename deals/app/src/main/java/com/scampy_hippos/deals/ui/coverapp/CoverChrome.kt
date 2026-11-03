@@ -12,16 +12,21 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.ui.components.PantryBottomNavigationBar
 import com.scampy_hippos.deals.ui.components.PantryMenuButton
 import com.scampy_hippos.deals.ui.components.PantryNotificationsButton
+import com.scampy_hippos.deals.viewmodel.coverVM.RecipeNotificationsViewModel
 
 // ============================================================================
 // Shared top and bottom bars for the cover app's screens (CoverApp v2 style).
@@ -41,16 +46,22 @@ internal object CoverTab {
 internal val CoverTopBarTopPadding = 12.dp
 
 /**
- * Menu (App Tutorial, Account / Sign In) on the left, notifications on the right.
+ * Menu (App Tutorial, Account / Sign In) on the left, notifications on the right (with a dot
+ * while there are recipe suggestions the user hasn't seen).
  * Put it first on the screen, straight under the safe-drawing padding with no spacer above, so
  * the buttons sit at the same height on every cover screen.
  */
 @Composable
 internal fun CoverTopAppBarRow(
     onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
+    notificationsViewModel: RecipeNotificationsViewModel? =
+        if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
     var isMenuExpanded by remember { mutableStateOf(false) }
+    val unseenCount by notificationsViewModel?.unseenCount?.collectAsState()
+        ?: remember { mutableIntStateOf(0) }
 
     Row(
         modifier = Modifier
@@ -85,7 +96,7 @@ internal fun CoverTopAppBarRow(
             }
         }
 
-        PantryNotificationsButton(onClick = {})
+        PantryNotificationsButton(onClick = onNotificationsClick, hasUnseen = unseenCount > 0)
     }
 }
 

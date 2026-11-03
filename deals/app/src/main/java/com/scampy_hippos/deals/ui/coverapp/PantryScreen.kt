@@ -66,6 +66,7 @@ fun PantryScreen(
     onRecipesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     pantryViewModel: PantryViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel()
 ) {
@@ -79,6 +80,7 @@ fun PantryScreen(
         onRecipesClick = onRecipesClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
+        onNotificationsClick = onNotificationsClick,
         onAddItem = { name, quantity, unit ->
             pantryViewModel?.addNewIngredient(PantryItemEntity(ingredientName = name, quantity = quantity, unit = unit))
         },
@@ -96,6 +98,7 @@ fun PantryScreenContent(
     onRecipesClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onAddItem: (name: String, quantity: String, unit: String) -> Unit = { _, _, _ -> },
     onEditItem: (PantryItemEntity) -> Unit = {},
     onDeleteItem: (PantryItemEntity) -> Unit = {},
@@ -130,6 +133,7 @@ fun PantryScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
+                onNotificationsClick = onNotificationsClick,
                 onProfileClick = onProfileClick
             )
 

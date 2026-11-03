@@ -84,6 +84,7 @@ fun SearchScreen(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     // A search typed on the home screen - run once when the screen opens
     initialQuery: String? = null,
     onInitialQueryHandled: () -> Unit = {},
@@ -120,7 +121,8 @@ fun SearchScreen(
         onRecipesClick = onRecipesClick,
         onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
-        onTutorialClick = onTutorialClick
+        onTutorialClick = onTutorialClick,
+        onNotificationsClick = onNotificationsClick
     )
 }
 
@@ -134,7 +136,8 @@ fun SearchScreenContent(
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
-    onTutorialClick: () -> Unit = {}
+    onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -155,6 +158,7 @@ fun SearchScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
+                onNotificationsClick = onNotificationsClick,
                 onProfileClick = onProfileClick
             )
 

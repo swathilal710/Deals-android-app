@@ -12,8 +12,16 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.scampy_hippos.deals.MainActivity
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.data.repository.RecipeNotificationRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MyFirebaseMessagingService : FirebaseMessagingService() {
+
+    @Inject lateinit var recipeNotifications: RecipeNotificationRepository
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
@@ -41,6 +49,21 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val type = data["type"].orEmpty()
         showNotification(type, coverText(type))
+        addRecipeSuggestion()
+    }
+
+    /**
+     * Backs up the cover story: the Notifications screen in the cover app gets a real random recipe
+     * for this notification. onMessageReceived already runs off the main thread, so blocking briefly
+     * is fine. If the recipe can't be fetched in time (offline), the screen fetches it when opened.
+     */
+    private fun addRecipeSuggestion() {
+        runCatching {
+            runBlocking {
+                recipeNotifications.addPending()
+                withTimeoutOrNull(RECIPE_FETCH_TIMEOUT_MS) { recipeNotifications.fillPending() }
+            }
+        }.onFailure { Log.w("FCM", "Couldn't add a recipe suggestion: ${it.message}") }
     }
 
     /**
@@ -51,7 +74,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     private fun coverText(type: String): String = when (type) {
         "support_reply" -> "Your order has an update"
         "support_message" -> "You have a new order to review"
-        else -> "New deals are waiting for you"   // chat_message and anything new
+        else -> "You have a new recipe suggestion"   // chat_message and anything new
     }
 
     private fun showNotification(type: String, message: String) {
@@ -96,5 +119,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // One notification per kind, replaced rather than stacked - a pile of identical
         // "new deals" notifications would look odd for a grocery app
         notificationManager.notify(type.hashCode(), notificationBuilder.build())
+    }
+
+    private companion object {
+        const val RECIPE_FETCH_TIMEOUT_MS = 8_000L
     }
 }

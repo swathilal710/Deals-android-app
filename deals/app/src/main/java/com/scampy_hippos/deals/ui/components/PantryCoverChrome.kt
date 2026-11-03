@@ -124,22 +124,36 @@ fun PantryMenuButton(
 @Composable
 fun PantryNotificationsButton(
     onClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Shows a dot when there are notifications the user hasn't looked at
+    hasUnseen: Boolean = false
 ) {
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .shadow(elevation = 12.dp, shape = CircleShape)
-            .background(Purple, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.NotificationsNone,
-            contentDescription = "Notifications",
-            tint = Color.White,
-            modifier = Modifier.size(25.dp)
-        )
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .shadow(elevation = 12.dp, shape = CircleShape)
+                .background(Purple, CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.NotificationsNone,
+                contentDescription = if (hasUnseen) "Notifications, new" else "Notifications",
+                tint = Color.White,
+                modifier = Modifier.size(25.dp)
+            )
+        }
+        if (hasUnseen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(14.dp)
+                    .background(Color.White, CircleShape)
+                    .padding(2.dp)
+                    .background(Color(0xFFE53935), CircleShape)
+            )
+        }
     }
 }
 

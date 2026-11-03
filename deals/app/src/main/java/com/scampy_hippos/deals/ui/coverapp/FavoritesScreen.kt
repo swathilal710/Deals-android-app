@@ -56,6 +56,7 @@ fun FavoritesScreen(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
     favoritesViewModel: FavoriteRecipesViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel(),
@@ -74,6 +75,7 @@ fun FavoritesScreen(
         onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
+        onNotificationsClick = onNotificationsClick,
         onRecipeClick = onRecipeClick,
         onAddToCart = { recipe ->
             cartViewModel?.importRecipeIngredients(recipe)
@@ -97,6 +99,7 @@ fun FavoritesScreenContent(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onRecipeClick: (FavoriteRecipeEntity) -> Unit = {},
     onAddToCart: (FavoriteRecipeEntity) -> Unit = {},
     onRemoveFavorite: (FavoriteRecipeEntity) -> Unit = {}
@@ -116,6 +119,7 @@ fun FavoritesScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
+                onNotificationsClick = onNotificationsClick,
                 onProfileClick = onProfileClick
             )
 

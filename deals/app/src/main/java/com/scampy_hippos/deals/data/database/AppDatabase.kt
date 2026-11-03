@@ -13,6 +13,7 @@ import com.scampy_hippos.deals.data.model.CartItemEntity
 import com.scampy_hippos.deals.data.model.FavouriteItem
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.model.RecipeNotificationEntity
 import com.scampy_hippos.deals.data.model.RecipeTypeConverters
 
 @Database(
@@ -22,9 +23,10 @@ import com.scampy_hippos.deals.data.model.RecipeTypeConverters
         CartItemEntity::class,
         FavouriteItem::class,
         FavoriteRecipeEntity::class,
-        PantryItemEntity::class
+        PantryItemEntity::class,
+        RecipeNotificationEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 // TODO(database): Review before real users have data on their phones.
@@ -43,12 +45,26 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun favouriteDao(): FavouriteDao
     abstract fun favoriteRecipeDao(): FavoriteRecipeDao
     abstract fun pantryItemDao(): PantryItemDao
+    abstract fun recipeNotificationDao(): RecipeNotificationDao
 
     companion object {
         /** Adds pantry units without wiping the database (the destructive fallback would). */
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE pantry_items ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Adds the Notifications screen's recipe suggestions without wiping the database. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS recipe_notifications (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, receivedAt INTEGER NOT NULL, " +
+                        "mealId TEXT NOT NULL, title TEXT NOT NULL, thumbnail TEXT NOT NULL, " +
+                        "category TEXT NOT NULL, area TEXT NOT NULL, instructions TEXT NOT NULL, " +
+                        "ingredients TEXT NOT NULL, seen INTEGER NOT NULL)"
+                )
             }
         }
 
@@ -62,7 +78,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "auth_database"
                 )
-                    .addMigrations(MIGRATION_7_8)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
                     .fallbackToDestructiveMigration(true)
                     .build()
                 INSTANCE = instance

@@ -49,6 +49,7 @@ import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.CoverHomeScreen
+import com.scampy_hippos.deals.ui.coverapp.NotificationsScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen2
 import com.scampy_hippos.deals.ui.coverapp.PantryScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
@@ -82,6 +83,7 @@ enum class AppNavScreen {
     COVER,
     CART,
     FAVORITES,
+    NOTIFICATIONS,
     RECIPE,
     SEARCH,
     RECIPES,
@@ -293,6 +295,9 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 // A "You can make..." recipe - back returns home
                 onSuggestedRecipeClick = { recipe ->
                     selectedRecipe = recipe
@@ -320,6 +325,9 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onFavoritesClick = {
                     currentScreen = AppNavScreen.FAVORITES
                 }
@@ -343,6 +351,9 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
                 }
             )
         }
@@ -369,6 +380,9 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
                 },
                 initialQuery = pendingSearchQuery,
                 onInitialQueryHandled = {
@@ -398,6 +412,9 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onCheckoutClick = {
                     openSecureEntrance()
                 }
@@ -425,9 +442,41 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onRecipeClick = { recipe ->
                     selectedRecipe = recipe
                     recipeReturnScreen = AppNavScreen.FAVORITES
+                    currentScreen = AppNavScreen.RECIPE
+                }
+            )
+        }
+
+        // GROCERY COVER APP - NOTIFICATIONS (the bell; one random recipe per push notification)
+        AppNavScreen.NOTIFICATIONS -> {
+            NotificationsScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onRecipeClick = { recipe ->
+                    selectedRecipe = recipe
+                    recipeReturnScreen = AppNavScreen.NOTIFICATIONS
                     currentScreen = AppNavScreen.RECIPE
                 }
             )
