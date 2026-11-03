@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -12,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -50,6 +53,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.Meal
+import com.scampy_hippos.deals.data.model.MyRecipeEntity
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.MintBackground
@@ -60,7 +64,8 @@ import com.scampy_hippos.deals.viewmodel.coverVM.HomeViewModel
 
 // ============================================================================
 // SEARCH SCREEN
-// Recipe search (TheMealDB) shown as a grid of picture + title cards.
+// Recipe search (TheMealDB) shown as a grid of picture + title cards, with the user's own
+// matching My Recipes first (found on the phone, so they show even while loading or offline).
 // Chrome restyled to match the CoverApp v2 Figma mockup (PantryCoverChrome's buttons/bar);
 // the loading/error/results/no-results states underneath are unchanged.
 // ============================================================================
@@ -79,6 +84,7 @@ private val searchCategories = listOf(
 @Composable
 fun SearchScreen(
     onRecipeClick: (Meal) -> Unit = {},
+    onMyRecipeClick: (MyRecipeEntity) -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
@@ -117,6 +123,10 @@ fun SearchScreen(
             openingRecipe.value = true
             onRecipeClick(meal)
         },
+        onMyRecipeClick = { recipe ->
+            openingRecipe.value = true
+            onMyRecipeClick(recipe)
+        },
         onHomeClick = onHomeClick,
         onRecipesClick = onRecipesClick,
         onPantryClick = onPantryClick,
@@ -132,6 +142,7 @@ fun SearchScreenContent(
     onQueryChange: (String) -> Unit = {},
     onSearch: () -> Unit = {},
     onRecipeClick: (Meal) -> Unit = {},
+    onMyRecipeClick: (MyRecipeEntity) -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
@@ -208,24 +219,57 @@ fun SearchScreenContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val mine = uiState.myRecipeResults
             when {
-                uiState.isLoading -> CenteredBox {
+                uiState.isLoading && mine.isEmpty() -> CenteredBox {
                     CircularProgressIndicator(color = Purple)
                 }
 
-                uiState.errorMessage != null -> CenteredMessage(
+                uiState.errorMessage != null && mine.isEmpty() -> CenteredMessage(
                     "Couldn't load recipes. Check your connection and try again."
                 )
 
-                uiState.searchResults.isNotEmpty() -> LazyVerticalGrid(
+                mine.isNotEmpty() || uiState.searchResults.isNotEmpty() -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 100.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(uiState.searchResults, key = { it.idMeal }) { meal ->
-                        RecipeResultCard(meal = meal, onClick = { onRecipeClick(meal) })
+                    if (mine.isNotEmpty()) {
+                        sectionHeader("My Recipes")
+                        items(mine, key = { "my_${it.id}" }) { recipe ->
+                            MyRecipeResultCard(recipe = recipe, onClick = { onMyRecipeClick(recipe) })
+                        }
+                    }
+                    when {
+                        uiState.isLoading -> fullWidthItem {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Purple)
+                            }
+                        }
+                        uiState.errorMessage != null -> fullWidthItem {
+                            Text(
+                                text = "Couldn't load more recipes. Check your connection and try again.",
+                                color = Navy.copy(alpha = 0.7f),
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp)
+                            )
+                        }
+                        uiState.searchResults.isNotEmpty() -> {
+                            if (mine.isNotEmpty()) sectionHeader("More recipes")
+                            items(uiState.searchResults, key = { it.idMeal }) { meal ->
+                                RecipeResultCard(meal = meal, onClick = { onRecipeClick(meal) })
+                            }
+                        }
                     }
                 }
 
@@ -338,6 +382,61 @@ private fun ColumnScope.CenteredMessage(text: String) {
 // RESULT CARD
 // ============================================================================
 
+private fun LazyGridScope.fullWidthItem(content: @Composable () -> Unit) {
+    item(span = { GridItemSpan(maxLineSpan) }) { content() }
+}
+
+private fun LazyGridScope.sectionHeader(title: String) = fullWidthItem {
+    Text(
+        text = title,
+        color = Navy,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+/** One of the user's own recipes - no photo, so a pencil marks it as theirs. */
+@Composable
+private fun MyRecipeResultCard(recipe: MyRecipeEntity, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = LightPurple.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                .background(Lavender.copy(alpha = 0.35f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null, tint = Purple)
+            }
+        }
+
+        Text(
+            text = recipe.title,
+            color = Navy,
+            fontSize = 15.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        )
+    }
+}
+
 @Composable
 private fun RecipeResultCard(meal: Meal, onClick: () -> Unit) {
     Card(
@@ -402,6 +501,7 @@ fun SearchScreenWithResultsPreview() {
     SearchScreenContent(
         uiState = HomeUiState(
             searchQuery = "chicken",
+            myRecipeResults = listOf(MyRecipeEntity(id = 1, title = "Mom's Chicken Soup")),
             searchResults = listOf(
                 Meal(rawId = "1", rawTitle = "Teriyaki Chicken Casserole"),
                 Meal(rawId = "2", rawTitle = "Chicken Handi"),

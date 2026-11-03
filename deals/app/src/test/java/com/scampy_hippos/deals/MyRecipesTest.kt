@@ -125,4 +125,44 @@ class MyRecipesTest {
         assertEquals("Dessert · 1 ingredient · 2 steps", myRecipeDetails(recipe))
         assertEquals("0 ingredients", myRecipeDetails(MyRecipeEntity(title = "Toast")))
     }
+
+    // --- Search ---
+
+    private val soup = MyRecipeEntity(
+        id = 1, title = "Mom's Chicken Soup", category = "Soup",
+        ingredients = listOf(LocalIngredient("Chicken thighs", "2"), LocalIngredient("Carrots", "3"), LocalIngredient("Rice", "1 cup"))
+    )
+    private val cake = MyRecipeEntity(
+        id = 2, title = "Lemon Cake", category = "Dessert",
+        ingredients = listOf(LocalIngredient("Eggs", "3"), LocalIngredient("Lemon", "1"), LocalIngredient("Flour", "2 cups"))
+    )
+    private val friedRice = MyRecipeEntity(
+        id = 3, title = "Fried Rice", category = "Side",
+        ingredients = listOf(LocalIngredient("Rice", "2 cups"), LocalIngredient("Eggs", "2"), LocalIngredient("Peas", ""))
+    )
+    private val all = listOf(soup, cake, friedRice)
+
+    private fun titles(query: String) = MyRecipeRepository.matching(all, query).map { it.title }
+
+    @Test
+    fun searchFindsNamesCategoriesAndIngredients() {
+        assertEquals(listOf("Mom's Chicken Soup"), titles("chicken"))
+        assertEquals(listOf("Mom's Chicken Soup"), titles("CHICKEN soup"))
+        assertEquals(listOf("Lemon Cake"), titles("lemon"))
+        assertEquals(listOf("Fried Rice", "Mom's Chicken Soup"), titles("rice"))   // name match first
+        assertTrue(titles("pizza").isEmpty())
+        assertTrue(titles("   ").isEmpty())
+    }
+
+    @Test
+    fun mealTypeSearchUsesTheCategory() {
+        assertEquals(listOf("Lemon Cake"), titles("Dessert"))
+    }
+
+    @Test
+    fun ingredientListSearchRanksByHowManyAreUsed() {
+        // From "You can make...": eggs + rice -> Fried Rice uses both, the others one each
+        assertEquals("Fried Rice", titles("eggs, rice").first())
+        assertEquals(3, titles("egg, rice").size)
+    }
 }

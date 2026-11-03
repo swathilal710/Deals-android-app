@@ -393,6 +393,12 @@ fun DealsApp(
                     recipeReturnScreen = AppNavScreen.SEARCH
                     currentScreen = AppNavScreen.RECIPE
                 },
+                // One of My Recipes - Back returns to these results too
+                onMyRecipeClick = { myRecipe ->
+                    selectedRecipe = myRecipe.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.SEARCH
+                    currentScreen = AppNavScreen.RECIPE
+                },
                 onHomeClick = {
                     currentScreen = AppNavScreen.COVER
                 },
@@ -547,6 +553,8 @@ fun DealsApp(
                     },
                     // Only shown on one of My Recipes
                     onEditMyRecipe = { id ->
+                        // Saving shows the recipe with Back to My Recipes, so the search is left behind
+                        if (recipeReturnScreen == AppNavScreen.SEARCH) searchViewModel.clearSearch()
                         editingMyRecipeId = id
                         myRecipeEditorReturnScreen = AppNavScreen.RECIPE
                         currentScreen = AppNavScreen.MY_RECIPE_EDITOR
