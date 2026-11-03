@@ -2,7 +2,7 @@
 // the server credentials needed to send through Firebase Cloud Messaging (FCM).
 //
 // Pushes are data-only and carry NO message content or sender details: the app always shows
-// grocery cover wording (see MyFirebaseMessagingService.coverText), so there's nothing to send.
+// grocery cover wording (see MyFirebaseMessagingService.COVER_TEXT), so there's nothing to send.
 
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");

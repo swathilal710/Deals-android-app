@@ -47,8 +47,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val type = data["type"].orEmpty()
-        showNotification(type, coverText(type))
+        showNotification(COVER_TEXT)
         addRecipeSuggestion()
     }
 
@@ -66,18 +65,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }.onFailure { Log.w("FCM", "Couldn't add a recipe suggestion: ${it.message}") }
     }
 
-    /**
-     * Every push is worded as the grocery cover app - never a sender, message text or anything
-     * that hints at messaging, since notifications show on the lock screen. The server doesn't
-     * even send the message details (see functions/index.js).
-     */
-    private fun coverText(type: String): String = when (type) {
-        "support_reply" -> "Your order has an update"
-        "support_message" -> "You have a new order to review"
-        else -> "You have a new recipe suggestion"   // chat_message and anything new
-    }
-
-    private fun showNotification(type: String, message: String) {
+    private fun showNotification(message: String) {
         // Channel id is unchanged so existing installs keep the user's settings; the visible
         // name/description (shown in system settings) are updated to cover wording.
         val channelId = "chat_messages_channel"
@@ -87,10 +75,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Deals & order updates",
+                "Recipe suggestions",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "New deals and updates to your orders"
+                description = "New recipe suggestions"
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -118,12 +106,20 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
 
-        // One notification per kind, replaced rather than stacked - a pile of identical
-        // "new deals" notifications would look odd for a grocery app
-        notificationManager.notify(type.hashCode(), notificationBuilder.build())
+        // One notification, replaced rather than stacked - a pile of identical
+        // "new recipe suggestion" notifications would look odd for a grocery app
+        notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build())
     }
 
     private companion object {
         const val RECIPE_FETCH_TIMEOUT_MS = 8_000L
+        /**
+         * Every push says this, whatever its type (chat_message, support_reply, support_message...):
+         * never a sender, message text or anything that hints at messaging, since notifications show
+         * on the lock screen, and it matches the Notifications screen. The server doesn't even send
+         * the message details (see functions/index.js).
+         */
+        const val COVER_TEXT = "You have a new recipe suggestion"
+        const val NOTIFICATION_ID = 1
     }
 }
