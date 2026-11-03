@@ -48,6 +48,7 @@ fun CartScreen(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
     cartViewModel: ShoppingCartViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel()
@@ -63,6 +64,7 @@ fun CartScreen(
         onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
         onTutorialClick = onTutorialClick,
+        onNotificationsClick = onNotificationsClick,
         onCheckoutClick = onCheckoutClick,
         onToggleItem = { item, checked -> cartViewModel?.toggleCheckmark(item, checked) },
         onDeleteItem = { item -> cartViewModel?.deleteItem(item) },
@@ -79,6 +81,7 @@ fun CartScreenContent(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
     onToggleItem: (CartItemEntity, Boolean) -> Unit = { _, _ -> },
     onDeleteItem: (CartItemEntity) -> Unit = {},
@@ -101,6 +104,7 @@ fun CartScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
+                onNotificationsClick = onNotificationsClick,
                 onProfileClick = onProfileClick
             )
 

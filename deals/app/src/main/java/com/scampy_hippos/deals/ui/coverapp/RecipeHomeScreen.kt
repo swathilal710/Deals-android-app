@@ -91,6 +91,7 @@ fun RecipeScreen2(
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onTutorialClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {},
     onFavoritesClick: () -> Unit = {},
     onMyRecipesClick: () -> Unit = {},
     onRecipeClick: (String) -> Unit = {}
@@ -108,6 +109,7 @@ fun RecipeScreen2(
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 CoverTopAppBarRow(
                     onTutorialClick = onTutorialClick,
+                    onNotificationsClick = onNotificationsClick,
                     onProfileClick = onProfileClick
                 )
 

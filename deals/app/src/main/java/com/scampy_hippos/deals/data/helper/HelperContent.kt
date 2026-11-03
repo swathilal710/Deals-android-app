@@ -326,7 +326,7 @@ val helperTopics: List<HelperTopic> = listOf(
         id = "notifications",
         title = "Will notifications give me away?",
         keywords = listOf("notification", "notifications", "lock screen", "alert", "pop up", "will they see", "give me away"),
-        answer = "No - notifications are disguised as the grocery app, like \"New deals are waiting for you\". " +
+        answer = "No - notifications are disguised as the grocery app, like \"You have a new recipe suggestion\". " +
             "They never show who messaged you or what they said.",
         buttons = listOf(ask("How the app stays hidden", "disguise"))
     ),

@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Schedule
@@ -41,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.LocalIngredient
+import com.scampy_hippos.deals.data.model.myRecipeIdOf
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
@@ -56,7 +58,8 @@ import kotlinx.coroutines.flow.flowOf
 // ============================================================================
 // RECIPE SCREEN
 // One recipe: picture, category/country, ingredients and instructions.
-// The heart in the top right saves it to (or removes it from) favourites.
+// The heart in the top right saves it to (or removes it from) favourites; on one of My Recipes
+// it's an Edit button instead.
 // Takes a FavoriteRecipeEntity so it can show saved recipes and search
 // results alike (a search result Meal converts with toFavoriteEntity()).
 // Ingredient-search results only have a name and picture, so the rest is
@@ -72,6 +75,8 @@ fun RecipeScreen(
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
+    // Opens the editor for one of My Recipes (by its My Recipes id)
+    onEditMyRecipe: (Long) -> Unit = {},
     favoritesViewModel: FavoriteRecipesViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel(),
     cartViewModel: ShoppingCartViewModel? =
@@ -104,6 +109,7 @@ fun RecipeScreen(
         onRecipesClick = onRecipesClick,
         onPantryClick = onPantryClick,
         onProfileClick = onProfileClick,
+        onEdit = { myRecipeIdOf(shown.mealId)?.let(onEditMyRecipe) },
         onToggleSaved = {
             if (isSaved) favoritesViewModel?.removeAsFavorite(shown.mealId)
             else favoritesViewModel?.saveAsFavorite(shown)
@@ -132,6 +138,7 @@ fun RecipeScreenContent(
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
+    onEdit: () -> Unit = {},
     onToggleSaved: () -> Unit = {},
     onAddToCart: () -> Unit = {}
 ) {
@@ -151,7 +158,9 @@ fun RecipeScreenContent(
                 isSaved = isSaved,
                 // A half-loaded recipe can't be saved (it would be missing its ingredients), only un-saved
                 canToggleSaved = isSaved || (!isLoading && !loadFailed),
+                isMyRecipe = myRecipeIdOf(recipe.mealId) != null,
                 onBack = onBack,
+                onEdit = onEdit,
                 onToggleSaved = onToggleSaved
             )
 
@@ -295,7 +304,9 @@ private fun RecipeTopBar(
     title: String,
     isSaved: Boolean,
     canToggleSaved: Boolean,
+    isMyRecipe: Boolean,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     onToggleSaved: () -> Unit
 ) {
     // Same height as the other cover screens' menu / notification buttons. Buttons are pinned to
@@ -332,19 +343,32 @@ private fun RecipeTopBar(
                 .padding(horizontal = 12.dp)
         )
 
-        IconButton(
-            onClick = onToggleSaved,
-            enabled = canToggleSaved,
-            modifier = Modifier
-                .size(48.dp)
-                .shadow(12.dp, CircleShape)
-                .background(Purple, CircleShape)
-        ) {
-            Icon(
-                imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (isSaved) "Remove from favourites" else "Add to favourites",
-                tint = White
-            )
+        if (isMyRecipe) {
+            // The user's own recipe is already saved in My Recipes, so this edits it instead
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(12.dp, CircleShape)
+                    .background(Purple, CircleShape)
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = "Edit recipe", tint = White)
+            }
+        } else {
+            IconButton(
+                onClick = onToggleSaved,
+                enabled = canToggleSaved,
+                modifier = Modifier
+                    .size(48.dp)
+                    .shadow(12.dp, CircleShape)
+                    .background(Purple, CircleShape)
+            ) {
+                Icon(
+                    imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = if (isSaved) "Remove from favourites" else "Add to favourites",
+                    tint = White
+                )
+            }
         }
     }
 }

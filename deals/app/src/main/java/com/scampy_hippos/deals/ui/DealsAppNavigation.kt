@@ -49,6 +49,9 @@ import com.scampy_hippos.deals.ui.coverapp.CartScreen
 import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.CoverHomeScreen
+import com.scampy_hippos.deals.ui.coverapp.NotificationsScreen
+import com.scampy_hippos.deals.ui.coverapp.MyRecipeEditorScreen
+import com.scampy_hippos.deals.ui.coverapp.MyRecipesScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen2
 import com.scampy_hippos.deals.ui.coverapp.PantryScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
@@ -82,6 +85,9 @@ enum class AppNavScreen {
     COVER,
     CART,
     FAVORITES,
+    NOTIFICATIONS,
+    MY_RECIPES,
+    MY_RECIPE_EDITOR,
     RECIPE,
     SEARCH,
     RECIPES,
@@ -116,7 +122,10 @@ enum class AppNavScreen {
 @Composable
 fun DealsApp(
     authRepository: AuthRepository,
-    passcodeManager: PasscodeManager
+    passcodeManager: PasscodeManager,
+    // A push notification was tapped - show the cover app's Notifications screen
+    openNotifications: Boolean = false,
+    onOpenNotificationsHandled: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -146,6 +155,10 @@ fun DealsApp(
     // The recipe the Recipe screen shows, and where its back button returns to
     var selectedRecipe by remember { mutableStateOf<FavoriteRecipeEntity?>(null) }
     var recipeReturnScreen by remember { mutableStateOf(AppNavScreen.FAVORITES) }
+
+    // The My Recipes editor: which recipe (null = a new one), and where Back returns to
+    var editingMyRecipeId by remember { mutableStateOf<Long?>(null) }
+    var myRecipeEditorReturnScreen by remember { mutableStateOf(AppNavScreen.MY_RECIPES) }
 
     // A search typed into the home screen's search bar, run once when the Search screen opens
     var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
@@ -193,6 +206,19 @@ fun DealsApp(
                 signOutAndWipe()
             }
             currentScreen = AppNavScreen.COVER
+        }
+    }
+
+    // A tapped notification always lands in the cover app, even if the secure app was open when the
+    // phone was put down - same as a quick exit (no passcode -> signed out), then Notifications
+    LaunchedEffect(openNotifications) {
+        if (openNotifications) {
+            if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+                passcodeManager.clearPasscode()
+                signOutAndWipe()
+            }
+            currentScreen = AppNavScreen.NOTIFICATIONS
+            onOpenNotificationsHandled()
         }
     }
 
@@ -293,6 +319,9 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 // A "You can make..." recipe - back returns home
                 onSuggestedRecipeClick = { recipe ->
                     selectedRecipe = recipe
@@ -320,8 +349,14 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onFavoritesClick = {
                     currentScreen = AppNavScreen.FAVORITES
+                },
+                onMyRecipesClick = {
+                    currentScreen = AppNavScreen.MY_RECIPES
                 }
             )
         }
@@ -343,6 +378,9 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
                 }
             )
         }
@@ -369,6 +407,9 @@ fun DealsApp(
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
                 },
                 initialQuery = pendingSearchQuery,
                 onInitialQueryHandled = {
@@ -398,6 +439,9 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onCheckoutClick = {
                     openSecureEntrance()
                 }
@@ -425,9 +469,41 @@ fun DealsApp(
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
                 },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
                 onRecipeClick = { recipe ->
                     selectedRecipe = recipe
                     recipeReturnScreen = AppNavScreen.FAVORITES
+                    currentScreen = AppNavScreen.RECIPE
+                }
+            )
+        }
+
+        // GROCERY COVER APP - NOTIFICATIONS (the bell; one random recipe per push notification)
+        AppNavScreen.NOTIFICATIONS -> {
+            NotificationsScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onRecipeClick = { recipe ->
+                    selectedRecipe = recipe
+                    recipeReturnScreen = AppNavScreen.NOTIFICATIONS
                     currentScreen = AppNavScreen.RECIPE
                 }
             )
@@ -468,9 +544,77 @@ fun DealsApp(
                     onProfileClick = {
                         if (recipeReturnScreen == AppNavScreen.SEARCH) searchViewModel.clearSearch()
                         openSecureEntrance()
+                    },
+                    // Only shown on one of My Recipes
+                    onEditMyRecipe = { id ->
+                        editingMyRecipeId = id
+                        myRecipeEditorReturnScreen = AppNavScreen.RECIPE
+                        currentScreen = AppNavScreen.MY_RECIPE_EDITOR
                     }
                 )
             }
+        }
+
+        // GROCERY COVER APP - MY RECIPES (the user's own recipes, phone only; from the Recipes hub)
+        AppNavScreen.MY_RECIPES -> {
+            MyRecipesScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
+                onRecipeClick = { myRecipe ->
+                    selectedRecipe = myRecipe.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.RECIPE
+                },
+                onAddClick = {
+                    editingMyRecipeId = null
+                    myRecipeEditorReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.MY_RECIPE_EDITOR
+                },
+                onEditClick = { myRecipe ->
+                    editingMyRecipeId = myRecipe.id
+                    myRecipeEditorReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.MY_RECIPE_EDITOR
+                }
+            )
+        }
+
+        // GROCERY COVER APP - ADD / EDIT ONE OF MY RECIPES
+        AppNavScreen.MY_RECIPE_EDITOR -> {
+            MyRecipeEditorScreen(
+                recipeId = editingMyRecipeId,
+                onBack = {
+                    currentScreen = myRecipeEditorReturnScreen
+                },
+                // Show the saved recipe; its Back goes to My Recipes
+                onSaved = { saved ->
+                    selectedRecipe = saved.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.RECIPE
+                },
+                onDeleted = {
+                    selectedRecipe = null
+                    currentScreen = AppNavScreen.MY_RECIPES
+                }
+            )
         }
 
         // LOGIN
