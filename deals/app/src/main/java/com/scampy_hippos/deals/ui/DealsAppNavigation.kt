@@ -118,7 +118,10 @@ enum class AppNavScreen {
 @Composable
 fun DealsApp(
     authRepository: AuthRepository,
-    passcodeManager: PasscodeManager
+    passcodeManager: PasscodeManager,
+    // A push notification was tapped - show the cover app's Notifications screen
+    openNotifications: Boolean = false,
+    onOpenNotificationsHandled: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -195,6 +198,19 @@ fun DealsApp(
                 signOutAndWipe()
             }
             currentScreen = AppNavScreen.COVER
+        }
+    }
+
+    // A tapped notification always lands in the cover app, even if the secure app was open when the
+    // phone was put down - same as a quick exit (no passcode -> signed out), then Notifications
+    LaunchedEffect(openNotifications) {
+        if (openNotifications) {
+            if (authRepository.getCurrentUser() != null && !passcodeManager.isPasscodeSet()) {
+                passcodeManager.clearPasscode()
+                signOutAndWipe()
+            }
+            currentScreen = AppNavScreen.NOTIFICATIONS
+            onOpenNotificationsHandled()
         }
     }
 
