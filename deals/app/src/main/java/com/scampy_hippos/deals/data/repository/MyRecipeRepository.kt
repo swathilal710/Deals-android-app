@@ -2,6 +2,7 @@ package com.scampy_hippos.deals.data.repository
 
 import com.scampy_hippos.deals.data.database.MyRecipeDao
 import com.scampy_hippos.deals.data.model.MyRecipeDraft
+import com.scampy_hippos.deals.data.model.MealType
 import com.scampy_hippos.deals.data.model.MyRecipeEntity
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -49,4 +50,50 @@ class MyRecipeRepository @Inject constructor(
     }
 
     suspend fun delete(id: Long) = dao.deleteById(id)
+
+    companion object {
+        /**
+         * My Recipes for a Search-screen query, worked out on the phone (works offline too):
+         *  - a meal type ("Dessert", "Breakfast"...) -> recipes whose category is that type or one of its TheMealDB categories
+         *  - an ingredient list ("eggs, rice" from "You can make...") -> recipes using the most of them
+         *  - anything else -> every word appears in the name, category or ingredients; name matches first
+         */
+        fun matching(recipes: List<MyRecipeEntity>, query: String): List<MyRecipeEntity> {
+            val q = query.trim()
+            if (q.isEmpty()) return emptyList()
+
+            MealType.fromQuery(q)?.let { type ->
+                val categories = (type.categories + type.label).map { it.lowercase() }
+                return recipes.filter { it.category.trim().lowercase() in categories }
+            }
+
+            RecipeRepository.parseIngredientList(q)?.let { wanted ->
+                return recipes
+                    .map { recipe -> recipe to wanted.count { usesIngredient(recipe, it) } }
+                    .filter { it.second > 0 }
+                    .sortedByDescending { it.second }   // stable, so ties keep the newest-edited first
+                    .map { it.first }
+            }
+
+            val words = q.lowercase().split(Regex("\\s+"))
+            val (byName, byRest) = recipes
+                .filter { recipe ->
+                    val text = (listOf(recipe.title, recipe.category) + recipe.ingredients.map { it.name })
+                        .joinToString(" ").lowercase()
+                    words.all { it in text }
+                }
+                .partition { recipe -> words.all { it in recipe.title.lowercase() } }
+            return byName + byRest
+        }
+
+        private fun usesIngredient(recipe: MyRecipeEntity, ingredient: String): Boolean {
+            val wanted = ingredient.trim().lowercase()
+            if (wanted.isEmpty()) return false
+            // "egg" finds "Eggs", and "large eggs" finds "eggs"
+            return recipe.ingredients.any { have ->
+                val name = have.name.trim().lowercase()
+                name.isNotEmpty() && (wanted in name || name in wanted)
+            }
+        }
+    }
 }
