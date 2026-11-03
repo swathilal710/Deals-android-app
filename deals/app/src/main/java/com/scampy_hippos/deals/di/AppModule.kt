@@ -8,6 +8,7 @@ import com.scampy_hippos.deals.data.database.AppDatabase
 import com.scampy_hippos.deals.data.database.CartItemDao
 import com.scampy_hippos.deals.data.database.FavoriteRecipeDao
 import com.scampy_hippos.deals.data.database.FavouriteDao
+import com.scampy_hippos.deals.data.database.MyRecipeDao
 import com.scampy_hippos.deals.data.database.PantryItemDao
 import com.scampy_hippos.deals.data.database.RecipeNotificationDao
 import com.scampy_hippos.deals.data.database.UploadedFileDao
@@ -49,6 +50,7 @@ object AppModule {
     @Provides fun provideFavoriteRecipeDao(db: AppDatabase): FavoriteRecipeDao = db.favoriteRecipeDao()
     @Provides fun providePantryItemDao(db: AppDatabase): PantryItemDao = db.pantryItemDao()
     @Provides fun provideRecipeNotificationDao(db: AppDatabase): RecipeNotificationDao = db.recipeNotificationDao()
+    @Provides fun provideMyRecipeDao(db: AppDatabase): MyRecipeDao = db.myRecipeDao()
 
     @Provides
     @Singleton

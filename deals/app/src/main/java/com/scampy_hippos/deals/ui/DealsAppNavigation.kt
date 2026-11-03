@@ -50,6 +50,8 @@ import com.scampy_hippos.deals.ui.coverapp.FavoritesScreen
 import com.scampy_hippos.deals.ui.User.DealsSecurityScreen
 import com.scampy_hippos.deals.ui.coverapp.CoverHomeScreen
 import com.scampy_hippos.deals.ui.coverapp.NotificationsScreen
+import com.scampy_hippos.deals.ui.coverapp.MyRecipeEditorScreen
+import com.scampy_hippos.deals.ui.coverapp.MyRecipesScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen2
 import com.scampy_hippos.deals.ui.coverapp.PantryScreen
 import com.scampy_hippos.deals.ui.coverapp.RecipeScreen
@@ -84,6 +86,8 @@ enum class AppNavScreen {
     CART,
     FAVORITES,
     NOTIFICATIONS,
+    MY_RECIPES,
+    MY_RECIPE_EDITOR,
     RECIPE,
     SEARCH,
     RECIPES,
@@ -151,6 +155,10 @@ fun DealsApp(
     // The recipe the Recipe screen shows, and where its back button returns to
     var selectedRecipe by remember { mutableStateOf<FavoriteRecipeEntity?>(null) }
     var recipeReturnScreen by remember { mutableStateOf(AppNavScreen.FAVORITES) }
+
+    // The My Recipes editor: which recipe (null = a new one), and where Back returns to
+    var editingMyRecipeId by remember { mutableStateOf<Long?>(null) }
+    var myRecipeEditorReturnScreen by remember { mutableStateOf(AppNavScreen.MY_RECIPES) }
 
     // A search typed into the home screen's search bar, run once when the Search screen opens
     var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
@@ -346,6 +354,9 @@ fun DealsApp(
                 },
                 onFavoritesClick = {
                     currentScreen = AppNavScreen.FAVORITES
+                },
+                onMyRecipesClick = {
+                    currentScreen = AppNavScreen.MY_RECIPES
                 }
             )
         }
@@ -533,9 +544,77 @@ fun DealsApp(
                     onProfileClick = {
                         if (recipeReturnScreen == AppNavScreen.SEARCH) searchViewModel.clearSearch()
                         openSecureEntrance()
+                    },
+                    // Only shown on one of My Recipes
+                    onEditMyRecipe = { id ->
+                        editingMyRecipeId = id
+                        myRecipeEditorReturnScreen = AppNavScreen.RECIPE
+                        currentScreen = AppNavScreen.MY_RECIPE_EDITOR
                     }
                 )
             }
+        }
+
+        // GROCERY COVER APP - MY RECIPES (the user's own recipes, phone only; from the Recipes hub)
+        AppNavScreen.MY_RECIPES -> {
+            MyRecipesScreen(
+                onHomeClick = {
+                    currentScreen = AppNavScreen.COVER
+                },
+                onSearchClick = {
+                    currentScreen = AppNavScreen.SEARCH
+                },
+                onRecipesClick = {
+                    currentScreen = AppNavScreen.RECIPES
+                },
+                onPantryClick = {
+                    currentScreen = AppNavScreen.PANTRY
+                },
+                onProfileClick = {
+                    openSecureEntrance()
+                },
+                onTutorialClick = {
+                    currentScreen = AppNavScreen.COVER_TUTORIAL
+                },
+                onNotificationsClick = {
+                    currentScreen = AppNavScreen.NOTIFICATIONS
+                },
+                onRecipeClick = { myRecipe ->
+                    selectedRecipe = myRecipe.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.RECIPE
+                },
+                onAddClick = {
+                    editingMyRecipeId = null
+                    myRecipeEditorReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.MY_RECIPE_EDITOR
+                },
+                onEditClick = { myRecipe ->
+                    editingMyRecipeId = myRecipe.id
+                    myRecipeEditorReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.MY_RECIPE_EDITOR
+                }
+            )
+        }
+
+        // GROCERY COVER APP - ADD / EDIT ONE OF MY RECIPES
+        AppNavScreen.MY_RECIPE_EDITOR -> {
+            MyRecipeEditorScreen(
+                recipeId = editingMyRecipeId,
+                onBack = {
+                    currentScreen = myRecipeEditorReturnScreen
+                },
+                // Show the saved recipe; its Back goes to My Recipes
+                onSaved = { saved ->
+                    selectedRecipe = saved.toFavoriteEntity()
+                    recipeReturnScreen = AppNavScreen.MY_RECIPES
+                    currentScreen = AppNavScreen.RECIPE
+                },
+                onDeleted = {
+                    selectedRecipe = null
+                    currentScreen = AppNavScreen.MY_RECIPES
+                }
+            )
         }
 
         // LOGIN

@@ -13,6 +13,7 @@ import com.scampy_hippos.deals.data.model.CartItemEntity
 import com.scampy_hippos.deals.data.model.FavouriteItem
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.model.MyRecipeEntity
 import com.scampy_hippos.deals.data.model.RecipeNotificationEntity
 import com.scampy_hippos.deals.data.model.RecipeTypeConverters
 
@@ -24,9 +25,10 @@ import com.scampy_hippos.deals.data.model.RecipeTypeConverters
         FavouriteItem::class,
         FavoriteRecipeEntity::class,
         PantryItemEntity::class,
-        RecipeNotificationEntity::class
+        RecipeNotificationEntity::class,
+        MyRecipeEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 // TODO(database): Review before real users have data on their phones.
@@ -46,6 +48,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun favoriteRecipeDao(): FavoriteRecipeDao
     abstract fun pantryItemDao(): PantryItemDao
     abstract fun recipeNotificationDao(): RecipeNotificationDao
+    abstract fun myRecipeDao(): MyRecipeDao
 
     companion object {
         /** Adds pantry units without wiping the database (the destructive fallback would). */
@@ -68,6 +71,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds My Recipes without wiping the database. */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS my_recipes (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, " +
+                        "category TEXT NOT NULL, ingredients TEXT NOT NULL, instructions TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -78,7 +93,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "auth_database"
                 )
-                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     .fallbackToDestructiveMigration(true)
                     .build()
                 INSTANCE = instance
