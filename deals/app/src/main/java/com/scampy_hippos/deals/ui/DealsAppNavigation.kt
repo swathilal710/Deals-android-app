@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.ui
 
+import android.widget.Toast
+
 import com.scampy_hippos.deals.data.repository.SharedFilesRepository
 import com.scampy_hippos.deals.ui.notes.SharedNotesScreen
 import com.scampy_hippos.deals.ui.location.RequestLocationPermissionOnce
@@ -222,7 +224,13 @@ fun DealsApp(
         }
     }
 
-    // Hidden entrance to the safety app (cart Checkout, and Profile on the cover screens).
+    // Profile and Checkout used to open the safety app; now they're ordinary "not yet" buttons
+    fun showComingSoon(whatIs: String) {
+        Toast.makeText(context, "$whatIs coming soon", Toast.LENGTH_SHORT).show()
+    }
+
+    // The only entrance to the safety app: search for SecureEntrance.CODE ("5432"), then tap the
+    // code in "No recipes found for ...".
     // Always requires a fresh password or passcode:
     //  - signed in with a passcode    -> must enter it (PASSCODE_CART)
     //  - signed in without a passcode -> sign out and log in again. Doesn't rely on the startup
@@ -309,12 +317,12 @@ fun DealsApp(
                 onPantryClick = {
                     currentScreen = AppNavScreen.PANTRY
                 },
-                // The cart, whose Checkout is a hidden entrance to the safety app
+                // The cart (Grocery List)
                 onGroceryListClick = {
                     currentScreen = AppNavScreen.CART
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -344,7 +352,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -374,7 +382,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.RECIPES
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -399,6 +407,9 @@ fun DealsApp(
                     recipeReturnScreen = AppNavScreen.SEARCH
                     currentScreen = AppNavScreen.RECIPE
                 },
+                onSecureCodeClick = {
+                    openSecureEntrance()
+                },
                 onHomeClick = {
                     currentScreen = AppNavScreen.COVER
                 },
@@ -409,7 +420,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -424,7 +435,7 @@ fun DealsApp(
             )
         }
 
-        // GROCERY COVER APP - SHOPPING CART ("Grocery List" on home; Checkout is the hidden entrance)
+        // GROCERY COVER APP - SHOPPING CART ("Grocery List" on home)
         AppNavScreen.CART -> {
             CartScreen(
                 onHomeClick = {
@@ -440,7 +451,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -449,7 +460,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.NOTIFICATIONS
                 },
                 onCheckoutClick = {
-                    openSecureEntrance()
+                    showComingSoon("Online checkout is")
                 }
             )
         }
@@ -470,7 +481,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -502,7 +513,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL
@@ -548,8 +559,7 @@ fun DealsApp(
                         leaveRecipe(AppNavScreen.PANTRY)
                     },
                     onProfileClick = {
-                        if (recipeReturnScreen == AppNavScreen.SEARCH) searchViewModel.clearSearch()
-                        openSecureEntrance()
+                        showComingSoon("Profiles are")
                     },
                     // Only shown on one of My Recipes
                     onEditMyRecipe = { id ->
@@ -579,7 +589,7 @@ fun DealsApp(
                     currentScreen = AppNavScreen.PANTRY
                 },
                 onProfileClick = {
-                    openSecureEntrance()
+                    showComingSoon("Profiles are")
                 },
                 onTutorialClick = {
                     currentScreen = AppNavScreen.COVER_TUTORIAL

@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals.data.helper
 
+import com.scampy_hippos.deals.data.SecureEntrance
+
 // ============================================================================
 // HELPER CHAT CONTENT
 // Everything the scripted helper can say. To add a topic, add a HelperTopic to helperTopics:
@@ -123,9 +125,9 @@ val helperTopics: List<HelperTopic> = listOf(
         id = "disguise",
         title = "How the app stays hidden",
         keywords = listOf("hidden", "disguise", "secret", "grocery", "cover", "get back in", "get in", "open safety", "look like", "looks like"),
-        answer = "To anyone else this looks like a grocery and recipe app. To get back into the safety app, tap " +
-            "Profile on the grocery app's bottom bar, or Checkout on the Grocery List, then enter your passcode " +
-            "or password.",
+        answer = "To anyone else this looks like a grocery and recipe app. To get back into the safety app, search " +
+            "for ${SecureEntrance.CODE} in the grocery app, then tap the ${SecureEntrance.CODE} in \"No recipes found\" " +
+            "and enter your passcode or password.",
         buttons = listOf(ask("Leave the app quickly", "quick_exit"))
     ),
     HelperTopic(

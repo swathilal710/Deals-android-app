@@ -41,7 +41,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +55,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.scampy_hippos.deals.R
+import com.scampy_hippos.deals.data.SecureEntrance
 import com.scampy_hippos.deals.data.model.Meal
 import com.scampy_hippos.deals.data.model.MyRecipeEntity
 import com.scampy_hippos.deals.ui.theme.Lavender
@@ -85,6 +89,8 @@ private val searchCategories = listOf(
 fun SearchScreen(
     onRecipeClick: (Meal) -> Unit = {},
     onMyRecipeClick: (MyRecipeEntity) -> Unit = {},
+    // The code in "No recipes found for "5432"" was tapped - the way into the safety app
+    onSecureCodeClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
@@ -127,6 +133,7 @@ fun SearchScreen(
             openingRecipe.value = true
             onMyRecipeClick(recipe)
         },
+        onSecureCodeClick = onSecureCodeClick,
         onHomeClick = onHomeClick,
         onRecipesClick = onRecipesClick,
         onPantryClick = onPantryClick,
@@ -143,6 +150,7 @@ fun SearchScreenContent(
     onSearch: () -> Unit = {},
     onRecipeClick: (Meal) -> Unit = {},
     onMyRecipeClick: (MyRecipeEntity) -> Unit = {},
+    onSecureCodeClick: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onRecipesClick: () -> Unit = {},
     onPantryClick: () -> Unit = {},
@@ -169,8 +177,7 @@ fun SearchScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
-                onNotificationsClick = onNotificationsClick,
-                onProfileClick = onProfileClick
+                onNotificationsClick = onNotificationsClick
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -275,8 +282,12 @@ fun SearchScreenContent(
 
                 // Only once a search has actually run for what's in the box
                 uiState.searchedQuery.isNotBlank() &&
-                    uiState.searchedQuery == uiState.searchQuery.trim() -> CenteredMessage(
-                    "No recipes found for \"${uiState.searchQuery.trim()}\".\nTry another ingredient or dish."
+                    uiState.searchedQuery == uiState.searchQuery.trim() -> NoResultsMessage(
+                    query = uiState.searchQuery.trim(),
+                    onSecureCodeClick = {
+                        focusManager.clearFocus()
+                        onSecureCodeClick()
+                    }
                 )
 
                 // Nothing searched yet - shortcuts + category list, matching the Figma mockup.
@@ -366,6 +377,36 @@ private fun ColumnScope.CenteredBox(content: @Composable BoxScope.() -> Unit) {
 
 @Composable
 private fun ColumnScope.CenteredMessage(text: String) {
+    CenteredBox {
+        Text(
+            text = text,
+            color = Navy,
+            fontSize = 17.sp,
+            lineHeight = 22.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        )
+    }
+}
+
+/**
+ * "No recipes found for "...". Try another ingredient or dish." When the search was the safety-app
+ * code, the code itself can be tapped to get in - it looks exactly like the rest of the text, so
+ * nothing on screen gives it away.
+ */
+@Composable
+private fun ColumnScope.NoResultsMessage(query: String, onSecureCodeClick: () -> Unit) {
+    val text = buildAnnotatedString {
+        append("No recipes found for \"")
+        if (SecureEntrance.isCode(query)) {
+            withLink(LinkAnnotation.Clickable(tag = "secure_entrance") { onSecureCodeClick() }) {
+                append(query)
+            }
+        } else {
+            append(query)
+        }
+        append("\".\nTry another ingredient or dish.")
+    }
     CenteredBox {
         Text(
             text = text,

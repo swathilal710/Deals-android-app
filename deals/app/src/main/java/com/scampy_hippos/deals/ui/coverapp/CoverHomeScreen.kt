@@ -113,8 +113,7 @@ fun CoverHomeScreen(
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     CoverTopAppBarRow(
                         onTutorialClick = onTutorialClick,
-                        onNotificationsClick = onNotificationsClick,
-                        onProfileClick = onProfileClick
+                        onNotificationsClick = onNotificationsClick
                     )
                 }
             }

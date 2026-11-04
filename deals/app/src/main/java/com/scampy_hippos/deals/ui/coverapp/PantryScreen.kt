@@ -133,8 +133,7 @@ fun PantryScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
-                onNotificationsClick = onNotificationsClick,
-                onProfileClick = onProfileClick
+                onNotificationsClick = onNotificationsClick
             )
 
             Spacer(modifier = Modifier.height(16.dp))
