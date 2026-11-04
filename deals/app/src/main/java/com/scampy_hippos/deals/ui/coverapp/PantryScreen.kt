@@ -511,12 +511,12 @@ private fun AddPantryItemDialog(
 }
 
 // ============================================================================
-// AMOUNT + UNIT FIELDS (shared by the add and edit dialogs)
+// AMOUNT + UNIT FIELDS (shared by the add and edit dialogs, and the Grocery List's add dialog)
 // ============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PantryAmountFields(
+internal fun PantryAmountFields(
     quantity: String,
     onQuantityChange: (String) -> Unit,
     unit: String,
