@@ -36,6 +36,27 @@ class PantryViewModel @Inject constructor(private val cartRepository: CartReposi
         }
     }
 
+    /** A staple chip was tapped on: add it with no amount (the user can add one by tapping the item). */
+    fun addStaple(name: String) {
+        viewModelScope.launch {
+            cartRepository.addItemToPantry(PantryItemEntity(ingredientName = name, quantity = ""))
+        }
+    }
+
+    /** A staple chip was tapped off: remove every matching item, straight away. Pass them to [restore] to undo. */
+    fun removeItems(items: List<PantryItemEntity>) {
+        viewModelScope.launch {
+            items.forEach { cartRepository.removeItemFromPantry(it) }
+        }
+    }
+
+    /** Undo for [removeItems] - puts the items back as they were, amounts included. */
+    fun restore(items: List<PantryItemEntity>) {
+        viewModelScope.launch {
+            items.forEach { cartRepository.addItemToPantry(it) }
+        }
+    }
+
     fun clearAllInventory() {
         viewModelScope.launch {
             cartRepository.clearPantry()
