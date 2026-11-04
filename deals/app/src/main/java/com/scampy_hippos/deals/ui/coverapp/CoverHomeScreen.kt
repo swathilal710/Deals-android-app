@@ -70,8 +70,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// The cover app's home screen (recipe finder). Grocery List opens the cart, whose Checkout is one of
-// the hidden entrances to the safety app - as is Profile / Account.
+// The cover app's home screen (recipe finder). Grocery List opens the cart. Searching the code in
+// data/SecureEntrance.kt from the search bar is the way into the safety app.
 @Composable
 fun CoverHomeScreen(
     onSearchClick: () -> Unit = {},
