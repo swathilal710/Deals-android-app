@@ -109,8 +109,7 @@ fun RecipeScreen2(
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 CoverTopAppBarRow(
                     onTutorialClick = onTutorialClick,
-                    onNotificationsClick = onNotificationsClick,
-                    onProfileClick = onProfileClick
+                    onNotificationsClick = onNotificationsClick
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))

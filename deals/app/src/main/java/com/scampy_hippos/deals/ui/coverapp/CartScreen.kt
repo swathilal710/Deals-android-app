@@ -36,8 +36,8 @@ import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 
 // ============================================================================
 // CART SCREEN ("Grocery List" on the home screen)
-// Shows the local shopping cart (Room). Checkout is the hidden entrance to the
-// safety app, so it stays clickable even when the cart is empty.
+// Shows the local shopping cart (Room). Checkout only says "coming soon" - the safety app's
+// entrance is the code in Search (see data/SecureEntrance.kt).
 // ============================================================================
 
 @Composable
@@ -104,8 +104,7 @@ fun CartScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
-                onNotificationsClick = onNotificationsClick,
-                onProfileClick = onProfileClick
+                onNotificationsClick = onNotificationsClick
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -169,8 +168,8 @@ fun CartScreenContent(
             }
         }
 
-        // Checkout sits just above the bottom bar. Greyed out while the cart is empty, but always
-        // clickable (hidden entrance).
+        // Checkout sits just above the bottom bar. Greyed out while the cart is empty, but still
+        // clickable.
         Button(
             onClick = onCheckoutClick,
             colors = ButtonDefaults.buttonColors(

@@ -4,6 +4,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.scampy_hippos.deals.data.SecureEntrance
 import com.scampy_hippos.deals.data.model.FavoriteRecipeEntity
 import com.scampy_hippos.deals.data.model.Meal
 import com.scampy_hippos.deals.data.model.MealType
@@ -55,6 +56,15 @@ class HomeViewModel @Inject constructor(
 
         // Cancel the previous search so a slow older response can't overwrite these results
         searchJob?.cancel()
+
+        // The safety-app code: show "No recipes found" straight away, without asking TheMealDB
+        if (SecureEntrance.isCode(query)) {
+            searchJob = null
+            _uiState.update {
+                it.copy(isLoading = false, errorMessage = null, searchedQuery = query, searchResults = emptyList(), myRecipeResults = emptyList())
+            }
+            return
+        }
         searchJob = viewModelScope.launch {
             // My Recipes are on the phone, so they show straight away (and offline) while TheMealDB loads
             val mine = MyRecipeRepository.matching(myRecipeRepository.recipes.first(), query)

@@ -116,8 +116,7 @@ fun NotificationsScreenContent(
         ) {
             // Already here, so the bell does nothing
             CoverTopAppBarRow(
-                onTutorialClick = onTutorialClick,
-                onProfileClick = onProfileClick
+                onTutorialClick = onTutorialClick
             )
 
             Spacer(modifier = Modifier.height(16.dp))

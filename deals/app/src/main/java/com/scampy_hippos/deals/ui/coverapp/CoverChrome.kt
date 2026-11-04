@@ -46,7 +46,7 @@ internal object CoverTab {
 internal val CoverTopBarTopPadding = 12.dp
 
 /**
- * Menu (App Tutorial, Account / Sign In) on the left, notifications on the right (with a dot
+ * Menu (App Tutorial) on the left, notifications on the right (with a dot
  * while there are recipe suggestions the user hasn't seen).
  * Put it first on the screen, straight under the safe-drawing padding with no spacer above, so
  * the buttons sit at the same height on every cover screen.
@@ -54,7 +54,6 @@ internal val CoverTopBarTopPadding = 12.dp
 @Composable
 internal fun CoverTopAppBarRow(
     onTutorialClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     notificationsViewModel: RecipeNotificationsViewModel? =
         if (LocalInspectionMode.current) null else hiltViewModel()
@@ -85,14 +84,6 @@ internal fun CoverTopAppBarRow(
                     },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null) }
                 )
-                DropdownMenuItem(
-                    text = { Text("Account / Sign In") },
-                    onClick = {
-                        isMenuExpanded = false
-                        onProfileClick()
-                    },
-                    leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null) }
-                )
             }
         }
 
@@ -102,7 +93,7 @@ internal fun CoverTopAppBarRow(
 
 /**
  * The floating green bottom bar, with each tab going where its label says.
- * Profile is a hidden entrance to the safety app.
+ * (The safety app's only entrance is the code in Search - see data/SecureEntrance.kt.)
  * Overlay it at the bottom of a Box with windowInsetsPadding(WindowInsets.safeDrawing) (not a
  * Scaffold slot), so it sits at the same height on every screen, and leave ~100dp of bottom padding
  * in scrolling content so nothing ends up hidden behind it.

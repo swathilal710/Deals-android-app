@@ -91,4 +91,21 @@ class SearchResetTest {
         viewModel.clearSearch()
         assertEquals(emptyList<MyRecipeEntity>(), viewModel.uiState.value.myRecipeResults)
     }
+
+    @Test
+    fun `the safety-app code finds nothing and never asks TheMealDB`() {
+        val soup = MyRecipeEntity(id = 1, title = "5432 Soup")
+        val viewModel = viewModel(object : MyRecipeDao by NoMyRecipes {
+            override fun getAll() = flowOf(listOf(soup))
+        })
+        viewModel.onSearchQueryChanged(" 5432 ")
+        viewModel.executeSearch()
+
+        // HangingMealApi would leave it loading forever if it were asked
+        val state = viewModel.uiState.value
+        assertEquals(false, state.isLoading)
+        assertEquals("5432", state.searchedQuery)
+        assertEquals(emptyList<MyRecipeEntity>(), state.myRecipeResults)
+        assertEquals(true, state.searchResults.isEmpty())
+    }
 }

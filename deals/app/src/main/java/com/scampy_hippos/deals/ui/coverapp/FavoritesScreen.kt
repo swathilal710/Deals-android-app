@@ -119,8 +119,7 @@ fun FavoritesScreenContent(
         ) {
             CoverTopAppBarRow(
                 onTutorialClick = onTutorialClick,
-                onNotificationsClick = onNotificationsClick,
-                onProfileClick = onProfileClick
+                onNotificationsClick = onNotificationsClick
             )
 
             if (favorites.isEmpty()) {
