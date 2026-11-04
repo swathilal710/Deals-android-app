@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.*
@@ -14,12 +16,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,6 +36,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.scampy_hippos.deals.R
 import com.scampy_hippos.deals.data.model.CartItemEntity
+import com.scampy_hippos.deals.data.model.PantryUnits
+import com.scampy_hippos.deals.data.model.formatAmount
+import com.scampy_hippos.deals.ui.components.PantryAddButton
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.PaleLavenderCard
 import com.scampy_hippos.deals.ui.theme.Purple
@@ -36,7 +47,8 @@ import com.scampy_hippos.deals.viewmodel.coverVM.ShoppingCartViewModel
 
 // ============================================================================
 // CART SCREEN ("Grocery List" on the home screen)
-// Shows the local shopping cart (Room). Checkout only says "coming soon" - the safety app's
+// Shows the local shopping cart (Room). Items come from a recipe's "Add to grocery list", or are
+// typed in with +. Checkout only says "coming soon" - the safety app's
 // entrance is the code in Search (see data/SecureEntrance.kt).
 // ============================================================================
 
@@ -66,6 +78,12 @@ fun CartScreen(
         onTutorialClick = onTutorialClick,
         onNotificationsClick = onNotificationsClick,
         onCheckoutClick = onCheckoutClick,
+        onAddItem = { name, quantity, unit ->
+            cartViewModel?.addManualItem(
+                CartItemEntity(ingredientName = name, measure = formatAmount(quantity, unit), sourceMealTitle = "")
+            )
+        },
+        onChangeAmount = { item, quantity, unit -> cartViewModel?.changeAmount(item, formatAmount(quantity, unit)) },
         onToggleItem = { item, checked -> cartViewModel?.toggleCheckmark(item, checked) },
         onDeleteItem = { item -> cartViewModel?.deleteItem(item) },
         onClearCart = { cartViewModel?.wipeWholeCart() }
@@ -83,11 +101,15 @@ fun CartScreenContent(
     onTutorialClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onCheckoutClick: () -> Unit = {},
+    onAddItem: (name: String, quantity: String, unit: String) -> Unit = { _, _, _ -> },
+    onChangeAmount: (CartItemEntity, quantity: String, unit: String) -> Unit = { _, _, _ -> },
     onToggleItem: (CartItemEntity, Boolean) -> Unit = { _, _ -> },
     onDeleteItem: (CartItemEntity) -> Unit = {},
     onClearCart: () -> Unit = {}
 ) {
     val isEmpty = cartItems.isEmpty()
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<CartItemEntity?>(null) }
 
     // No Scaffold: the green bottom bar floats over the content, like the other cover screens
     Box(
@@ -120,10 +142,14 @@ fun CartScreenContent(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
-                if (!isEmpty) {
-                    TextButton(onClick = onClearCart) {
-                        Text("Clear all", color = Purple, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!isEmpty) {
+                        TextButton(onClick = onClearCart) {
+                            Text("Clear all", color = Purple, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
                     }
+                    PantryAddButton(onClick = { showAddDialog = true })
                 }
             }
 
@@ -139,7 +165,7 @@ fun CartScreenContent(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Your grocery list is empty!\nAdd ingredients from a recipe to fill it up.",
+                    text = "Your grocery list is empty!\nAdd ingredients from a recipe, or tap + to add your own.",
                     color = Navy,
                     fontSize = 19.sp,
                     lineHeight = 22.sp,
@@ -160,6 +186,7 @@ fun CartScreenContent(
                     items(cartItems, key = { it.id }) { item ->
                         CartItemRow(
                             item = item,
+                            onClick = { editingItem = item },
                             onCheckedChange = { checked -> onToggleItem(item, checked) },
                             onDelete = { onDeleteItem(item) }
                         )
@@ -196,6 +223,128 @@ fun CartScreenContent(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
+
+    if (showAddDialog) {
+        AddGroceryItemDialog(onAdd = onAddItem, onDismiss = { showAddDialog = false })
+    }
+
+    editingItem?.let { item ->
+        EditGroceryAmountDialog(
+            item = item,
+            onSave = { quantity, unit ->
+                onChangeAmount(item, quantity, unit)
+                editingItem = null
+            },
+            onDismiss = { editingItem = null }
+        )
+    }
+}
+
+// ============================================================================
+// ADD ITEM DIALOG (same item / amount / unit fields as the pantry's)
+// ============================================================================
+
+@Composable
+private fun AddGroceryItemDialog(
+    onAdd: (name: String, quantity: String, unit: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    val quantityFocus = remember { FocusRequester() }
+    var name by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf(PantryUnits.NONE) }
+
+    val add = {
+        if (name.isNotBlank()) {
+            onAdd(name.trim(), quantity.trim(), unit)
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to grocery list") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Item") },
+                    placeholder = { Text("e.g. Milk") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { quantityFocus.requestFocus() })
+                )
+                PantryAmountFields(
+                    quantity = quantity,
+                    onQuantityChange = { quantity = it },
+                    unit = unit,
+                    onUnitChange = { unit = it },
+                    onDone = {
+                        focusManager.clearFocus()
+                        add()
+                    },
+                    quantityModifier = Modifier.focusRequester(quantityFocus)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = add, enabled = name.isNotBlank()) {
+                Text("Add", color = if (name.isNotBlank()) Purple else Color.Gray)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = Navy) }
+        }
+    )
+}
+
+/**
+ * Tap-to-edit: just the amount and unit. A recipe's amount ("3/4 cup", "2 Pounds") opens split
+ * into the two fields when the unit is one we know; anything else ("a pinch") stays in Amount.
+ */
+@Composable
+private fun EditGroceryAmountDialog(
+    item: CartItemEntity,
+    onSave: (quantity: String, unit: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    val initial = remember(item.id) { PantryUnits.splitAmount(item.measure) }
+    var quantity by remember(item.id) { mutableStateOf(initial.first) }
+    var unit by remember(item.id) { mutableStateOf(initial.second) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(item.ingredientName) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (item.sourceMealTitle.isNotBlank()) {
+                    Text("From ${item.sourceMealTitle}", color = Navy.copy(alpha = 0.7f), fontSize = 13.sp)
+                }
+                PantryAmountFields(
+                    quantity = quantity,
+                    onQuantityChange = { quantity = it },
+                    unit = unit,
+                    onUnitChange = { unit = it },
+                    onDone = {
+                        focusManager.clearFocus()
+                        onSave(quantity.trim(), unit)
+                    }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(quantity.trim(), unit) }) { Text("Save", color = Purple) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = Navy) }
+        }
+    )
 }
 
 // ============================================================================
@@ -205,10 +354,13 @@ fun CartScreenContent(
 @Composable
 private fun CartItemRow(
     item: CartItemEntity,
+    onClick: () -> Unit,
     onCheckedChange: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
+    // Tapping the row edits the amount; the checkbox and bin keep their own taps
     Card(
+        onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = PaleLavenderCard),
         modifier = Modifier.fillMaxWidth()

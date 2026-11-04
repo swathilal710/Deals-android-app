@@ -1,5 +1,7 @@
 package com.scampy_hippos.deals
 
+import com.scampy_hippos.deals.data.model.formatAmount
+
 import com.scampy_hippos.deals.data.model.PantryItemEntity
 import com.scampy_hippos.deals.data.model.PantryUnits
 import com.scampy_hippos.deals.data.model.amountText
@@ -59,5 +61,23 @@ class PantryUnitsTest {
     fun `no unit reads as No unit in the picker`() {
         assertEquals("No unit", PantryUnits.label(PantryUnits.NONE))
         assertEquals("cup", PantryUnits.label("cup"))
+    }
+
+    @Test
+    fun groceryListAmountsReadLikeThePantrys() {
+        assertEquals("2 lb", formatAmount(" 2 ", "lb"))
+        assertEquals("6", formatAmount("6", ""))
+        assertEquals("can", formatAmount("", "can"))
+        assertEquals("", formatAmount("  ", ""))
+    }
+
+    @Test
+    fun recipeAmountsWithFractionsSplit() {
+        assertEquals("3/4" to "cup", PantryUnits.splitAmount("3/4 cup"))
+        assertEquals("1 1/2" to "cup", PantryUnits.splitAmount("1 1/2 cups"))
+        assertEquals("2" to "lb", PantryUnits.splitAmount("2 Pounds"))
+        assertEquals("0.5" to "kg", PantryUnits.splitAmount("0.5kg"))
+        assertEquals("a pinch" to "", PantryUnits.splitAmount("a pinch"))
+        assertEquals("2 large" to "", PantryUnits.splitAmount("2 large"))
     }
 }

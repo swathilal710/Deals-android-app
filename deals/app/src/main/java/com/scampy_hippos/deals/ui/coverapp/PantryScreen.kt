@@ -13,13 +13,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalDrink
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SetMeal
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,20 +47,27 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.scampy_hippos.deals.data.model.PantryCategory
 import com.scampy_hippos.deals.data.model.PantryItemEntity
+import com.scampy_hippos.deals.data.model.PantrySection
+import com.scampy_hippos.deals.data.model.StapleChip
 import com.scampy_hippos.deals.data.model.PantryUnits
 import com.scampy_hippos.deals.data.model.amountText
+import com.scampy_hippos.deals.data.model.pantrySections
 import com.scampy_hippos.deals.ui.components.PantryAddButton
 import com.scampy_hippos.deals.ui.theme.Lavender
 import com.scampy_hippos.deals.ui.theme.LightPurple
 import com.scampy_hippos.deals.ui.theme.Navy
 import com.scampy_hippos.deals.ui.theme.Purple
+import com.scampy_hippos.deals.ui.theme.White
+import kotlinx.coroutines.delay
 import com.scampy_hippos.deals.viewmodel.coverVM.PantryViewModel
 
 // ============================================================================
 // PANTRY SCREEN
-// Food the user has at home (Room, device only). Same functionality as before:
-// add an item with an optional amount and unit, edit or remove it, or clear the lot.
+// Food the user has at home (Room, device only), in sections (Dairy & Eggs, Fruit & Veg...).
+// Each section has a few staples to tap on and off; anything else is typed in with +.
+// Tapping an item edits its amount and unit. Items are filed into sections by name.
 // ============================================================================
 
 @Composable
@@ -84,6 +95,9 @@ fun PantryScreen(
         onAddItem = { name, quantity, unit ->
             pantryViewModel?.addNewIngredient(PantryItemEntity(ingredientName = name, quantity = quantity, unit = unit))
         },
+        onAddStaple = { name -> pantryViewModel?.addStaple(name) },
+        onRemoveItems = { items -> pantryViewModel?.removeItems(items) },
+        onRestoreItems = { items -> pantryViewModel?.restore(items) },
         onEditItem = { item -> pantryViewModel?.adjustStockQuantity(item) },
         onDeleteItem = { item -> pantryViewModel?.deleteFromPantry(item) },
         onClearPantry = { pantryViewModel?.clearAllInventory() }
@@ -100,6 +114,9 @@ fun PantryScreenContent(
     onTutorialClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onAddItem: (name: String, quantity: String, unit: String) -> Unit = { _, _, _ -> },
+    onAddStaple: (String) -> Unit = {},
+    onRemoveItems: (List<PantryItemEntity>) -> Unit = {},
+    onRestoreItems: (List<PantryItemEntity>) -> Unit = {},
     onEditItem: (PantryItemEntity) -> Unit = {},
     onDeleteItem: (PantryItemEntity) -> Unit = {},
     onClearPantry: () -> Unit = {}
@@ -108,11 +125,25 @@ fun PantryScreenContent(
     var showAddDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    val filteredItems = remember(pantryItems, searchQuery) {
-        if (searchQuery.isBlank()) {
-            pantryItems
+    val sections = remember(pantryItems, searchQuery) { pantrySections(pantryItems, searchQuery) }
+    // Every section starts open; the user can fold them away
+    val collapsed = remember { mutableStateMapOf<PantryCategory, Boolean>() }
+    // A staple tapped off - kept briefly so it can be undone
+    var lastRemoved by remember { mutableStateOf<Pair<String, List<PantryItemEntity>>?>(null) }
+
+    LaunchedEffect(lastRemoved) {
+        if (lastRemoved != null) {
+            delay(UNDO_MILLIS)
+            lastRemoved = null
+        }
+    }
+
+    val toggleStaple: (StapleChip) -> Unit = { chip ->
+        if (chip.isOn) {
+            onRemoveItems(chip.matchingItems)
+            lastRemoved = chip.name to chip.matchingItems
         } else {
-            pantryItems.filter { it.ingredientName.contains(searchQuery, ignoreCase = true) }
+            onAddStaple(chip.name)
         }
     }
 
@@ -177,13 +208,15 @@ fun PantryScreenContent(
                 PantryAddButton(onClick = { showAddDialog = true })
             }
 
-            if (pantryItems.isEmpty()) {
+            if (sections.isEmpty()) {
+                // Only when a search matches nothing - otherwise the staples are always there to tap
                 Spacer(modifier = Modifier.weight(0.4f))
 
                 Box(
                     modifier = Modifier
                         .size(120.dp)
-                        .background(Lavender.copy(alpha = 0.35f), CircleShape),
+                        .background(Lavender.copy(alpha = 0.35f), CircleShape)
+                        .align(Alignment.CenterHorizontally),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Kitchen, contentDescription = null, tint = Purple, modifier = Modifier.size(64.dp))
@@ -192,12 +225,14 @@ fun PantryScreenContent(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Your pantry is empty!\nAdd the food you have at home to keep track of it.",
+                    text = "No \"${searchQuery.trim()}\" in your pantry.\nTap + to add it.",
                     color = Navy,
                     fontSize = 19.sp,
                     lineHeight = 22.sp,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
                 )
 
                 Spacer(modifier = Modifier.weight(0.5f))
@@ -206,29 +241,59 @@ fun PantryScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp)
                 ) {
-                    // Decorative categories - the data model has no category field yet, so these
-                    // are presentational only; every real pantry item lives in "Vegetables" below.
-                    items(decorativePantryCategories) { category ->
-                        PantryCategoryHeader(category = category)
+                    if (pantryItems.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Tap what you have at home, or + to add something else.",
+                                color = Navy.copy(alpha = 0.75f),
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
                     }
 
-                    item {
-                        PantryCategoryHeader(
-                            category = PantryCategory("Vegetables", Icons.Default.Eco),
-                            isExpanded = true
-                        )
-                    }
-
-                    items(filteredItems, key = { it.id }) { item ->
-                        PantryItemRow(
-                            item = item,
-                            onEdit = { editingItem = item }
-                        )
+                    sections.forEach { section ->
+                        // A search shows everything it found, whatever was folded away
+                        val isOpen = searchQuery.isNotBlank() || collapsed[section.category] != true
+                        item(key = "header_${section.category.name}") {
+                            PantryCategoryHeader(
+                                section = section,
+                                expanded = isOpen,
+                                onToggle = { collapsed[section.category] = isOpen }
+                            )
+                        }
+                        if (isOpen) {
+                            if (section.chips.isNotEmpty()) {
+                                item(key = "chips_${section.category.name}") {
+                                    StapleChips(chips = section.chips, onToggle = toggleStaple)
+                                }
+                            }
+                            items(section.items, key = { it.id }) { item ->
+                                PantryItemRow(
+                                    item = item,
+                                    icon = section.category.icon(),
+                                    onEdit = { editingItem = item }
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        lastRemoved?.let { (name, removed) ->
+            UndoBar(
+                text = "Removed $name",
+                onUndo = {
+                    onRestoreItems(removed)
+                    lastRemoved = null
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+            )
         }
 
         // Sticky floating nav bar - overlays the scrollable content instead of docking in a
@@ -268,38 +333,36 @@ fun PantryScreenContent(
 }
 
 // ============================================================================
-// TOP BAR (menu + notifications, from PantryCoverChrome)
+// SECTIONS: header, staple chips, undo
 // ============================================================================
 
-// ============================================================================
-// CATEGORY CHIP ROW (decorative - no category data on PantryItemEntity yet)
-// ============================================================================
+private const val UNDO_MILLIS = 4_000L
 
-private data class PantryCategory(val label: String, val icon: ImageVector)
-
-private val decorativePantryCategories = listOf(
-    PantryCategory("Dairy", Icons.Default.LocalDrink),
-    PantryCategory("Fruit", Icons.Default.Eco),
-    PantryCategory("Grain", Icons.Default.Grain),
-    PantryCategory("Protein", Icons.Default.SetMeal)
-)
+private fun PantryCategory.icon(): ImageVector = when (this) {
+    PantryCategory.DAIRY -> Icons.Default.LocalDrink
+    PantryCategory.PRODUCE -> Icons.Default.Eco
+    PantryCategory.GRAINS -> Icons.Default.Grain
+    PantryCategory.PROTEIN -> Icons.Default.SetMeal
+    PantryCategory.STAPLES -> Icons.Default.Kitchen
+    PantryCategory.OTHER -> Icons.Default.MoreHoriz
+}
 
 @Composable
 private fun PantryCategoryHeader(
-    category: PantryCategory,
-    isExpanded: Boolean = false
+    section: PantrySection,
+    expanded: Boolean,
+    onToggle: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(isExpanded) }
-
+    val count = section.items.size
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.clickable { expanded = !expanded },
+                modifier = Modifier.clickable(onClick = onToggle),
                 shape = RoundedCornerShape(16.dp),
                 color = LightPurple
             ) {
@@ -307,14 +370,19 @@ private fun PantryCategoryHeader(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(category.icon, contentDescription = null, tint = Navy, modifier = Modifier.size(16.dp))
+                    Icon(section.category.icon(), contentDescription = null, tint = Navy, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(category.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Navy)
+                    Text(
+                        text = if (count > 0) "${section.category.label} ($count)" else section.category.label,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Navy
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         // Closed = ">", open = "V"
                         imageVector = if (expanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Toggle ${category.label}",
+                        contentDescription = if (expanded) "Hide ${section.category.label}" else "Show ${section.category.label}",
                         tint = Navy,
                         modifier = Modifier.size(16.dp)
                     )
@@ -322,6 +390,64 @@ private fun PantryCategoryHeader(
             }
         }
         HorizontalDivider(color = Color(0xFFEDEDED))
+    }
+}
+
+/** Tap a staple to add it, tap again to remove it straight away. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StapleChips(chips: List<StapleChip>, onToggle: (StapleChip) -> Unit) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        chips.forEach { chip ->
+            FilterChip(
+                selected = chip.isOn,
+                onClick = { onToggle(chip) },
+                label = { Text(chip.name, fontSize = 13.sp) },
+                leadingIcon = if (chip.isOn) {
+                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                } else null,
+                shape = RoundedCornerShape(16.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = White,
+                    labelColor = Navy,
+                    selectedContainerColor = Purple,
+                    selectedLabelColor = White,
+                    selectedLeadingIconColor = White
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = chip.isOn,
+                    borderColor = Lavender,
+                    selectedBorderColor = Purple
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun UndoBar(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Navy,
+        shadowElevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = text, color = White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onUndo) {
+                Text("Undo", color = LightPurple, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -385,12 +511,12 @@ private fun AddPantryItemDialog(
 }
 
 // ============================================================================
-// AMOUNT + UNIT FIELDS (shared by the add and edit dialogs)
+// AMOUNT + UNIT FIELDS (shared by the add and edit dialogs, and the Grocery List's add dialog)
 // ============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PantryAmountFields(
+internal fun PantryAmountFields(
     quantity: String,
     onQuantityChange: (String) -> Unit,
     unit: String,
@@ -451,6 +577,7 @@ private fun PantryAmountFields(
 @Composable
 private fun PantryItemRow(
     item: PantryItemEntity,
+    icon: ImageVector,
     onEdit: () -> Unit
 ) {
     Row(
@@ -466,7 +593,7 @@ private fun PantryItemRow(
                 .background(Lavender.copy(alpha = 0.5f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Eco, contentDescription = null, tint = Purple, modifier = Modifier.size(22.dp))
+            Icon(icon, contentDescription = null, tint = Purple, modifier = Modifier.size(22.dp))
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -559,7 +686,9 @@ fun PantryScreenWithItemsPreview() {
         pantryItems = listOf(
             PantryItemEntity(id = 1, ingredientName = "Eggs", quantity = "6"),
             PantryItemEntity(id = 2, ingredientName = "Rice", quantity = "2", unit = "lb"),
-            PantryItemEntity(id = 3, ingredientName = "Olive oil", quantity = "")
+            PantryItemEntity(id = 3, ingredientName = "Olive oil", quantity = ""),
+            PantryItemEntity(id = 4, ingredientName = "Cheddar", quantity = "200", unit = "g"),
+            PantryItemEntity(id = 5, ingredientName = "Maple syrup", quantity = "")
         )
     )
 }

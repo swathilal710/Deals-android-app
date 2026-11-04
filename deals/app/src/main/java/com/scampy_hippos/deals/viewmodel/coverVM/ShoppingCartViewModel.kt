@@ -36,6 +36,13 @@ class ShoppingCartViewModel @Inject constructor(private val cartRepository: Cart
         }
     }
 
+    /** Tap-to-edit on the Grocery List: the item's amount, e.g. "2 lb" (blank for none). */
+    fun changeAmount(item: CartItemEntity, measure: String) {
+        viewModelScope.launch {
+            cartRepository.updateCartItem(item.copy(measure = measure))
+        }
+    }
+
     fun deleteItem(item: CartItemEntity) {
         viewModelScope.launch {
             cartRepository.removeItemFromCart(item)

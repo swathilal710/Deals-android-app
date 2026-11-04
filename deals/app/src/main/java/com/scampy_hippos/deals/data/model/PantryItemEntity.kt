@@ -13,8 +13,11 @@ data class PantryItemEntity(
 )
 
 /** The amount as shown to the user, e.g. "2 lb", "6", or "" when no amount was given. */
-fun PantryItemEntity.amountText(): String =
-    listOf(quantity.trim(), unit).filter { it.isNotBlank() }.joinToString(" ")
+fun PantryItemEntity.amountText(): String = formatAmount(quantity, unit)
+
+/** "2" + "lb" -> "2 lb"; either part may be blank. Also used for grocery list items typed in by hand. */
+fun formatAmount(quantity: String, unit: String): String =
+    listOf(quantity.trim(), unit.trim()).filter { it.isNotBlank() }.joinToString(" ")
 
 /** Units the user can pick for a pantry item. */
 object PantryUnits {
@@ -48,12 +51,12 @@ object PantryUnits {
     }
 
     /**
-     * Splits an amount typed before units existed ("2 lbs", "3cans") into ("2", "lb").
-     * Anything else ("Leftovers", "a few") comes back unchanged with no unit.
+     * Splits a written amount ("2 lbs", "3cans", a recipe's "3/4 cup" or "1 1/2 cups") into
+     * ("2", "lb"). Anything else ("Leftovers", "a pinch") comes back unchanged with no unit.
      */
     fun splitAmount(text: String): Pair<String, String> {
         val trimmed = text.trim()
-        val parts = Regex("""^(\d+(?:\.\d+)?)\s*(\D.*)$""").find(trimmed) ?: return trimmed to NONE
+        val parts = Regex("""^(\d+(?:[.,/]\d+)?(?:\s+\d+/\d+)?)\s*(\D.*)$""").find(trimmed) ?: return trimmed to NONE
         val unit = match(parts.groupValues[2]) ?: return trimmed to NONE
         return parts.groupValues[1] to unit
     }
