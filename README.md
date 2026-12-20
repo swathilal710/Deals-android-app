@@ -39,23 +39,14 @@ Two alternative cover experiences provide different interfaces and functionality
 - Monitor authorized operational and security events.
 
 ## Technology Stack & Architecture
-
-
-| Programming Language | Kotlin |
-| UI Framework | Jetpack Compose, Material 3 |
-| Architecture | MVVM, Repository Pattern |
-| Navigation | Navigation Compose |
-| Dependency Injection | Hilt |
-| Build & Code Processing | KSP |
-| Authentication | Firebase Authentication |
-| Backend & Cloud | Cloud Firestore, Firebase Cloud Storage, Cloud Functions |
-| Notifications | Firebase Cloud Messaging (FCM) |
-| Local Persistence | Room Database, DataStore |
-| Cryptography | Google Tink / Android cryptographic APIs |
-| Document Processing | Google ML Kit Document Scanner |
-| Text Recognition | Google ML Kit Text Recognition |
-| Translation | Google ML Kit On-Device Translation |
-| Maps & Location | Google Maps Compose, Fused Location Provider |
+- Language: Kotlin
+- UI Toolkit: Jetpack Compose (Material 3)
+- Architecture: MVVM, Repository Pattern, Navigation Component
+- Dependency Injection: Hilt / KSP
+- Backend & Cloud: Firebase (Auth, Firestore, Cloud Storage, Functions, Cloud Messaging FCM)
+- Local Database: Room Database + DataStore + Encrypted Security Tink/Crypto
+- Device & AI APIs: Google ML Kit (Document Scanner, OCR Text Recognition, Translation API)
+- Maps & Location: Google Maps Compose API, Fused Location Provider
 
 ## Project Goals
 
